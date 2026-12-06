@@ -579,6 +579,150 @@ function computeCompoundingScore(row: {
   return Math.round(trScore + dgScore + yieldScore + safetyScore + agePts + streakPts);
 }
 
+function computeBuffettMetrics(row: {
+  name: string;
+  price: number | null;
+  yearHigh: number | null;
+  pe: number | null;
+  dividendYieldTTM: number | null;
+  estTotalReturn20Y: number | null;
+  dpsCagr5Y: number | null;
+  epsCagr5Y: number | null;
+  payoutRatio: number | null;
+  consecutiveIncreaseYears: number;
+  foundedYear: number;
+  dividendPaidSince: number;
+}): {
+  qualityScore: number | null;
+  valueScore: number | null;
+  buffettScore: number | null;
+  discountFromHighPct: number | null;
+  buffettVerdict: "Strong Buy" | "Fair Value" | "Hold / Watch";
+  whyBuyNow: string[];
+} {
+  if (row.price === null) {
+    return {
+      qualityScore: null,
+      valueScore: null,
+      buffettScore: null,
+      discountFromHighPct: null,
+      buffettVerdict: "Hold / Watch",
+      whyBuyNow: [],
+    };
+  }
+
+  // --- PART 1: BUSINESS QUALITY & MOAT (0-60 pts) ---
+  // 1a) 20Y Total Return Compounding Power (0-20 pts)
+  const tr = row.estTotalReturn20Y ?? 8;
+  const qReturn = Math.max(0, Math.min(20, ((tr - 2) / 11) * 20));
+
+  // 1b) 5Y Dividend / EPS Growth Consistency (0-15 pts)
+  const dg = row.dpsCagr5Y ?? row.epsCagr5Y ?? 5;
+  const qGrowth = Math.max(0, Math.min(15, ((dg + 1) / 12) * 15));
+
+  // 1c) Dividend Payout Safety (0-10 pts)
+  let qSafety = 6.5;
+  if (row.payoutRatio !== null) {
+    if (row.payoutRatio >= 20 && row.payoutRatio <= 60) qSafety = 10;
+    else if (row.payoutRatio > 60 && row.payoutRatio <= 75) qSafety = 7.5;
+    else if (row.payoutRatio > 75 && row.payoutRatio <= 90) qSafety = 4.5;
+    else if (row.payoutRatio > 90) qSafety = 2;
+    else qSafety = 8;
+  }
+
+  // 1d) 50-Year Moat Longevity & Dividend Increase Streak (0-15 pts)
+  const ageYears = new Date().getFullYear() - row.foundedYear;
+  const qAge = Math.min(7.5, (ageYears / 100) * 7.5);
+  const qStreak = Math.min(7.5, (row.consecutiveIncreaseYears / 35) * 7.5);
+
+  const qualityScore = Math.round(qReturn + qGrowth + qSafety + qAge + qStreak);
+
+  // --- PART 2: MARGIN OF SAFETY / VALUATION TODAY (0-40 pts) ---
+  // 2a) Pullback from 52-Week High (0-15 pts)
+  let discountFromHighPct: number | null = null;
+  let vPullback = 5;
+  if (row.yearHigh && row.yearHigh > 0) {
+    discountFromHighPct = Number((((row.price - row.yearHigh) / row.yearHigh) * 100).toFixed(1));
+    const absDiscount = Math.max(0, -discountFromHighPct);
+    // 0% off -> 2 pts, 10% off -> 8.5 pts, 20%+ off -> 15 pts
+    vPullback = Math.min(15, 2 + (absDiscount / 20) * 13);
+  }
+
+  // 2b) P/E Valuation Discipline (0-15 pts)
+  let vPe = 7;
+  if (row.pe !== null && row.pe > 0) {
+    if (row.pe <= 12) vPe = 15;
+    else if (row.pe <= 16) vPe = 13;
+    else if (row.pe <= 20) vPe = 10;
+    else if (row.pe <= 24) vPe = 7;
+    else if (row.pe <= 30) vPe = 4;
+    else vPe = 1.5;
+  }
+
+  // 2c) Starting Dividend Yield Cushion (0-10 pts)
+  const yld = row.dividendYieldTTM ?? 2.0;
+  const vYield = Math.min(10, (yld / 4.5) * 10);
+
+  const valueScore = Math.round(vPullback + vPe + vYield);
+  const buffettScore = Math.min(100, qualityScore + valueScore);
+
+  let buffettVerdict: "Strong Buy" | "Fair Value" | "Hold / Watch" = "Hold / Watch";
+  if (buffettScore >= 75 && valueScore >= 22) {
+    buffettVerdict = "Strong Buy";
+  } else if (buffettScore >= 65) {
+    buffettVerdict = "Fair Value";
+  }
+
+  // Live data-backed Buffett rationale bullets
+  const whyBuyNow: string[] = [];
+  if (row.pe !== null && row.pe > 0) {
+    const peLabel =
+      row.pe <= 15
+        ? "attractively discounted"
+        : row.pe <= 21
+        ? "fairly valued"
+        : "quality-priced";
+    whyBuyNow.push(
+      `Trading at ${row.pe.toFixed(1)}x earnings (${peLabel} for a ${ageYears}-year Canadian moat)${
+        discountFromHighPct !== null && discountFromHighPct <= -3
+          ? `, ${Math.abs(discountFromHighPct).toFixed(1)}% below its 52-week high.`
+          : "."
+      }`
+    );
+  } else if (discountFromHighPct !== null) {
+    whyBuyNow.push(
+      `Currently ${Math.abs(discountFromHighPct).toFixed(1)}% below its 52-week high, offering an entry pullback on a ${ageYears}-year Canadian franchise.`
+    );
+  }
+
+  if (row.dividendYieldTTM !== null) {
+    const dpsPart =
+      row.dpsCagr5Y !== null && row.dpsCagr5Y > 0
+        ? ` growing at +${row.dpsCagr5Y.toFixed(1)}%/yr over the past 5 years`
+        : "";
+    const payoutPart =
+      row.payoutRatio !== null ? ` with a ${row.payoutRatio.toFixed(0)}% earnings payout ratio` : "";
+    whyBuyNow.push(
+      `Pays a ${row.dividendYieldTTM.toFixed(2)}% tax-free CELI/TFSA dividend${dpsPart}${payoutPart}.`
+    );
+  }
+
+  if (row.estTotalReturn20Y !== null) {
+    whyBuyNow.push(
+      `Proven 20-year compounding engine (~${row.estTotalReturn20Y.toFixed(1)}%/yr price + yield proxy) backed by dividends paid since ${row.dividendPaidSince} and ${row.consecutiveIncreaseYears} consecutive annual raises.`
+    );
+  }
+
+  return {
+    qualityScore,
+    valueScore,
+    buffettScore,
+    discountFromHighPct,
+    buffettVerdict,
+    whyBuyNow,
+  };
+}
+
 export async function getUniverseData(forceRefresh = false): Promise<UniverseResponse> {
   const symbols = TSX_LEGACY_UNIVERSE.map((s) => s.symbol);
   const [quotes, ohlcvMap, finMap] = await Promise.all([
@@ -609,6 +753,21 @@ export async function getUniverseData(forceRefresh = false): Promise<UniverseRes
       foundedYear: meta.foundedYear,
     });
 
+    const buffett = computeBuffettMetrics({
+      name: meta.name,
+      price: q?.price ?? null,
+      yearHigh: q?.yearHigh ?? null,
+      pe: q?.pe ?? null,
+      dividendYieldTTM: q?.dividendYieldTTM ?? null,
+      estTotalReturn20Y,
+      dpsCagr5Y: fg.dpsCagr5Y,
+      epsCagr5Y: fg.epsCagr5Y,
+      payoutRatio: fg.payoutRatio,
+      consecutiveIncreaseYears: meta.consecutiveIncreaseYears,
+      foundedYear: meta.foundedYear,
+      dividendPaidSince: meta.dividendPaidSince,
+    });
+
     return {
       ...meta,
       price: q?.price ?? null,
@@ -630,14 +789,20 @@ export async function getUniverseData(forceRefresh = false): Promise<UniverseRes
       payoutRatio: fg.payoutRatio,
       maxDrawdown20Y: pm.maxDrawdown20Y,
       compoundingScore,
+      qualityScore: buffett.qualityScore,
+      valueScore: buffett.valueScore,
+      buffettScore: buffett.buffettScore,
+      discountFromHighPct: buffett.discountFromHighPct,
+      buffettVerdict: buffett.buffettVerdict,
+      whyBuyNow: buffett.whyBuyNow,
       sparkline: pm.sparkline,
       dataTimestamp: q?.timestamp ?? null,
       status: q?.price !== null && prices.length > 0 ? "verified" : "partial",
     };
   });
 
-  // Sort default by Compounding Score descending
-  stocks.sort((a, b) => (b.compoundingScore ?? 0) - (a.compoundingScore ?? 0));
+  // Sort default by Buffett Quality + Value Score descending
+  stocks.sort((a, b) => (b.buffettScore ?? 0) - (a.buffettScore ?? 0));
 
   const bmQuote = quotes[BENCHMARK_SYMBOL];
   const bmPrices = ohlcvMap[BENCHMARK_SYMBOL] ?? [];

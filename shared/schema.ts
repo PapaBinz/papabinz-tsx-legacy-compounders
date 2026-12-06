@@ -84,7 +84,13 @@ export interface StockScreenerRow extends LegacyMetadata {
   epsCagr5Y: number | null; // percentage
   payoutRatio: number | null; // percentage
   maxDrawdown20Y: number | null; // negative percentage
-  compoundingScore: number | null; // 0-100 model score
+  compoundingScore: number | null; // 0-100 pure historical compounding score
+  qualityScore: number | null; // 0-60 Buffett business quality & moat score
+  valueScore: number | null; // 0-40 Buffett margin of safety & valuation score
+  buffettScore: number | null; // 0-100 combined Buffett Buy Today score (quality + value)
+  discountFromHighPct: number | null; // negative % from 52-week high (e.g. -12.4)
+  buffettVerdict: "Strong Buy" | "Fair Value" | "Hold / Watch";
+  whyBuyNow: string[]; // live data-backed Buffett rationale bullets
   sparkline: number[]; // sampled 20Y monthly prices for inline sparkline
   dataTimestamp: string | null;
   status: "verified" | "partial";

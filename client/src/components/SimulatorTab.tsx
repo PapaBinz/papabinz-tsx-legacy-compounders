@@ -379,7 +379,7 @@ export function SimulatorTab({
                   onClick={() => onChangeAccountType("TFSA")}
                   data-testid="button-account-tfsa"
                 >
-                  TFSA (Tax-Free)
+                  CELI / TFSA (Tax-Free)
                 </Button>
                 <Button
                   type="button"

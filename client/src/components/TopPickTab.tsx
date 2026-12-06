@@ -1,0 +1,437 @@
+import { useMemo } from "react";
+import type { StockScreenerRow } from "@shared/schema";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Sparkline } from "@/components/Sparkline";
+import {
+  formatCAD,
+  formatPct,
+  runCompoundingSimulation,
+  computePortfolioAssumptions,
+} from "@/lib/compounding";
+import {
+  Award,
+  CheckCircle2,
+  Eye,
+  Play,
+  Plus,
+  Check,
+  ShieldCheck,
+  Scale,
+  TrendingUp,
+  Info,
+} from "lucide-react";
+
+interface TopPickTabProps {
+  stocks: StockScreenerRow[];
+  monthlyContribution: number;
+  startingAmount: number;
+  basketSymbols: string[];
+  onInspectStock: (symbol: string) => void;
+  onSimulateSingleStock: (symbol: string) => void;
+  onToggleBasket: (symbol: string) => void;
+}
+
+export function TopPickTab({
+  stocks,
+  monthlyContribution,
+  startingAmount,
+  basketSymbols,
+  onInspectStock,
+  onSimulateSingleStock,
+  onToggleBasket,
+}: TopPickTabProps) {
+  const ranked = useMemo(() => {
+    return [...stocks]
+      .filter((s) => s.buffettScore !== null)
+      .sort((a, b) => (b.buffettScore ?? 0) - (a.buffettScore ?? 0));
+  }, [stocks]);
+
+  const topPick = ranked[0] ?? null;
+  const runnersUp = ranked.slice(1, 3);
+
+  // Compute 25-year single-stock CELI/TFSA DRIP preview for the #1 pick
+  const preview25Y = useMemo(() => {
+    if (!topPick) return null;
+    const assumptions = computePortfolioAssumptions(
+      [topPick],
+      [{ symbol: topPick.symbol, weight: 100 }]
+    );
+    return runCompoundingSimulation({
+      monthlyContribution,
+      startingAmount,
+      horizonYears: 25,
+      startingYieldPct: assumptions.weightedYield,
+      annualDivGrowthPct: assumptions.weightedDivGrowth,
+      annualPriceGrowthPct: assumptions.weightedPriceGrowth,
+      dripEnabled: true,
+      accountType: "TFSA",
+      scenario: "BASE",
+    });
+  }, [topPick, monthlyContribution, startingAmount]);
+
+  if (!topPick) {
+    return (
+      <Card>
+        <CardContent className="py-12 text-center text-sm text-muted-foreground">
+          Loading live TSX Buffett rankings...
+        </CardContent>
+      </Card>
+    );
+  }
+
+  const inBasket = basketSymbols.includes(topPick.symbol);
+  const rangePct =
+    topPick.price !== null &&
+    topPick.yearLow !== null &&
+    topPick.yearHigh !== null &&
+    topPick.yearHigh > topPick.yearLow
+      ? Math.max(
+          0,
+          Math.min(
+            100,
+            ((topPick.price - topPick.yearLow) / (topPick.yearHigh - topPick.yearLow)) * 100
+          )
+        )
+      : 50;
+
+  const verdictBadgeClass =
+    topPick.buffettVerdict === "Strong Buy"
+      ? "bg-primary text-primary-foreground border-transparent"
+      : topPick.buffettVerdict === "Fair Value"
+      ? "bg-primary/15 text-primary border-primary/30"
+      : "bg-muted text-muted-foreground border-border";
+
+  return (
+    <div className="space-y-6">
+      {/* #1 Top Pick Hero Card */}
+      <Card className="border-primary/30 shadow-sm overflow-hidden" data-testid="top-pick-hero">
+        <div className="bg-primary/5 border-b px-5 py-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
+            <Award className="w-4 h-4" />
+            <span>#1 Buffett Single-Stock Pick Today (TSX)</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Badge className={verdictBadgeClass}>{topPick.buffettVerdict}</Badge>
+            <Badge variant="outline" className="text-xs font-mono">
+              Buffett Score: {topPick.buffettScore}/100
+            </Badge>
+          </div>
+        </div>
+
+        <CardContent className="p-5 sm:p-6 space-y-6">
+          {/* Header Row: Identity + Live Price */}
+          <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono font-bold text-sm px-2 py-0.5 rounded bg-primary/10 text-primary">
+                  {topPick.symbol}
+                </span>
+                <Badge variant="secondary" className="text-xs">
+                  {topPick.sector}
+                </Badge>
+                <Badge variant="outline" className="text-xs">
+                  {topPick.dividendKingOrAristocrat}
+                </Badge>
+              </div>
+              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
+                {topPick.name}
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                Founded {topPick.foundedYear} · Dividends paid since {topPick.dividendPaidSince} ·{" "}
+                {topPick.consecutiveIncreaseYears} consecutive annual raises
+              </p>
+            </div>
+
+            <div className="flex flex-row md:flex-col items-baseline md:items-end justify-between gap-1 shrink-0">
+              <div className="num text-3xl font-bold tracking-tight">
+                {formatCAD(topPick.price, 2)}
+              </div>
+              <div
+                className={`num text-sm font-medium ${
+                  (topPick.changesPercentage ?? 0) >= 0
+                    ? "text-emerald-700 dark:text-emerald-400"
+                    : "text-rose-600 dark:text-rose-400"
+                }`}
+              >
+                {formatPct(topPick.changesPercentage, true)} today
+              </div>
+              {topPick.discountFromHighPct !== null && (
+                <div className="text-xs text-muted-foreground num">
+                  {topPick.discountFromHighPct.toFixed(1)}% from 52W high
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Quality vs Margin of Safety Score Bars + 52W Range */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div className="rounded-lg border bg-muted/25 p-4 space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-primary" />
+                  Business Quality & Moat
+                </span>
+                <span className="num font-bold text-foreground">
+                  {topPick.qualityScore ?? "—"} / 60
+                </span>
+              </div>
+              <div className="h-2 rounded-full bg-muted overflow-hidden">
+                <div
+                  className="h-full bg-primary rounded-full transition-all"
+                  style={{ width: `${Math.min(100, ((topPick.qualityScore ?? 0) / 60) * 100)}%` }}
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                20Y Return Proxy {formatPct(topPick.estTotalReturn20Y, true)} · 5Y Div Growth{" "}
+                {formatPct(topPick.dpsCagr5Y, true)} · Payout{" "}
+                {topPick.payoutRatio !== null ? `${topPick.payoutRatio.toFixed(0)}%` : "—"}
+              </p>
+            </div>
+
+            <div className="rounded-lg border bg-muted/25 p-4 space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold flex items-center gap-1.5">
+                  <Scale className="w-4 h-4 text-primary" />
+                  Margin of Safety (Value Today)
+                </span>
+                <span className="num font-bold text-foreground">
+                  {topPick.valueScore ?? "—"} / 40
+                </span>
+              </div>
+              <div className="h-2 rounded-full bg-muted overflow-hidden">
+                <div
+                  className="h-full bg-emerald-600 dark:bg-emerald-400 rounded-full transition-all"
+                  style={{ width: `${Math.min(100, ((topPick.valueScore ?? 0) / 40) * 100)}%` }}
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                P/E {topPick.pe !== null ? `${topPick.pe.toFixed(1)}x` : "—"} · Yield{" "}
+                {formatPct(topPick.dividendYieldTTM)} ·{" "}
+                {topPick.discountFromHighPct !== null
+                  ? `${topPick.discountFromHighPct.toFixed(1)}% off 52W high`
+                  : "Near 52W range"}
+              </p>
+            </div>
+
+            <div className="rounded-lg border bg-muted/25 p-4 space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold">52-Week Price Range</span>
+                <span className="num text-muted-foreground">
+                  {formatCAD(topPick.yearLow, 2)} – {formatCAD(topPick.yearHigh, 2)}
+                </span>
+              </div>
+              <div className="relative h-2 rounded-full bg-muted mt-2">
+                <div
+                  className="absolute top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-primary border-2 border-background shadow"
+                  style={{ left: `calc(${rangePct}% - 6px)` }}
+                />
+              </div>
+              <div className="flex items-center justify-between pt-0.5">
+                <span className="text-xs text-muted-foreground">20Y Trend</span>
+                <Sparkline data={topPick.sparkline} width={96} height={22} />
+              </div>
+            </div>
+          </div>
+
+          {/* Why Buy Right Now + Moat + 25Y CELI Projection */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div className="lg:col-span-7 space-y-3">
+              <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+                Why {topPick.shortTicker} Is #1 Right Now (Buffett Checklist)
+              </h3>
+              <ul className="space-y-2">
+                {topPick.whyBuyNow.map((reason, idx) => (
+                  <li key={idx} className="flex items-start gap-2.5 text-sm leading-relaxed">
+                    <CheckCircle2 className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                    <span>{reason}</span>
+                  </li>
+                ))}
+              </ul>
+              <div className="rounded-lg border bg-card p-3.5 text-sm text-muted-foreground leading-relaxed">
+                <span className="font-semibold text-foreground">Business Moat: </span>
+                {topPick.moatSummary}
+              </div>
+            </div>
+
+            <div className="lg:col-span-5 rounded-xl border bg-primary/5 border-primary/20 p-4 sm:p-5 flex flex-col justify-between space-y-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-primary">
+                  <TrendingUp className="w-3.5 h-3.5" />
+                  <span>25-Year CELI / TFSA DRIP Projection</span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Investing {formatCAD(monthlyContribution)}/mo (starting with{" "}
+                  {formatCAD(startingAmount)}) into {topPick.shortTicker} with tax-free DRIP
+                </p>
+              </div>
+
+              {preview25Y && (
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <div className="text-xs text-muted-foreground">Year-25 Value</div>
+                    <div className="num text-xl font-bold text-primary">
+                      {formatCAD(preview25Y.finalValue)}
+                    </div>
+                    <div className="text-xs text-muted-foreground num">
+                      {preview25Y.wealthMultiplier.toFixed(2)}x invested
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-muted-foreground">Year-25 Dividends</div>
+                    <div className="num text-xl font-bold text-foreground">
+                      {formatCAD(preview25Y.finalAnnualDividend)}/yr
+                    </div>
+                    <div className="text-xs text-muted-foreground num">
+                      {formatCAD(preview25Y.finalMonthlyDividend)}/mo tax-free
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div className="flex flex-wrap gap-2 pt-1">
+                <Button
+                  size="sm"
+                  className="flex-1 gap-1.5"
+                  onClick={() => onSimulateSingleStock(topPick.symbol)}
+                  data-testid="btn-simulate-top-pick"
+                >
+                  <Play className="w-3.5 h-3.5" />
+                  Simulate 25Y CELI DRIP
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="gap-1.5"
+                  onClick={() => onInspectStock(topPick.symbol)}
+                  data-testid="btn-inspect-top-pick"
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                  20Y Report
+                </Button>
+                <Button
+                  size="sm"
+                  variant={inBasket ? "secondary" : "outline"}
+                  className="gap-1.5"
+                  onClick={() => onToggleBasket(topPick.symbol)}
+                >
+                  {inBasket ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+                  {inBasket ? "In Basket" : "Add"}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Runner-Up Contenders (#2 and #3 Today) */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+            Next Best Buffett Contenders Today (#2 & #3)
+          </h3>
+          <span className="text-xs text-muted-foreground">
+            Ranked live from 18 Canadian 50-year leaders
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {runnersUp.map((stock, idx) => (
+            <Card key={stock.symbol} className="hover:border-primary/40 transition-colors">
+              <CardHeader className="pb-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-2 mb-1">
+                      <Badge variant="outline" className="font-mono text-xs">
+                        #{idx + 2}
+                      </Badge>
+                      <span className="font-mono font-bold text-xs px-1.5 py-0.5 rounded bg-primary/10 text-primary">
+                        {stock.shortTicker}
+                      </span>
+                      <Badge variant="secondary" className="text-xs">
+                        {stock.buffettVerdict}
+                      </Badge>
+                    </div>
+                    <CardTitle className="text-base">{stock.name}</CardTitle>
+                    <CardDescription className="text-xs">
+                      {stock.sector} · Est. {stock.foundedYear} · {stock.consecutiveIncreaseYears}y raises
+                    </CardDescription>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="num font-bold text-lg">{formatCAD(stock.price, 2)}</div>
+                    <div className="text-xs font-mono font-semibold text-primary">
+                      Buffett {stock.buffettScore}/100
+                    </div>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="grid grid-cols-4 gap-2 text-xs rounded-md bg-muted/30 p-2.5">
+                  <div>
+                    <div className="text-muted-foreground">Quality</div>
+                    <div className="num font-semibold">{stock.qualityScore}/60</div>
+                  </div>
+                  <div>
+                    <div className="text-muted-foreground">Value</div>
+                    <div className="num font-semibold">{stock.valueScore}/40</div>
+                  </div>
+                  <div>
+                    <div className="text-muted-foreground">Yield</div>
+                    <div className="num font-semibold text-primary">
+                      {formatPct(stock.dividendYieldTTM)}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-muted-foreground">P/E</div>
+                    <div className="num font-semibold">
+                      {stock.pe !== null ? `${stock.pe.toFixed(1)}x` : "—"}
+                    </div>
+                  </div>
+                </div>
+                <p className="text-xs text-muted-foreground leading-relaxed line-clamp-2">
+                  {stock.whyBuyNow[0] ?? stock.moatSummary}
+                </p>
+                <div className="flex items-center gap-2 pt-1">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="flex-1 text-xs h-8 gap-1"
+                    onClick={() => onSimulateSingleStock(stock.symbol)}
+                  >
+                    <Play className="w-3 h-3" />
+                    Simulate 25Y
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="text-xs h-8 gap-1"
+                    onClick={() => onInspectStock(stock.symbol)}
+                  >
+                    <Eye className="w-3 h-3" />
+                    Full Report
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </div>
+
+      {/* Transparent Buffett 60/40 Methodology Note */}
+      <Card className="bg-muted/20">
+        <CardContent className="p-4 flex items-start gap-3 text-xs text-muted-foreground leading-relaxed">
+          <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+          <div>
+            <span className="font-semibold text-foreground">
+              How the Warren Buffett 60/40 Score Selects Today's #1 Pick:{" "}
+            </span>
+            Every company is scored live out of 100 points: <strong>60 points for Business Quality</strong>{" "}
+            (20-year total return compounding, 5-year dividend and EPS growth, payout ratio safety, and 50+ year moat longevity) plus{" "}
+            <strong>40 points for Margin of Safety</strong> (current pullback from 52-week high, P/E valuation discipline, and starting tax-free dividend yield). As TSX prices move each day, week, or month, the #1 pick automatically shifts to the strongest legacy Canadian business currently offering the best margin of safety.
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

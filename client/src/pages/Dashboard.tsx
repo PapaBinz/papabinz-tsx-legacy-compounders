@@ -15,6 +15,7 @@ import {
 } from "@/lib/compounding";
 import { Sparkline } from "@/components/Sparkline";
 import { StockDetailModal } from "@/components/StockDetailModal";
+import { TopPickTab } from "@/components/TopPickTab";
 import { SimulatorTab } from "@/components/SimulatorTab";
 import { BacktestTab } from "@/components/BacktestTab";
 import { SavedPlansTab } from "@/components/SavedPlansTab";
@@ -58,6 +59,9 @@ const SECTORS = [
 ] as const;
 
 type SortKey =
+  | "buffettScore"
+  | "valueScore"
+  | "qualityScore"
   | "compoundingScore"
   | "estTotalReturn20Y"
   | "dpsCagr5Y"
@@ -82,11 +86,11 @@ interface DashboardProps {
 
 export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
   const { toast } = useToast();
-  const [activeTab, setActiveTab] = useState("screener");
+  const [activeTab, setActiveTab] = useState("top-pick");
   const [sectorFilter, setSectorFilter] = useState<string>("All");
   const [searchQuery, setSearchQuery] = useState("");
   const [minYield, setMinYield] = useState<string>("0");
-  const [sortKey, setSortKey] = useState<SortKey>("compoundingScore");
+  const [sortKey, setSortKey] = useState<SortKey>("buffettScore");
   const [sortAsc, setSortAsc] = useState(false);
   const [inspectSymbol, setInspectSymbol] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -95,7 +99,7 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
   const [allocations, setAllocations] = useState<BasketAllocation[]>(INITIAL_BASKET);
   const [monthlyContribution, setMonthlyContribution] = useState(1000);
   const [startingAmount, setStartingAmount] = useState(10000);
-  const [horizonYears, setHorizonYears] = useState(20);
+  const [horizonYears, setHorizonYears] = useState(25);
   const [dripEnabled, setDripEnabled] = useState(true);
   const [accountType, setAccountType] = useState<AccountType>("TFSA");
   const [scenario, setScenario] = useState<SimulationScenario>("BASE");
@@ -139,6 +143,19 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
             ? Number((100 - eq * (nextList.length - 1)).toFixed(1))
             : eq,
       }));
+    });
+  };
+
+  const handleSimulateSingleStock = (symbol: string) => {
+    setAllocations([{ symbol, weight: 100 }]);
+    setHorizonYears(25);
+    setDripEnabled(true);
+    setAccountType("TFSA");
+    setActiveTab("simulator");
+    const stock = (data?.stocks ?? []).find((s) => s.symbol === symbol);
+    toast({
+      title: `Single-stock 25Y CELI simulation`,
+      description: `Loaded ${stock?.name ?? symbol} at 100% weight with tax-free DRIP.`,
     });
   };
 
@@ -302,7 +319,10 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <TabsList className="grid grid-cols-4 w-full sm:w-auto h-auto p-1" data-testid="tabs-main-nav">
+            <TabsList className="grid grid-cols-5 w-full sm:w-auto h-auto p-1" data-testid="tabs-main-nav">
+              <TabsTrigger value="top-pick" className="px-2 py-1.5 text-xs sm:px-3 sm:text-sm" data-testid="tab-top-pick">
+                Top Pick
+              </TabsTrigger>
               <TabsTrigger value="screener" className="px-2 py-1.5 text-xs sm:px-3 sm:text-sm" data-testid="tab-screener">
                 Screener
               </TabsTrigger>
@@ -329,6 +349,29 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
               </div>
             )}
           </div>
+
+          {/* TAB 0: BUFFETT TOP PICK SPOTLIGHT */}
+          <TabsContent value="top-pick" className="space-y-5 mt-0">
+            {isLoading ? (
+              <div className="space-y-4">
+                <Skeleton className="h-72 w-full" />
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <Skeleton className="h-44 w-full" />
+                  <Skeleton className="h-44 w-full" />
+                </div>
+              </div>
+            ) : (
+              <TopPickTab
+                stocks={stocks}
+                monthlyContribution={monthlyContribution}
+                startingAmount={startingAmount}
+                basketSymbols={allocations.map((a) => a.symbol)}
+                onInspectStock={(sym) => setInspectSymbol(sym)}
+                onSimulateSingleStock={handleSimulateSingleStock}
+                onToggleBasket={toggleBasketStock}
+              />
+            )}
+          </TabsContent>
 
           {/* TAB 1: SCREENER */}
           <TabsContent value="screener" className="space-y-5 mt-0">
@@ -451,6 +494,9 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                       <SelectValue placeholder="Sort by" />
                     </SelectTrigger>
                     <SelectContent>
+                      <SelectItem value="buffettScore">Sort: Buffett Buy Today</SelectItem>
+                      <SelectItem value="valueScore">Sort: Margin of Safety</SelectItem>
+                      <SelectItem value="qualityScore">Sort: Business Quality</SelectItem>
                       <SelectItem value="compoundingScore">Sort: Compounding Score</SelectItem>
                       <SelectItem value="estTotalReturn20Y">Sort: 20Y Return Proxy</SelectItem>
                       <SelectItem value="dpsCagr5Y">Sort: 5Y Div Growth</SelectItem>
@@ -543,10 +589,10 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                         <th className="px-3 py-3 text-center font-medium">20Y Trend</th>
                         <th
                           className="px-3 py-3 text-right font-medium cursor-pointer hover:text-foreground"
-                          onClick={() => handleHeaderSort("compoundingScore")}
+                          onClick={() => handleHeaderSort("buffettScore")}
                         >
                           <span className="inline-flex items-center gap-1">
-                            Score <ArrowUpDown className="w-3 h-3" />
+                            Buffett <ArrowUpDown className="w-3 h-3" />
                           </span>
                         </th>
                         <th className="px-3 py-3 text-right font-medium">Detail</th>
@@ -630,16 +676,21 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                               />
                             </td>
                             <td className="px-3 py-3 text-right whitespace-nowrap">
-                              <Badge
-                                variant={
-                                  (stock.compoundingScore ?? 0) >= 75
-                                    ? "default"
-                                    : "secondary"
-                                }
-                                className="num font-semibold"
-                              >
-                                {stock.compoundingScore ?? "—"}
-                              </Badge>
+                              <div className="flex flex-col items-end gap-0.5">
+                                <Badge
+                                  variant={
+                                    (stock.buffettScore ?? 0) >= 75
+                                      ? "default"
+                                      : "secondary"
+                                  }
+                                  className="num font-semibold"
+                                >
+                                  {stock.buffettScore ?? "—"}
+                                </Badge>
+                                <span className="text-[10px] text-muted-foreground num">
+                                  Q{stock.qualityScore ?? "—"} · V{stock.valueScore ?? "—"}
+                                </span>
+                              </div>
                             </td>
                             <td className="px-3 py-3 text-right">
                               <Button
