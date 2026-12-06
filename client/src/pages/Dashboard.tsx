@@ -16,6 +16,7 @@ import {
   type SimulationScenario,
 } from "@/lib/compounding";
 import { Sparkline } from "@/components/Sparkline";
+import { PapaBinzLogo } from "@/components/PapaBinzLogo";
 import { StockDetailModal } from "@/components/StockDetailModal";
 import { TopPickTab } from "@/components/TopPickTab";
 import { SimulatorTab } from "@/components/SimulatorTab";
@@ -265,19 +266,7 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
       {/* Top Sticky Header */}
       <header className="sticky top-0 z-20 border-b bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/85">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-8 h-8 rounded-md bg-primary text-primary-foreground flex items-center justify-center shrink-0">
-              <TrendingUp className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="text-base sm:text-lg font-semibold tracking-tight truncate">
-                TSX Legacy Compounders
-              </h1>
-              <p className="text-xs text-muted-foreground truncate hidden sm:block">
-                Canadian Dividend-Growth Leaders · 20-Year Monthly Simulator
-              </p>
-            </div>
-          </div>
+          <PapaBinzLogo />
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             {data?.fetchedAt && (

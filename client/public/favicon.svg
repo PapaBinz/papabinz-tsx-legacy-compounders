@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="pbBg" x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0E7C61" />
+      <stop offset="100%" stop-color="#064536" />
+    </linearGradient>
+    <linearGradient id="pbGold" x1="12" y1="52" x2="54" y2="16" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34D399" />
+      <stop offset="100%" stop-color="#F59E0B" />
+    </linearGradient>
+  </defs>
+  <!-- Rounded shield background -->
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#pbBg)" />
+  <rect x="3.5" y="3.5" width="57" height="57" rx="12.5" stroke="#34D399" stroke-opacity="0.35" stroke-width="1.5" />
+
+  <!-- Classic Canadian maple leaf accent top-right -->
+  <path
+    d="M50.5 9.2 L51.7 12.1 L53.4 11.4 L52.6 14.3 L55.4 13.5 L54.6 15.1 L56.0 16.0 L53.2 17.4 L53.6 18.7 L51.1 18.2 L51.1 20.5 L49.9 20.5 L49.9 18.2 L47.4 18.7 L47.8 17.4 L45.0 16.0 L46.4 15.1 L45.6 13.5 L48.4 14.3 L47.6 11.4 L49.3 12.1 Z"
+    fill="#EF4444"
+  />
+
+  <!-- Crisp geometric PB monogram -->
+  <text
+    x="10.5"
+    y="39"
+    fill="#FFFFFF"
+    font-family="Inter, system-ui, -apple-system, sans-serif"
+    font-size="27"
+    font-weight="800"
+    letter-spacing="-1.5"
+  >PB</text>
+
+  <!-- Rising 20-year compounding curve -->
+  <path
+    d="M11 51 C22 50, 31 46, 40 39 C44.5 35.5, 48.5 30.5, 52.5 25"
+    stroke="url(#pbGold)"
+    stroke-width="3.6"
+    stroke-linecap="round"
+    fill="none"
+  />
+  <path
+    d="M46.5 24.8 L53.2 24.2 L52.6 31"
+    stroke="#F59E0B"
+    stroke-width="3.2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    fill="none"
+  />
+</svg>
