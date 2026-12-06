@@ -44,6 +44,8 @@ export interface LegacyMetadata {
   dividendPaidSince: number;
   consecutiveIncreaseYears: number;
   dividendKingOrAristocrat: "Dividend King (50+ yrs)" | "Dividend Aristocrat" | "Century Payer";
+  dividendFrequency: "Quarterly" | "Monthly" | "Semi-Annual";
+  dividendPayMonths: string; // e.g. "Jan · Apr · Jul · Oct"
   moatSummary: string;
   fiftyYearThesis: string;
 }
@@ -74,6 +76,8 @@ export interface StockScreenerRow extends LegacyMetadata {
   pe: number | null;
   eps: number | null;
   dividendYieldTTM: number | null; // percentage e.g. 2.52
+  estDividendPerPayout: number | null; // live CAD per payout derived from TTM yield & frequency
+  estAnnualDividend: number | null; // live CAD annual dividend per share
   yearLow: number | null;
   yearHigh: number | null;
   priceCagr5Y: number | null; // percentage

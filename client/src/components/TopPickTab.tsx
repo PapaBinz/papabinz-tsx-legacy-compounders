@@ -134,6 +134,19 @@ export function TopPickTab({
                 <Badge variant="outline" className="text-xs">
                   {topPick.dividendKingOrAristocrat}
                 </Badge>
+                <Badge
+                  variant="outline"
+                  className="text-xs bg-emerald-50/70 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 font-medium"
+                  data-testid="badge-top-pick-dividend-schedule"
+                >
+                  {topPick.dividendFrequency}
+                  {topPick.estDividendPerPayout !== null
+                    ? ` · ~$${topPick.estDividendPerPayout.toFixed(2)}/${
+                        topPick.dividendFrequency === "Monthly" ? "mo" : "qtr"
+                      }`
+                    : ""}
+                  {` · Pays ${topPick.dividendPayMonths}`}
+                </Badge>
               </div>
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
                 {topPick.name}
@@ -357,6 +370,13 @@ export function TopPickTab({
                     <CardDescription className="text-xs">
                       {stock.sector} · Est. {stock.foundedYear} · {stock.consecutiveIncreaseYears}y raises
                     </CardDescription>
+                    <div className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium mt-1">
+                      {stock.dividendFrequency}
+                      {stock.estDividendPerPayout !== null
+                        ? ` · ~$${stock.estDividendPerPayout.toFixed(2)}/qtr`
+                        : ""}
+                      {` · Pays ${stock.dividendPayMonths}`}
+                    </div>
                   </div>
                   <div className="text-right shrink-0">
                     <div className="num font-bold text-lg">{formatCAD(stock.price, 2)}</div>

@@ -768,6 +768,24 @@ export async function getUniverseData(forceRefresh = false): Promise<UniverseRes
       dividendPaidSince: meta.dividendPaidSince,
     });
 
+    const payoutsPerYear =
+      meta.dividendFrequency === "Monthly"
+        ? 12
+        : meta.dividendFrequency === "Semi-Annual"
+        ? 2
+        : 4;
+    const estAnnualDividend =
+      q?.price !== null &&
+      q?.price !== undefined &&
+      q?.dividendYieldTTM !== null &&
+      q?.dividendYieldTTM !== undefined
+        ? Number(((q.price * q.dividendYieldTTM) / 100).toFixed(2))
+        : null;
+    const estDividendPerPayout =
+      estAnnualDividend !== null
+        ? Number((estAnnualDividend / payoutsPerYear).toFixed(3))
+        : null;
+
     return {
       ...meta,
       price: q?.price ?? null,
@@ -778,6 +796,8 @@ export async function getUniverseData(forceRefresh = false): Promise<UniverseRes
       pe: q?.pe ?? null,
       eps: q?.eps ?? null,
       dividendYieldTTM: q?.dividendYieldTTM ?? null,
+      estDividendPerPayout,
+      estAnnualDividend,
       yearLow: q?.yearLow ?? null,
       yearHigh: q?.yearHigh ?? null,
       priceCagr5Y: pm.priceCagr5Y,

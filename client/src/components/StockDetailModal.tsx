@@ -99,6 +99,18 @@ export function StockDetailModal({
                     </span>
                     <Badge variant="outline">{stock.sector}</Badge>
                     <Badge variant="secondary">{stock.dividendKingOrAristocrat}</Badge>
+                    <Badge
+                      variant="outline"
+                      className="text-xs bg-emerald-50/70 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 font-medium"
+                    >
+                      {stock.dividendFrequency}
+                      {stock.estDividendPerPayout !== null
+                        ? ` · ~$${stock.estDividendPerPayout.toFixed(2)}/${
+                            stock.dividendFrequency === "Monthly" ? "mo" : "qtr"
+                          }`
+                        : ""}
+                      {` · Pays ${stock.dividendPayMonths}`}
+                    </Badge>
                   </div>
                   <DialogTitle className="text-xl font-semibold tracking-tight">
                     {stock.name}

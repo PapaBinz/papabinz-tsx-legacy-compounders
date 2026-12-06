@@ -12,6 +12,8 @@ export const TSX_LEGACY_UNIVERSE: LegacyMetadata[] = [
     dividendPaidSince: 1870,
     consecutiveIncreaseYears: 14,
     dividendKingOrAristocrat: "Century Payer",
+    dividendFrequency: "Quarterly",
+    dividendPayMonths: "Feb · May · Aug · Nov",
     moatSummary:
       "Canada's largest bank by market capitalization with dominant domestic retail banking, wealth management, and capital markets scale.",
     fiftyYearThesis:
@@ -26,6 +28,8 @@ export const TSX_LEGACY_UNIVERSE: LegacyMetadata[] = [
     dividendPaidSince: 1860,
     consecutiveIncreaseYears: 15,
     dividendKingOrAristocrat: "Century Payer",
+    dividendFrequency: "Quarterly",
+    dividendPayMonths: "Feb · May · Aug · Nov",
     moatSummary:
       "Quebec's leading banking franchise expanding nationally through Canadian Western Bank, with industry-leading return on equity.",
     fiftyYearThesis:
@@ -40,6 +44,8 @@ export const TSX_LEGACY_UNIVERSE: LegacyMetadata[] = [
     dividendPaidSince: 1829,
     consecutiveIncreaseYears: 14,
     dividendKingOrAristocrat: "Century Payer",
+    dividendFrequency: "Quarterly",
+    dividendPayMonths: "Feb · May · Aug · Nov",
     moatSummary:
       "Canada's oldest bank with a major North American commercial banking footprint and leading Canadian ETF franchise.",
     fiftyYearThesis:
@@ -54,6 +60,8 @@ export const TSX_LEGACY_UNIVERSE: LegacyMetadata[] = [
     dividendPaidSince: 1857,
     consecutiveIncreaseYears: 15,
     dividendKingOrAristocrat: "Century Payer",
+    dividendFrequency: "Quarterly",
+    dividendPayMonths: "Jan · Apr · Jul · Oct",
     moatSummary:
       "Premier Canadian personal and commercial banking deposit base with deep cross-border wealth and wholesale operations.",
     fiftyYearThesis:
@@ -68,6 +76,8 @@ export const TSX_LEGACY_UNIVERSE: LegacyMetadata[] = [
     dividendPaidSince: 1868,
     consecutiveIncreaseYears: 14,
     dividendKingOrAristocrat: "Century Payer",
+    dividendFrequency: "Quarterly",
+    dividendPayMonths: "Jan · Apr · Jul · Oct",
     moatSummary:
       "Top-five Canadian bank with strong domestic mortgage, commercial lending, and private wealth franchises.",
     fiftyYearThesis:
@@ -82,6 +92,8 @@ export const TSX_LEGACY_UNIVERSE: LegacyMetadata[] = [
     dividendPaidSince: 1833,
     consecutiveIncreaseYears: 13,
     dividendKingOrAristocrat: "Century Payer",
+    dividendFrequency: "Quarterly",
+    dividendPayMonths: "Jan · Apr · Jul · Oct",
     moatSummary:
       "Major Canadian bank pivoting capital toward North American trade corridors, domestic wealth, and commercial banking.",
     fiftyYearThesis:
@@ -96,6 +108,8 @@ export const TSX_LEGACY_UNIVERSE: LegacyMetadata[] = [
     dividendPaidSince: 1972,
     consecutiveIncreaseYears: 52,
     dividendKingOrAristocrat: "Dividend King (50+ yrs)",
+    dividendFrequency: "Quarterly",
+    dividendPayMonths: "Mar · Jun · Sep · Dec",
     moatSummary:
       "Nearly 100% regulated electric and gas transmission/distribution utilities across Canada, the United States, and the Caribbean.",
     fiftyYearThesis:
@@ -110,6 +124,8 @@ export const TSX_LEGACY_UNIVERSE: LegacyMetadata[] = [
     dividendPaidSince: 1972,
     consecutiveIncreaseYears: 54,
     dividendKingOrAristocrat: "Dividend King (50+ yrs)",
+    dividendFrequency: "Quarterly",
+    dividendPayMonths: "Mar · Jun · Sep · Dec",
     moatSummary:
       "Regulated electricity and natural gas transmission and distribution networks centered in Alberta, Australia, and international markets.",
     fiftyYearThesis:
@@ -124,6 +140,8 @@ export const TSX_LEGACY_UNIVERSE: LegacyMetadata[] = [
     dividendPaidSince: 1953,
     consecutiveIncreaseYears: 30,
     dividendKingOrAristocrat: "Dividend Aristocrat",
+    dividendFrequency: "Quarterly",
+    dividendPayMonths: "Mar · Jun · Sep · Dec",
     moatSummary:
       "North America's premier energy infrastructure operator spanning liquids pipelines, gas transmission, and regulated gas utilities.",
     fiftyYearThesis:
@@ -138,6 +156,8 @@ export const TSX_LEGACY_UNIVERSE: LegacyMetadata[] = [
     dividendPaidSince: 1964,
     consecutiveIncreaseYears: 25,
     dividendKingOrAristocrat: "Dividend Aristocrat",
+    dividendFrequency: "Quarterly",
+    dividendPayMonths: "Jan · Apr · Jul · Oct",
     moatSummary:
       "Focused natural gas pipeline and power infrastructure network supplying North American LNG and industrial power demand.",
     fiftyYearThesis:
@@ -152,6 +172,8 @@ export const TSX_LEGACY_UNIVERSE: LegacyMetadata[] = [
     dividendPaidSince: 1996,
     consecutiveIncreaseYears: 29,
     dividendKingOrAristocrat: "Dividend Aristocrat",
+    dividendFrequency: "Quarterly",
+    dividendPayMonths: "Mar · Jun · Sep · Dec",
     moatSummary:
       "Irreplaceable tri-coastal Class I freight rail network linking the Atlantic, Pacific, and Gulf of Mexico.",
     fiftyYearThesis:
@@ -166,6 +188,8 @@ export const TSX_LEGACY_UNIVERSE: LegacyMetadata[] = [
     dividendPaidSince: 1882,
     consecutiveIncreaseYears: 8,
     dividendKingOrAristocrat: "Century Payer",
+    dividendFrequency: "Quarterly",
+    dividendPayMonths: "Jan · Apr · Jul · Oct",
     moatSummary:
       "The only single-line transnational Class I railroad connecting Canada, the United States, and Mexico.",
     fiftyYearThesis:
@@ -180,6 +204,8 @@ export const TSX_LEGACY_UNIVERSE: LegacyMetadata[] = [
     dividendPaidSince: 1968,
     consecutiveIncreaseYears: 36,
     dividendKingOrAristocrat: "Dividend Aristocrat",
+    dividendFrequency: "Quarterly",
+    dividendPayMonths: "Jan · Apr · Jul · Oct",
     moatSummary:
       "Exclusive Caterpillar heavy equipment dealership across Eastern Canada plus CIMCO industrial refrigeration.",
     fiftyYearThesis:
@@ -194,6 +220,8 @@ export const TSX_LEGACY_UNIVERSE: LegacyMetadata[] = [
     dividendPaidSince: 1891,
     consecutiveIncreaseYears: 31,
     dividendKingOrAristocrat: "Century Payer",
+    dividendFrequency: "Quarterly",
+    dividendPayMonths: "Jan · Apr · Jul · Oct",
     moatSummary:
       "Integrated Canadian oil sands producer, refiner, and Esso/Mobil retail leader with an ultra-strong balance sheet.",
     fiftyYearThesis:
@@ -208,6 +236,8 @@ export const TSX_LEGACY_UNIVERSE: LegacyMetadata[] = [
     dividendPaidSince: 2001,
     consecutiveIncreaseYears: 25,
     dividendKingOrAristocrat: "Dividend Aristocrat",
+    dividendFrequency: "Quarterly",
+    dividendPayMonths: "Jan · Apr · Jul · Oct",
     moatSummary:
       "Long-life, low-decline oil sands and natural gas reserves with industry-leading operating cost efficiency.",
     fiftyYearThesis:
@@ -222,6 +252,8 @@ export const TSX_LEGACY_UNIVERSE: LegacyMetadata[] = [
     dividendPaidSince: 1994,
     consecutiveIncreaseYears: 31,
     dividendKingOrAristocrat: "Dividend Aristocrat",
+    dividendFrequency: "Quarterly",
+    dividendPayMonths: "Mar · May · Sep · Nov",
     moatSummary:
       "Leading Quebec and Ontario food and pharmacy retailer (Metro, Super C, Food Basics, Jean Coutu) with resilient demand.",
     fiftyYearThesis:
@@ -236,6 +268,8 @@ export const TSX_LEGACY_UNIVERSE: LegacyMetadata[] = [
     dividendPaidSince: 1956,
     consecutiveIncreaseYears: 14,
     dividendKingOrAristocrat: "Dividend Aristocrat",
+    dividendFrequency: "Quarterly",
+    dividendPayMonths: "Mar · Jun · Sep · Dec",
     moatSummary:
       "Canada's largest food and pharmacy retailer (Loblaws, No Frills, Shoppers Drug Mart) with unmatched national scale.",
     fiftyYearThesis:
@@ -250,6 +284,8 @@ export const TSX_LEGACY_UNIVERSE: LegacyMetadata[] = [
     dividendPaidSince: 1979,
     consecutiveIncreaseYears: 32,
     dividendKingOrAristocrat: "Dividend Aristocrat",
+    dividendFrequency: "Quarterly",
+    dividendPayMonths: "Mar · Jun · Sep · Dec",
     moatSummary:
       "Mission-critical legal, tax, accounting, and compliance software platforms with high recurring subscription revenue.",
     fiftyYearThesis:
