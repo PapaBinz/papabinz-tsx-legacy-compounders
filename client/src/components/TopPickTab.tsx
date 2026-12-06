@@ -356,7 +356,7 @@ export function TopPickTab({
             Next Best PapaBinZ Contenders Today (#2 &amp; #3)
           </h3>
           <span className="text-xs text-muted-foreground">
-            Ranked live from 18 Canadian 50-year leaders
+            Ranked live from {stocks.length} Canadian dividend-growth leaders
           </span>
         </div>
 

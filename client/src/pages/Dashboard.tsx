@@ -95,6 +95,8 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
   const [minYield, setMinYield] = useState<string>("0");
   const [sortKey, setSortKey] = useState<SortKey>("buffettScore");
   const [sortAsc, setSortAsc] = useState(false);
+  const [pageSize, setPageSize] = useState<number>(10);
+  const [currentPage, setCurrentPage] = useState<number>(1);
   const [inspectSymbol, setInspectSymbol] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -216,7 +218,14 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
       });
   }, [stocks, sectorFilter, searchQuery, minYield, sortKey, sortAsc]);
 
-  // Summary KPIs across the 18 TSX legacy leaders
+  const totalPages = Math.max(1, Math.ceil(filteredStocks.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const visibleStocks = useMemo(() => {
+    const start = (safePage - 1) * pageSize;
+    return filteredStocks.slice(start, start + pageSize);
+  }, [filteredStocks, safePage, pageSize]);
+
+  // Summary KPIs across the TSX dividend-growth leaders
   const kpis = useMemo(() => {
     if (stocks.length === 0) {
       return { avgYield: null, medianCagr20Y: null, avgScore: null, topStock: null as StockScreenerRow | null };
@@ -265,7 +274,7 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                 TSX Legacy Compounders
               </h1>
               <p className="text-xs text-muted-foreground truncate hidden sm:block">
-                50-Year Canadian Dividend-Growth Leaders · 20-Year Monthly Simulator
+                Canadian Dividend-Growth Leaders · 20-Year Monthly Simulator
               </p>
             </div>
           </div>
@@ -395,14 +404,14 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                 <Card>
                   <CardContent className="p-4">
                     <div className="flex items-center justify-between text-xs text-muted-foreground">
-                      <span>50-Year TSX Leaders</span>
+                      <span>TSX Dividend Leaders</span>
                       <Landmark className="w-4 h-4 text-primary" />
                     </div>
                     <div className="num text-xl font-bold mt-1.5" data-testid="kpi-universe-count">
                       {stocks.length}
                     </div>
                     <div className="text-xs text-muted-foreground mt-1">
-                      All founded 1817–1973 · CAD dividends
+                      18 legacy (pre-1973) + 6 modern leaders
                     </div>
                   </CardContent>
                 </Card>
@@ -615,7 +624,7 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">
-                      {filteredStocks.map((stock) => {
+                      {visibleStocks.map((stock) => {
                         const selected = basketSet.has(stock.symbol);
                         return (
                           <tr
@@ -750,7 +759,7 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                       {filteredStocks.length === 0 && (
                         <tr>
                           <td
-                            colSpan={11}
+                            colSpan={12}
                             className="px-4 py-12 text-center text-sm text-muted-foreground"
                           >
                             No TSX companies match your current filters.
@@ -759,6 +768,80 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                       )}
                     </tbody>
                   </table>
+                </div>
+              )}
+              {!isLoading && !isError && filteredStocks.length > 0 && (
+                <div
+                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-t bg-muted/20 text-xs"
+                  data-testid="screener-pagination"
+                >
+                  <div className="flex items-center gap-2 text-muted-foreground">
+                    <span>
+                      Showing{" "}
+                      <span className="num font-semibold text-foreground">
+                        {(safePage - 1) * pageSize + 1}–
+                        {Math.min(safePage * pageSize, filteredStocks.length)}
+                      </span>{" "}
+                      of{" "}
+                      <span className="num font-semibold text-foreground">
+                        {filteredStocks.length}
+                      </span>{" "}
+                      stocks
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3">
+                    <div className="flex items-center gap-1" role="group" aria-label="Rows per page">
+                      <span className="text-muted-foreground mr-1">Show:</span>
+                      {[
+                        { label: "Top 10", value: 10 },
+                        { label: "Top 20", value: 20 },
+                        { label: `All (${filteredStocks.length})`, value: 999 },
+                      ].map((opt) => (
+                        <Button
+                          key={opt.value}
+                          size="sm"
+                          variant={pageSize === opt.value ? "default" : "outline"}
+                          className="h-7 px-2.5 text-xs"
+                          onClick={() => {
+                            setPageSize(opt.value);
+                            setCurrentPage(1);
+                          }}
+                          data-testid={`button-pagesize-${opt.value}`}
+                        >
+                          {opt.label}
+                        </Button>
+                      ))}
+                    </div>
+
+                    {totalPages > 1 && (
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 px-2.5 text-xs"
+                          disabled={safePage <= 1}
+                          onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                          data-testid="button-page-prev"
+                        >
+                          Prev
+                        </Button>
+                        <span className="num text-muted-foreground px-1">
+                          {safePage} / {totalPages}
+                        </span>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 px-2.5 text-xs"
+                          disabled={safePage >= totalPages}
+                          onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                          data-testid="button-page-next"
+                        >
+                          Next
+                        </Button>
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
             </Card>

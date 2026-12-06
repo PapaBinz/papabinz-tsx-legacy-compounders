@@ -43,7 +43,11 @@ export interface LegacyMetadata {
   foundedYear: number;
   dividendPaidSince: number;
   consecutiveIncreaseYears: number;
-  dividendKingOrAristocrat: "Dividend King (50+ yrs)" | "Dividend Aristocrat" | "Century Payer";
+  dividendKingOrAristocrat:
+    | "Dividend King (50+ yrs)"
+    | "Dividend Aristocrat"
+    | "Century Payer"
+    | "Modern Compounder";
   dividendFrequency: "Quarterly" | "Monthly" | "Semi-Annual";
   dividendPayMonths: string; // e.g. "Jan · Apr · Jul · Oct"
   moatSummary: string;

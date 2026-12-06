@@ -291,6 +291,102 @@ export const TSX_LEGACY_UNIVERSE: LegacyMetadata[] = [
     fiftyYearThesis:
       "Nine-decade Canadian corporate lineage transformed into an AI-enabled recurring-revenue compounder with 32 straight dividend increases.",
   },
+  {
+    symbol: "ATD.TO",
+    shortTicker: "ATD",
+    name: "Alimentation Couche-Tard Inc.",
+    sector: "Consumer Staples",
+    foundedYear: 1980,
+    dividendPaidSince: 2005,
+    consecutiveIncreaseYears: 15,
+    dividendKingOrAristocrat: "Dividend Aristocrat",
+    dividendFrequency: "Quarterly",
+    dividendPayMonths: "Mar · Jun · Sep · Dec",
+    moatSummary:
+      "Global convenience and mobility retailer (Circle K, Couche-Tard) with 16,700+ stores across North America and Europe and elite disciplined M&A.",
+    fiftyYearThesis:
+      "Founded in Laval, Quebec in 1980, Couche-Tard is one of Canada's greatest modern wealth compounders with rapid double-digit dividend growth and strong free cash flow.",
+  },
+  {
+    symbol: "IFC.TO",
+    shortTicker: "IFC",
+    name: "Intact Financial Corporation",
+    sector: "Financials",
+    foundedYear: 2004,
+    dividendPaidSince: 2004,
+    consecutiveIncreaseYears: 21,
+    dividendKingOrAristocrat: "Dividend Aristocrat",
+    dividendFrequency: "Quarterly",
+    dividendPayMonths: "Mar · Jun · Sep · Dec",
+    moatSummary:
+      "Canada's dominant property and casualty insurer (~20% domestic market share) with data-driven underwriting scale across Canada, the UK, and specialty lines.",
+    fiftyYearThesis:
+      "Unbroken annual dividend increases every year since its 2004 TSX listing, pairing durable insurance float economics with disciplined underwriting.",
+  },
+  {
+    symbol: "BN.TO",
+    shortTicker: "BN",
+    name: "Brookfield Corporation",
+    sector: "Financials",
+    foundedYear: 1997,
+    dividendPaidSince: 1997,
+    consecutiveIncreaseYears: 14,
+    dividendKingOrAristocrat: "Modern Compounder",
+    dividendFrequency: "Quarterly",
+    dividendPayMonths: "Mar · Jun · Sep · Dec",
+    moatSummary:
+      "Global alternative asset management, wealth solutions, and real-asset powerhouse investing in infrastructure, renewables, real estate, and private equity.",
+    fiftyYearThesis:
+      "One of Canada's premier long-term capital allocators, compounding intrinsic value through real assets, fee-bearing capital, and global scale.",
+  },
+  {
+    symbol: "BIPC.TO",
+    shortTicker: "BIPC",
+    name: "Brookfield Infrastructure Corp.",
+    sector: "Utilities",
+    foundedYear: 2008,
+    dividendPaidSince: 2008,
+    consecutiveIncreaseYears: 17,
+    dividendKingOrAristocrat: "Dividend Aristocrat",
+    dividendFrequency: "Quarterly",
+    dividendPayMonths: "Mar · Jun · Sep · Dec",
+    moatSummary:
+      "Owns and operates critical global utilities, transport, midstream, and AI data-center infrastructure with inflation-indexed cash flows.",
+    fiftyYearThesis:
+      "Corporate-share equivalent of Brookfield Infrastructure Partners paying eligible Canadian dividends backed by contracted, inflation-linked global assets.",
+  },
+  {
+    symbol: "DOL.TO",
+    shortTicker: "DOL",
+    name: "Dollarama Inc.",
+    sector: "Consumer Staples",
+    foundedYear: 1992,
+    dividendPaidSince: 2011,
+    consecutiveIncreaseYears: 14,
+    dividendKingOrAristocrat: "Dividend Aristocrat",
+    dividendFrequency: "Quarterly",
+    dividendPayMonths: "Feb · May · Aug · Nov",
+    moatSummary:
+      "Canada's undisputed value-retail leader with 1,600+ stores nationwide plus high-growth Latin American expansion through Dollarcity.",
+    fiftyYearThesis:
+      "Founded in Montreal in 1992, Dollarama combines resilient all-weather consumer traffic, high return on capital, share buybacks, and steady dividend raises.",
+  },
+  {
+    symbol: "WCN.TO",
+    shortTicker: "WCN",
+    name: "Waste Connections Inc.",
+    sector: "Industrials & Rail",
+    foundedYear: 1997,
+    dividendPaidSince: 2010,
+    consecutiveIncreaseYears: 15,
+    dividendKingOrAristocrat: "Dividend Aristocrat",
+    dividendFrequency: "Quarterly",
+    dividendPayMonths: "Mar · Jun · Sep · Dec",
+    moatSummary:
+      "North American solid waste collection, transfer, and landfill operator focused on exclusive and secondary markets with high pricing power.",
+    fiftyYearThesis:
+      "Essential recession-resistant waste infrastructure generating recurring cash flow and consistent double-digit annual dividend growth.",
+  },
 ];
 
 export const DEFAULT_BASKET_SYMBOLS = [
