@@ -597,7 +597,7 @@ function computeBuffettMetrics(row: {
   valueScore: number | null;
   buffettScore: number | null;
   discountFromHighPct: number | null;
-  buffettVerdict: "Strong Buy" | "Fair Value" | "Hold / Watch";
+  buffettVerdict: "Strong Value" | "Fair Value" | "Hold / Watch";
   whyBuyNow: string[];
 } {
   if (row.price === null) {
@@ -666,9 +666,9 @@ function computeBuffettMetrics(row: {
   const valueScore = Math.round(vPullback + vPe + vYield);
   const buffettScore = Math.min(100, qualityScore + valueScore);
 
-  let buffettVerdict: "Strong Buy" | "Fair Value" | "Hold / Watch" = "Hold / Watch";
+  let buffettVerdict: "Strong Value" | "Fair Value" | "Hold / Watch" = "Hold / Watch";
   if (buffettScore >= 75 && valueScore >= 22) {
-    buffettVerdict = "Strong Buy";
+    buffettVerdict = "Strong Value";
   } else if (buffettScore >= 65) {
     buffettVerdict = "Fair Value";
   }

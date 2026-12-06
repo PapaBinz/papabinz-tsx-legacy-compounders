@@ -772,6 +772,34 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
         </Tabs>
       </main>
 
+      {/* Global Informational Disclaimer Footer */}
+      <footer
+        className="border-t bg-muted/30 mt-8"
+        data-testid="footer-disclaimer"
+      >
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-2 text-xs text-muted-foreground leading-relaxed">
+          <div className="font-semibold text-foreground uppercase tracking-wider text-[11px]">
+            Important Disclaimer — For Informational &amp; Educational Purposes Only
+          </div>
+          <p>
+            This application and all scores, rankings, labels, charts, historical backtests, and
+            20-to-25-year compounding projections are provided strictly for general informational
+            and educational purposes. Nothing on this site constitutes financial, investment, tax,
+            or legal advice, nor a recommendation or solicitation to buy, sell, or hold any
+            security.
+          </p>
+          <p>
+            You are solely responsible for your own investment decisions. Always conduct your own
+            independent research and consult a qualified, licensed Canadian financial advisor or
+            tax professional before investing in a CELI/TFSA or any other account. Past
+            performance, historical dividend streaks, and simulated DRIP projections do not
+            guarantee future results. Market data is provided on an as-is basis without warranty of
+            accuracy or completeness, and the creator of this tool assumes no liability for any
+            financial loss arising from its use.
+          </p>
+        </div>
+      </footer>
+
       {/* Stock Deep-Dive Modal */}
       <StockDetailModal
         symbol={inspectSymbol}

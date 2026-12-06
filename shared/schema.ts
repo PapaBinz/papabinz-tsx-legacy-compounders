@@ -89,7 +89,7 @@ export interface StockScreenerRow extends LegacyMetadata {
   valueScore: number | null; // 0-40 Buffett margin of safety & valuation score
   buffettScore: number | null; // 0-100 combined Buffett Buy Today score (quality + value)
   discountFromHighPct: number | null; // negative % from 52-week high (e.g. -12.4)
-  buffettVerdict: "Strong Buy" | "Fair Value" | "Hold / Watch";
+  buffettVerdict: "Strong Value" | "Fair Value" | "Hold / Watch";
   whyBuyNow: string[]; // live data-backed Buffett rationale bullets
   sparkline: number[]; // sampled 20Y monthly prices for inline sparkline
   dataTimestamp: string | null;

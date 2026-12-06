@@ -97,7 +97,7 @@ export function TopPickTab({
       : 50;
 
   const verdictBadgeClass =
-    topPick.buffettVerdict === "Strong Buy"
+    topPick.buffettVerdict === "Strong Value"
       ? "bg-primary text-primary-foreground border-transparent"
       : topPick.buffettVerdict === "Fair Value"
       ? "bg-primary/15 text-primary border-primary/30"
