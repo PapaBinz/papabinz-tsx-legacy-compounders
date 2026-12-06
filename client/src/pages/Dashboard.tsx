@@ -10,6 +10,8 @@ import { apiRequest } from "@/lib/queryClient";
 import {
   formatCAD,
   formatPct,
+  formatShortDate,
+  formatDeclaredDividend,
   type AccountType,
   type SimulationScenario,
 } from "@/lib/compounding";
@@ -66,6 +68,7 @@ type SortKey =
   | "estTotalReturn20Y"
   | "dpsCagr5Y"
   | "dividendYieldTTM"
+  | "exDividendDate"
   | "priceCagr20Y"
   | "pe"
   | "consecutiveIncreaseYears";
@@ -202,6 +205,11 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
         return true;
       })
       .sort((a, b) => {
+        if (sortKey === "exDividendDate") {
+          const av = a.exDividendDate ?? "9999-99-99";
+          const bv = b.exDividendDate ?? "9999-99-99";
+          return sortAsc ? bv.localeCompare(av) : av.localeCompare(bv);
+        }
         const av = a[sortKey] ?? -999;
         const bv = b[sortKey] ?? -999;
         return sortAsc ? Number(av) - Number(bv) : Number(bv) - Number(av);
@@ -562,6 +570,14 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                           </span>
                         </th>
                         <th
+                          className="px-3 py-3 text-left font-medium cursor-pointer hover:text-foreground whitespace-nowrap"
+                          onClick={() => handleHeaderSort("exDividendDate")}
+                        >
+                          <span className="inline-flex items-center gap-1">
+                            Ex-Div Date <ArrowUpDown className="w-3 h-3" />
+                          </span>
+                        </th>
+                        <th
                           className="px-3 py-3 text-right font-medium cursor-pointer hover:text-foreground"
                           onClick={() => handleHeaderSort("dpsCagr5Y")}
                         >
@@ -656,6 +672,30 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                             </td>
                             <td className="px-3 py-3 text-right num font-semibold text-primary whitespace-nowrap">
                               {formatPct(stock.dividendYieldTTM)}
+                            </td>
+                            <td className="px-3 py-3 text-left whitespace-nowrap">
+                              <div
+                                className={`num text-xs font-medium ${
+                                  stock.exDividendIsUpcoming
+                                    ? "text-emerald-700 dark:text-emerald-400"
+                                    : "text-muted-foreground"
+                                }`}
+                              >
+                                {stock.exDividendDate
+                                  ? `${stock.exDividendIsUpcoming ? "" : "Last: "}${formatShortDate(stock.exDividendDate)}`
+                                  : "—"}
+                              </div>
+                              <div className="num text-[11px] text-muted-foreground">
+                                {formatDeclaredDividend(
+                                  stock.declaredDividendAmount,
+                                  stock.declaredDividendCurrency,
+                                  stock.estDividendPerPayout,
+                                  stock.dividendFrequency
+                                )}
+                                {stock.dividendPayDate
+                                  ? ` · Pay ${formatShortDate(stock.dividendPayDate).replace(/, \d{4}$/, "")}`
+                                  : ""}
+                              </div>
                             </td>
                             <td className="px-3 py-3 text-right num whitespace-nowrap">
                               {formatPct(stock.dpsCagr5Y, true)}

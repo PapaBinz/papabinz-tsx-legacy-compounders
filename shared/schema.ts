@@ -78,6 +78,11 @@ export interface StockScreenerRow extends LegacyMetadata {
   dividendYieldTTM: number | null; // percentage e.g. 2.52
   estDividendPerPayout: number | null; // live CAD per payout derived from TTM yield & frequency
   estAnnualDividend: number | null; // live CAD annual dividend per share
+  declaredDividendAmount: number | null; // exact latest board-declared dividend from TMX Money
+  declaredDividendCurrency: string | null; // e.g. "CAD" or "USD"
+  exDividendDate: string | null; // YYYY-MM-DD from TMX Money
+  exDividendIsUpcoming: boolean; // true when exDividendDate >= today
+  dividendPayDate: string | null; // YYYY-MM-DD from TMX Money
   yearLow: number | null;
   yearHigh: number | null;
   priceCagr5Y: number | null; // percentage

@@ -243,3 +243,52 @@ export function formatPct(value: number | null | undefined, signed = false): str
   const prefix = signed && value > 0 ? "+" : "";
   return `${prefix}${value.toFixed(2)}%`;
 }
+
+const SHORT_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+export function formatShortDate(isoDate: string | null | undefined): string {
+  if (!isoDate) return "—";
+  const parts = isoDate.split("-");
+  if (parts.length !== 3) return isoDate;
+  const year = Number(parts[0]);
+  const monthIdx = Number(parts[1]) - 1;
+  const day = Number(parts[2]);
+  if (!Number.isFinite(year) || monthIdx < 0 || monthIdx > 11 || !Number.isFinite(day)) {
+    return isoDate;
+  }
+  return `${SHORT_MONTHS[monthIdx]} ${day}, ${year}`;
+}
+
+export function formatDeclaredDividend(
+  amount: number | null | undefined,
+  currency: string | null | undefined,
+  fallbackEst: number | null | undefined,
+  frequency: string
+): string {
+  const unit = frequency === "Monthly" ? "mo" : frequency === "Semi-Annual" ? "6m" : "qtr";
+  if (amount !== null && amount !== undefined && Number.isFinite(amount)) {
+    const prefix = currency && currency !== "CAD" ? `${currency} $` : "$";
+    // Preserve 3 decimals if needed (e.g. $0.625 or $0.665), else 2 decimals ($1.89)
+    const rounded2 = Number(amount.toFixed(2));
+    const formatted = Math.abs(amount - rounded2) > 0.0005 ? amount.toFixed(3) : amount.toFixed(2);
+    return `${prefix}${formatted}/${unit}`;
+  }
+  if (fallbackEst !== null && fallbackEst !== undefined && Number.isFinite(fallbackEst)) {
+    return `~$${fallbackEst.toFixed(2)}/${unit}`;
+  }
+  return "";
+}
+

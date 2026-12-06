@@ -20,7 +20,12 @@ import {
   CartesianGrid,
   Legend,
 } from "recharts";
-import { formatCAD, formatPct } from "@/lib/compounding";
+import {
+  formatCAD,
+  formatPct,
+  formatShortDate,
+  formatDeclaredDividend,
+} from "@/lib/compounding";
 import { Plus, Check, ShieldCheck, Landmark, TrendingUp } from "lucide-react";
 
 interface StockDetailModalProps {
@@ -104,12 +109,21 @@ export function StockDetailModal({
                       className="text-xs bg-emerald-50/70 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 font-medium"
                     >
                       {stock.dividendFrequency}
-                      {stock.estDividendPerPayout !== null
-                        ? ` · ~$${stock.estDividendPerPayout.toFixed(2)}/${
-                            stock.dividendFrequency === "Monthly" ? "mo" : "qtr"
-                          }`
+                      {(() => {
+                        const divAmt = formatDeclaredDividend(
+                          stock.declaredDividendAmount,
+                          stock.declaredDividendCurrency,
+                          stock.estDividendPerPayout,
+                          stock.dividendFrequency
+                        );
+                        return divAmt ? ` · ${divAmt}` : "";
+                      })()}
+                      {stock.exDividendDate
+                        ? ` · ${stock.exDividendIsUpcoming ? "Ex-Div" : "Last Ex-Div"} ${formatShortDate(stock.exDividendDate)}`
                         : ""}
-                      {` · Pays ${stock.dividendPayMonths}`}
+                      {stock.dividendPayDate
+                        ? ` · Pay ${formatShortDate(stock.dividendPayDate)}`
+                        : ` · Pays ${stock.dividendPayMonths}`}
                     </Badge>
                   </div>
                   <DialogTitle className="text-xl font-semibold tracking-tight">

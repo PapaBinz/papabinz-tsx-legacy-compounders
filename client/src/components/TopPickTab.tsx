@@ -7,6 +7,8 @@ import { Sparkline } from "@/components/Sparkline";
 import {
   formatCAD,
   formatPct,
+  formatShortDate,
+  formatDeclaredDividend,
   runCompoundingSimulation,
   computePortfolioAssumptions,
 } from "@/lib/compounding";
@@ -140,12 +142,21 @@ export function TopPickTab({
                   data-testid="badge-top-pick-dividend-schedule"
                 >
                   {topPick.dividendFrequency}
-                  {topPick.estDividendPerPayout !== null
-                    ? ` · ~$${topPick.estDividendPerPayout.toFixed(2)}/${
-                        topPick.dividendFrequency === "Monthly" ? "mo" : "qtr"
-                      }`
+                  {(() => {
+                    const divAmt = formatDeclaredDividend(
+                      topPick.declaredDividendAmount,
+                      topPick.declaredDividendCurrency,
+                      topPick.estDividendPerPayout,
+                      topPick.dividendFrequency
+                    );
+                    return divAmt ? ` · ${divAmt}` : "";
+                  })()}
+                  {topPick.exDividendDate
+                    ? ` · ${topPick.exDividendIsUpcoming ? "Ex-Div" : "Last Ex-Div"} ${formatShortDate(topPick.exDividendDate)}`
                     : ""}
-                  {` · Pays ${topPick.dividendPayMonths}`}
+                  {topPick.dividendPayDate
+                    ? ` · Pay ${formatShortDate(topPick.dividendPayDate)}`
+                    : ` · Pays ${topPick.dividendPayMonths}`}
                 </Badge>
               </div>
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
@@ -372,10 +383,21 @@ export function TopPickTab({
                     </CardDescription>
                     <div className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium mt-1">
                       {stock.dividendFrequency}
-                      {stock.estDividendPerPayout !== null
-                        ? ` · ~$${stock.estDividendPerPayout.toFixed(2)}/qtr`
+                      {(() => {
+                        const divAmt = formatDeclaredDividend(
+                          stock.declaredDividendAmount,
+                          stock.declaredDividendCurrency,
+                          stock.estDividendPerPayout,
+                          stock.dividendFrequency
+                        );
+                        return divAmt ? ` · ${divAmt}` : "";
+                      })()}
+                      {stock.exDividendDate
+                        ? ` · ${stock.exDividendIsUpcoming ? "Ex-Div" : "Last Ex-Div"} ${formatShortDate(stock.exDividendDate)}`
                         : ""}
-                      {` · Pays ${stock.dividendPayMonths}`}
+                      {stock.dividendPayDate
+                        ? ` · Pay ${formatShortDate(stock.dividendPayDate)}`
+                        : ` · Pays ${stock.dividendPayMonths}`}
                     </div>
                   </div>
                   <div className="text-right shrink-0">

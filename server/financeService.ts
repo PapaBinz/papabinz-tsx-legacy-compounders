@@ -723,16 +723,98 @@ function computeBuffettMetrics(row: {
   };
 }
 
+interface TmxDividendInfo {
+  declaredDividendAmount: number | null;
+  declaredDividendCurrency: string | null;
+  exDividendDate: string | null; // YYYY-MM-DD
+  dividendPayDate: string | null; // YYYY-MM-DD
+}
+
+let tmxDivCache: { data: Record<string, TmxDividendInfo>; expiresAt: number } | null = null;
+const TMX_DIV_TTL_MS = 60 * 60 * 1000; // 60 minutes
+
+function normalizeIsoDate(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const match = raw.match(/^(\d{4}-\d{2}-\d{2})/);
+  return match ? match[1] : null;
+}
+
+async function fetchTmxDividendsBatch(
+  forceRefresh = false
+): Promise<Record<string, TmxDividendInfo>> {
+  const now = Date.now();
+  if (!forceRefresh && tmxDivCache && tmxDivCache.expiresAt > now) {
+    return tmxDivCache.data;
+  }
+
+  const results: Record<string, TmxDividendInfo> = {};
+  await Promise.all(
+    TSX_LEGACY_UNIVERSE.map(async (meta) => {
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 5000);
+        const res = await fetch("https://app-money.tmx.com/graphql", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "User-Agent": "Mozilla/5.0",
+          },
+          body: JSON.stringify({
+            operationName: "getQuoteBySymbol",
+            variables: { symbol: meta.shortTicker, locale: "en" },
+            query:
+              "query getQuoteBySymbol($symbol: String, $locale: String) { getQuoteBySymbol(symbol: $symbol, locale: $locale) { symbol dividendAmount dividendCurrency exDividendDate dividendPayDate } }",
+          }),
+          signal: controller.signal,
+        });
+        clearTimeout(timer);
+        if (!res.ok) return;
+        const json = (await res.json()) as {
+          data?: {
+            getQuoteBySymbol?: {
+              dividendAmount?: number | null;
+              dividendCurrency?: string | null;
+              exDividendDate?: string | null;
+              dividendPayDate?: string | null;
+            } | null;
+          };
+        };
+        const q = json?.data?.getQuoteBySymbol;
+        if (!q) return;
+        results[meta.symbol] = {
+          declaredDividendAmount:
+            typeof q.dividendAmount === "number" && Number.isFinite(q.dividendAmount)
+              ? q.dividendAmount
+              : null,
+          declaredDividendCurrency: q.dividendCurrency ?? null,
+          exDividendDate: normalizeIsoDate(q.exDividendDate),
+          dividendPayDate: normalizeIsoDate(q.dividendPayDate),
+        };
+      } catch {
+        // Graceful degradation if TMX is temporarily unreachable
+      }
+    })
+  );
+
+  if (Object.keys(results).length > 0) {
+    tmxDivCache = { data: results, expiresAt: now + TMX_DIV_TTL_MS };
+  }
+  return results;
+}
+
 export async function getUniverseData(forceRefresh = false): Promise<UniverseResponse> {
   const symbols = TSX_LEGACY_UNIVERSE.map((s) => s.symbol);
-  const [quotes, ohlcvMap, finMap] = await Promise.all([
+  const [quotes, ohlcvMap, finMap, tmxDivMap] = await Promise.all([
     fetchAllQuotes(forceRefresh),
     fetchOhlcvBatch([...symbols, BENCHMARK_SYMBOL], forceRefresh),
     fetchFinancialsBatch(symbols, forceRefresh),
+    fetchTmxDividendsBatch(forceRefresh),
   ]);
+  const todayIso = new Date().toISOString().slice(0, 10);
 
   const stocks: StockScreenerRow[] = TSX_LEGACY_UNIVERSE.map((meta) => {
     const q = quotes[meta.symbol];
+    const tmxDiv = tmxDivMap[meta.symbol];
     const prices = ohlcvMap[meta.symbol] ?? [];
     const fins = finMap[meta.symbol] ?? [];
     const pm = computePriceMetrics(prices);
@@ -798,6 +880,14 @@ export async function getUniverseData(forceRefresh = false): Promise<UniverseRes
       dividendYieldTTM: q?.dividendYieldTTM ?? null,
       estDividendPerPayout,
       estAnnualDividend,
+      declaredDividendAmount: tmxDiv?.declaredDividendAmount ?? null,
+      declaredDividendCurrency: tmxDiv?.declaredDividendCurrency ?? null,
+      exDividendDate: tmxDiv?.exDividendDate ?? null,
+      exDividendIsUpcoming:
+        tmxDiv?.exDividendDate !== null &&
+        tmxDiv?.exDividendDate !== undefined &&
+        tmxDiv.exDividendDate >= todayIso,
+      dividendPayDate: tmxDiv?.dividendPayDate ?? null,
       yearLow: q?.yearLow ?? null,
       yearHigh: q?.yearHigh ?? null,
       priceCagr5Y: pm.priceCagr5Y,
