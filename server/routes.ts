@@ -7,6 +7,7 @@ import {
   getUniverseData,
   getStockDetail,
   runHistoricalBacktest,
+  getCanadianEtfsData,
 } from "./financeService";
 
 const backtestRequestSchema = z.object({
@@ -37,6 +38,21 @@ export async function registerRoutes(
       console.error("Error fetching /api/universe:", err);
       res.status(500).json({
         message: "Failed to fetch live TSX market data",
+        detail: err?.message || String(err),
+      });
+    }
+  });
+
+  // Oldest, lowest-MER, and highest-yielding 100% Canadian equity ETFs
+  app.get("/api/canadian-etfs", async (req, res) => {
+    try {
+      const forceRefresh = req.query.refresh === "1";
+      const data = await getCanadianEtfsData(forceRefresh);
+      res.json(data);
+    } catch (err: any) {
+      console.error("Error fetching /api/canadian-etfs:", err);
+      res.status(500).json({
+        message: "Failed to fetch Canadian ETF data",
         detail: err?.message || String(err),
       });
     }

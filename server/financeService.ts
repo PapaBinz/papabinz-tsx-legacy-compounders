@@ -6,9 +6,12 @@ import type {
   PricePoint,
   BacktestResponse,
   BasketAllocation,
+  CanadianEtfRow,
+  CanadianEtfsResponse,
 } from "@shared/schema";
 import { TSX_LEGACY_UNIVERSE, BENCHMARK_SYMBOL } from "./tsxUniverse";
 import tsxSnapshot from "./data/tsxSnapshot.json";
+import canadianEtfsSnapshot from "./data/canadianEtfsSnapshot.json";
 
 interface CacheEntry<T> {
   data: T;
@@ -831,4 +834,109 @@ export async function runHistoricalBacktest(params: {
     },
     fetchedAt: new Date().toISOString(),
   };
+}
+
+let etfsCache: CacheEntry<CanadianEtfsResponse> | null = null;
+
+interface SnapshotEtfItem {
+  symbol: string;
+  shortTicker: string;
+  name: string;
+  provider: string;
+  category: string;
+  highlight: string;
+  inceptionDate: string | null;
+  sourceUrl: string | null;
+  merPct: number | null;
+  managementFeePct: number | null;
+  distributionFrequency: string | null;
+  providerDistributionYieldPct: number | null;
+  providerTrailing12mYieldPct: number | null;
+  aumCad: number | null;
+  canadaWeightPct: number;
+  return1Y: number | null;
+  return5Y: number | null;
+  return10Y: number | null;
+  returnSinceInception: number | null;
+  latestDistributionAmount: number | null;
+  latestExDate: string | null;
+  latestPayDate: string | null;
+  scrapedAt: string | null;
+  providerAsOf: string | null;
+}
+
+export async function getCanadianEtfsData(forceRefresh = false): Promise<CanadianEtfsResponse> {
+  if (!forceRefresh && etfsCache && etfsCache.expiresAt > Date.now()) {
+    return etfsCache.data;
+  }
+
+  const baseEtfs = (canadianEtfsSnapshot as unknown as { etfs: SnapshotEtfItem[] }).etfs;
+  const liveQuotes = await Promise.all(
+    baseEtfs.map((e) => fetchTmxQuoteSingle(e.shortTicker, e.symbol))
+  );
+  const quoteBySym: Record<string, QuoteRow> = {};
+  for (const q of liveQuotes) {
+    if (q) quoteBySym[q.symbol] = q;
+  }
+
+  const nowYear = new Date().getFullYear();
+  const todayIso = new Date().toISOString().slice(0, 10);
+
+  const etfs: CanadianEtfRow[] = baseEtfs.map((item) => {
+    const q = quoteBySym[item.symbol];
+    const inceptionYear = item.inceptionDate ? Number(item.inceptionDate.slice(0, 4)) : null;
+    const ageYears =
+      inceptionYear && Number.isFinite(inceptionYear) ? Math.max(0, nowYear - inceptionYear) : null;
+    const annualFeePer10k =
+      item.merPct !== null ? Number(((item.merPct / 100) * 10000).toFixed(0)) : null;
+    const tmxYieldPct = q?.dividendYieldTTM ?? null;
+    const effectiveYieldPct = item.providerDistributionYieldPct ?? tmxYieldPct;
+    const upcomingExDate =
+      q?.exDividendDate && q.exDividendDate >= todayIso ? q.exDividendDate : null;
+
+    return {
+      symbol: item.symbol,
+      shortTicker: item.shortTicker,
+      name: item.name,
+      provider: item.provider,
+      category: item.category,
+      highlight: item.highlight,
+      inceptionDate: item.inceptionDate,
+      ageYears,
+      sourceUrl: item.sourceUrl,
+      merPct: item.merPct,
+      managementFeePct: item.managementFeePct,
+      annualFeePer10k,
+      distributionFrequency: item.distributionFrequency,
+      providerDistributionYieldPct: item.providerDistributionYieldPct,
+      tmxYieldPct,
+      effectiveYieldPct,
+      price: q?.price ?? null,
+      change: q?.change ?? null,
+      changesPercentage: q?.changesPercentage ?? null,
+      yearLow: q?.yearLow ?? null,
+      yearHigh: q?.yearHigh ?? null,
+      aumCad: item.aumCad,
+      canadaWeightPct: item.canadaWeightPct,
+      return1Y: item.return1Y,
+      return5Y: item.return5Y,
+      return10Y: item.return10Y,
+      returnSinceInception: item.returnSinceInception,
+      latestDistributionAmount: item.latestDistributionAmount,
+      latestExDate: item.latestExDate,
+      latestPayDate: item.latestPayDate,
+      upcomingExDate,
+      scrapedAt: item.scrapedAt,
+      providerAsOf: item.providerAsOf,
+    };
+  });
+
+  const payload: CanadianEtfsResponse = {
+    etfs,
+    fetchedAt: new Date().toISOString(),
+    sourceNote:
+      "Live TSX prices from TMX Money; provider MERs, inception dates, AUM, distributions, and total returns from Road To A Million ETF data (100% Canadian-equity TSX ETFs).",
+  };
+  etfsCache = { data: payload, expiresAt: Date.now() + QUOTES_TTL_MS };
+  return payload;
 }

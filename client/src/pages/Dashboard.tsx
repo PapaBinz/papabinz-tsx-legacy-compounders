@@ -19,6 +19,7 @@ import { Sparkline } from "@/components/Sparkline";
 import { PapaBinzLogo } from "@/components/PapaBinzLogo";
 import { StockDetailModal } from "@/components/StockDetailModal";
 import { TopPickTab } from "@/components/TopPickTab";
+import { CanadianEtfsTab } from "@/components/CanadianEtfsTab";
 import { SimulatorTab } from "@/components/SimulatorTab";
 import { BacktestTab } from "@/components/BacktestTab";
 import { SavedPlansTab } from "@/components/SavedPlansTab";
@@ -325,12 +326,15 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <TabsList className="grid grid-cols-5 w-full sm:w-auto h-auto p-1" data-testid="tabs-main-nav">
+            <TabsList className="grid grid-cols-3 sm:grid-cols-6 w-full sm:w-auto h-auto p-1" data-testid="tabs-main-nav">
               <TabsTrigger value="top-pick" className="px-2 py-1.5 text-xs sm:px-3 sm:text-sm" data-testid="tab-top-pick">
                 Top Pick
               </TabsTrigger>
               <TabsTrigger value="screener" className="px-2 py-1.5 text-xs sm:px-3 sm:text-sm" data-testid="tab-screener">
                 Screener
+              </TabsTrigger>
+              <TabsTrigger value="canadian-etfs" className="px-2 py-1.5 text-xs sm:px-3 sm:text-sm" data-testid="tab-canadian-etfs">
+                Canadian ETFs
               </TabsTrigger>
               <TabsTrigger value="simulator" className="px-2 py-1.5 text-xs sm:px-3 sm:text-sm" data-testid="tab-simulator">
                 Simulator
@@ -866,6 +870,11 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
               scenario={scenario}
               onChangeScenario={setScenario}
             />
+          </TabsContent>
+
+          {/* TAB 2: OLDEST & BEST 100% CANADIAN EQUITY ETFS */}
+          <TabsContent value="canadian-etfs" className="mt-0">
+            <CanadianEtfsTab />
           </TabsContent>
 
           {/* TAB 3: 20-YEAR HISTORICAL BACKTEST */}

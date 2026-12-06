@@ -159,3 +159,46 @@ export interface BacktestResponse {
   };
   fetchedAt: string;
 }
+
+export interface CanadianEtfRow {
+  symbol: string;
+  shortTicker: string;
+  name: string;
+  provider: string;
+  category: string;
+  highlight: string;
+  inceptionDate: string | null;
+  ageYears: number | null;
+  sourceUrl: string | null;
+  merPct: number | null;
+  managementFeePct: number | null;
+  annualFeePer10k: number | null;
+  distributionFrequency: string | null;
+  providerDistributionYieldPct: number | null;
+  tmxYieldPct: number | null;
+  effectiveYieldPct: number | null;
+  price: number | null;
+  change: number | null;
+  changesPercentage: number | null;
+  yearLow: number | null;
+  yearHigh: number | null;
+  aumCad: number | null;
+  canadaWeightPct: number;
+  return1Y: number | null;
+  return5Y: number | null;
+  return10Y: number | null;
+  returnSinceInception: number | null;
+  latestDistributionAmount: number | null;
+  latestExDate: string | null;
+  latestPayDate: string | null;
+  upcomingExDate: string | null;
+  scrapedAt: string | null;
+  providerAsOf: string | null;
+}
+
+export interface CanadianEtfsResponse {
+  etfs: CanadianEtfRow[];
+  fetchedAt: string;
+  sourceNote: string;
+}
+
