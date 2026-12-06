@@ -1,6 +1,3 @@
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-import fs from "node:fs";
 import type {
   StockScreenerRow,
   StockDetailResponse,
@@ -11,8 +8,7 @@ import type {
   BasketAllocation,
 } from "@shared/schema";
 import { TSX_LEGACY_UNIVERSE, BENCHMARK_SYMBOL } from "./tsxUniverse";
-
-const execFileAsync = promisify(execFile);
+import tsxSnapshot from "./data/tsxSnapshot.json";
 
 interface CacheEntry<T> {
   data: T;
@@ -20,11 +16,7 @@ interface CacheEntry<T> {
 }
 
 const quotesCache = new Map<string, CacheEntry<Record<string, QuoteRow>>>();
-const ohlcvCache = new Map<string, CacheEntry<PricePoint[]>>();
-const financialsCache = new Map<string, CacheEntry<AnnualFinancialPoint[]>>();
-
-const QUOTES_TTL_MS = 30 * 1000; // 30s TTL for market quotes
-const HISTORY_TTL_MS = 15 * 60 * 1000; // 15m TTL for 20Y OHLCV & annual financials
+const QUOTES_TTL_MS = 60 * 1000; // 60s TTL for live TMX market quotes
 
 interface QuoteRow {
   symbol: string;
@@ -37,133 +29,28 @@ interface QuoteRow {
   marketCap: number | null;
   pe: number | null;
   eps: number | null;
-  dividendYieldTTM: number | null; // decimal e.g. 0.0252 -> converted to pct 2.52
+  dividendYieldTTM: number | null; // percentage e.g. 2.52
+  declaredDividendAmount: number | null;
+  declaredDividendCurrency: string | null;
+  exDividendDate: string | null; // YYYY-MM-DD
+  dividendPayDate: string | null; // YYYY-MM-DD
   yearLow: number | null;
   yearHigh: number | null;
 }
 
-interface ConnectorCsvFile {
-  filename: string;
-  name?: string;
-  workspace_path?: string;
-  url?: string;
+function normalizeIsoDate(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const match = raw.match(/^(\d{4}-\d{2}-\d{2})/);
+  return match ? match[1] : null;
 }
 
-interface ConnectorResult {
-  content?: string;
-  csv_files?: ConnectorCsvFile[];
-  result?: {
-    content?: string;
-    csv_files?: ConnectorCsvFile[];
-  };
-}
-
-function getReferenceDate(): string {
-  const now = new Date();
-  return now.toISOString().slice(0, 10);
-}
-
-function getTwentyYearsAgoDate(): string {
-  const now = new Date();
-  const past = new Date(now);
-  past.setFullYear(past.getFullYear() - 20);
-  return past.toISOString().slice(0, 10);
-}
-
-async function callFinanceConnector(
-  toolName: string,
-  args: Record<string, unknown>
-): Promise<{ content: string; csvFiles: ConnectorCsvFile[] }> {
-  const { stdout } = await execFileAsync(
-    "pplx",
-    ["connector", "call", "finance", toolName, "--input", JSON.stringify(args)],
-    { maxBuffer: 25 * 1024 * 1024, timeout: 60000 }
-  );
-
-  const parsed: any = JSON.parse(stdout.toString());
-  const inner = parsed.result ?? parsed.data ?? parsed;
-  const csvFiles = inner.csv_files ?? parsed.csv_files ?? [];
-  const content =
-    typeof inner.content === "string"
-      ? inner.content
-      : typeof parsed.content === "string"
-      ? parsed.content
-      : typeof inner === "string"
-      ? inner
-      : JSON.stringify(inner);
-  return {
-    content,
-    csvFiles,
-  };
-}
-
-function parseCsvLine(line: string): string[] {
-  const out: string[] = [];
-  let cur = "";
-  let inQuotes = false;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-    if (ch === '"') {
-      if (inQuotes && line[i + 1] === '"') {
-        cur += '"';
-        i++;
-      } else {
-        inQuotes = !inQuotes;
-      }
-    } else if (ch === "," && !inQuotes) {
-      out.push(cur);
-      cur = "";
-    } else {
-      cur += ch;
-    }
+function toFiniteNum(val: unknown): number | null {
+  if (typeof val === "number" && Number.isFinite(val)) return val;
+  if (typeof val === "string" && val.trim() !== "") {
+    const n = Number(val.replace(/,/g, ""));
+    return Number.isFinite(n) ? n : null;
   }
-  out.push(cur);
-  return out;
-}
-
-function parseCsvRaw(raw: string): Record<string, string>[] {
-  const trimmed = raw.trim();
-  if (!trimmed) return [];
-  const lines = trimmed.split(/\r?\n/);
-  if (lines.length < 2) return [];
-  const headers = parseCsvLine(lines[0]).map((h) => h.trim());
-  const rows: Record<string, string>[] = [];
-  for (let i = 1; i < lines.length; i++) {
-    if (!lines[i].trim()) continue;
-    const cols = parseCsvLine(lines[i]);
-    const row: Record<string, string> = {};
-    for (let j = 0; j < headers.length; j++) {
-      row[headers[j]] = (cols[j] ?? "").trim();
-    }
-    rows.push(row);
-  }
-  return rows;
-}
-
-async function loadCsvRows(file: ConnectorCsvFile): Promise<Record<string, string>[]> {
-  if (file.workspace_path && fs.existsSync(file.workspace_path)) {
-    return parseCsvRaw(fs.readFileSync(file.workspace_path, "utf-8"));
-  }
-  if (file.url) {
-    try {
-      const resp = await fetch(file.url);
-      if (!resp.ok) return [];
-      const raw = await resp.text();
-      return parseCsvRaw(raw);
-    } catch (err) {
-      console.error(`Failed to fetch CSV ${file.filename}:`, err);
-      return [];
-    }
-  }
-  return [];
-}
-
-function toNum(val: string | undefined): number | null {
-  if (val === undefined || val === "" || val === "None" || val === "null" || val === "NaN") {
-    return null;
-  }
-  const n = Number(val.replace(/,/g, ""));
-  return Number.isFinite(n) ? n : null;
+  return null;
 }
 
 function computeCagr(startVal: number, endVal: number, years: number): number | null {
@@ -245,6 +132,84 @@ function computePriceMetrics(prices: PricePoint[]) {
   };
 }
 
+const SNAPSHOT_OHLCV = (tsxSnapshot as unknown as {
+  ohlcv: Record<string, PricePoint[]>;
+  financials: Record<string, AnnualFinancialPoint[]>;
+}).ohlcv;
+
+const SNAPSHOT_FINANCIALS = (tsxSnapshot as unknown as {
+  ohlcv: Record<string, PricePoint[]>;
+  financials: Record<string, AnnualFinancialPoint[]>;
+}).financials;
+
+async function fetchTmxQuoteSingle(shortTicker: string, fullSymbol: string): Promise<QuoteRow | null> {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 6000);
+    const res = await fetch("https://app-money.tmx.com/graphql", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "User-Agent": "Mozilla/5.0",
+      },
+      body: JSON.stringify({
+        operationName: "getQuoteBySymbol",
+        variables: { symbol: shortTicker, locale: "en" },
+        query:
+          "query getQuoteBySymbol($symbol: String, $locale: String) { getQuoteBySymbol(symbol: $symbol, locale: $locale) { symbol name price priceChange percentChange MarketCap peRatio eps dividendYield dividendAmount dividendCurrency exDividendDate dividendPayDate weeks52high weeks52low } }",
+      }),
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const json = (await res.json()) as {
+      data?: {
+        getQuoteBySymbol?: {
+          symbol?: string;
+          name?: string;
+          price?: number | null;
+          priceChange?: number | null;
+          percentChange?: number | null;
+          MarketCap?: number | null;
+          peRatio?: number | null;
+          eps?: number | null;
+          dividendYield?: number | null;
+          dividendAmount?: number | null;
+          dividendCurrency?: string | null;
+          exDividendDate?: string | null;
+          dividendPayDate?: string | null;
+          weeks52high?: number | null;
+          weeks52low?: number | null;
+        } | null;
+      };
+    };
+    const q = json?.data?.getQuoteBySymbol;
+    if (!q) return null;
+    const yieldPct = toFiniteNum(q.dividendYield);
+    return {
+      symbol: fullSymbol,
+      name: q.name || fullSymbol,
+      timestamp: new Date().toISOString(),
+      price: toFiniteNum(q.price),
+      currency: "CAD",
+      change: toFiniteNum(q.priceChange),
+      changesPercentage: toFiniteNum(q.percentChange),
+      marketCap: toFiniteNum(q.MarketCap),
+      pe: toFiniteNum(q.peRatio),
+      eps: toFiniteNum(q.eps),
+      dividendYieldTTM: yieldPct !== null ? Number(yieldPct.toFixed(2)) : null,
+      declaredDividendAmount: toFiniteNum(q.dividendAmount),
+      declaredDividendCurrency: q.dividendCurrency ?? null,
+      exDividendDate: normalizeIsoDate(q.exDividendDate),
+      dividendPayDate: normalizeIsoDate(q.dividendPayDate),
+      yearLow: toFiniteNum(q.weeks52low),
+      yearHigh: toFiniteNum(q.weeks52high),
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchAllQuotes(forceRefresh = false): Promise<Record<string, QuoteRow>> {
   const cacheKey = "all_quotes";
   const cached = quotesCache.get(cacheKey);
@@ -252,45 +217,47 @@ export async function fetchAllQuotes(forceRefresh = false): Promise<Record<strin
     return cached.data;
   }
 
-  const allSymbols = [...TSX_LEGACY_UNIVERSE.map((s) => s.symbol), BENCHMARK_SYMBOL];
-  const { csvFiles } = await callFinanceConnector("finance_quotes", {
-    ticker_symbols: allSymbols,
-    fields: [
-      "price",
-      "currency",
-      "change",
-      "changesPercentage",
-      "marketCap",
-      "pe",
-      "eps",
-      "dividendYieldTTM",
-      "yearLow",
-      "yearHigh",
-    ],
-  });
+  const targets = [
+    ...TSX_LEGACY_UNIVERSE.map((s) => ({ short: s.shortTicker, full: s.symbol })),
+    { short: BENCHMARK_SYMBOL.replace(/\.TO$/i, ""), full: BENCHMARK_SYMBOL },
+  ];
 
+  const rows = await Promise.all(targets.map((t) => fetchTmxQuoteSingle(t.short, t.full)));
   const map: Record<string, QuoteRow> = {};
-  const loadedFiles = await Promise.all(csvFiles.map((file) => loadCsvRows(file)));
-  for (const rows of loadedFiles) {
-    for (const r of rows) {
-      const sym = r.symbol;
-      if (!sym) continue;
-      const rawYield = toNum(r.dividendYieldTTM);
-      map[sym] = {
-        symbol: sym,
-        name: r.name || sym,
-        timestamp: r.timestamp || r.fetched_at || null,
-        price: toNum(r.price),
-        currency: r.currency || "CAD",
-        change: toNum(r.change),
-        changesPercentage: toNum(r.changesPercentage),
-        marketCap: toNum(r.marketCap),
-        pe: toNum(r.pe),
-        eps: toNum(r.eps),
-        dividendYieldTTM: rawYield !== null ? Number((rawYield * 100).toFixed(2)) : null,
-        yearLow: toNum(r.yearLow),
-        yearHigh: toNum(r.yearHigh),
-      };
+  for (const r of rows) {
+    if (r) map[r.symbol] = r;
+  }
+
+  // Fallback to latest cached quote or snapshot last close if any symbol temporarily failed
+  for (const t of targets) {
+    if (!map[t.full]) {
+      if (cached?.data?.[t.full]) {
+        map[t.full] = cached.data[t.full];
+      } else {
+        const hist = SNAPSHOT_OHLCV[t.full] ?? [];
+        const lastPt = hist[hist.length - 1];
+        if (lastPt) {
+          map[t.full] = {
+            symbol: t.full,
+            name: t.full,
+            timestamp: lastPt.date,
+            price: lastPt.close,
+            currency: "CAD",
+            change: null,
+            changesPercentage: null,
+            marketCap: null,
+            pe: null,
+            eps: null,
+            dividendYieldTTM: null,
+            declaredDividendAmount: null,
+            declaredDividendCurrency: null,
+            exDividendDate: null,
+            dividendPayDate: null,
+            yearLow: null,
+            yearHigh: null,
+          };
+        }
+      }
     }
   }
 
@@ -300,204 +267,23 @@ export async function fetchAllQuotes(forceRefresh = false): Promise<Record<strin
 
 export async function fetchOhlcvBatch(
   symbols: string[],
-  forceRefresh = false
+  _forceRefresh = false
 ): Promise<Record<string, PricePoint[]>> {
   const result: Record<string, PricePoint[]> = {};
-  const missing: string[] = [];
-
   for (const sym of symbols) {
-    const cached = ohlcvCache.get(sym);
-    if (!forceRefresh && cached && cached.expiresAt > Date.now()) {
-      result[sym] = cached.data;
-    } else {
-      missing.push(sym);
-    }
+    result[sym] = SNAPSHOT_OHLCV[sym] ?? [];
   }
-
-  if (missing.length > 0) {
-    const startDate = getTwentyYearsAgoDate();
-    const endDate = getReferenceDate();
-
-    // Fetch in batches of 7 so connector responses stay fast and bounded
-    const batchSize = 7;
-    const batches: string[][] = [];
-    for (let i = 0; i < missing.length; i += batchSize) {
-      batches.push(missing.slice(i, i + batchSize));
-    }
-
-    await Promise.all(
-      batches.map(async (batch) => {
-        try {
-          const { csvFiles } = await callFinanceConnector("finance_ohlcv_histories", {
-            ticker_symbols: batch,
-            query: `20-year monthly closing prices for ${batch.join(", ")}`,
-            start_date_yyyy_mm_dd: startDate,
-            end_date_yyyy_mm_dd: endDate,
-            time_interval: "1month",
-            fields: ["close"],
-          });
-
-          await Promise.all(
-            csvFiles.map(async (file) => {
-              const matchedSym = batch.find((s) =>
-                file.filename.toUpperCase().startsWith(s.toUpperCase() + "_")
-              );
-              if (!matchedSym) return;
-
-              const rows = await loadCsvRows(file);
-              const points: PricePoint[] = rows
-                .map((r) => ({
-                  date: r.date,
-                  close: toNum(r.close) ?? 0,
-                }))
-                .filter((p) => p.date && p.close > 0)
-                .sort((a, b) => a.date.localeCompare(b.date));
-
-              ohlcvCache.set(matchedSym, {
-                data: points,
-                expiresAt: Date.now() + HISTORY_TTL_MS,
-              });
-              result[matchedSym] = points;
-            })
-          );
-        } catch (err) {
-          console.error(`OHLCV batch failed for ${batch.join(",")}:`, err);
-        }
-      })
-    );
-  }
-
   return result;
 }
 
 export async function fetchFinancialsBatch(
   symbols: string[],
-  forceRefresh = false
+  _forceRefresh = false
 ): Promise<Record<string, AnnualFinancialPoint[]>> {
   const result: Record<string, AnnualFinancialPoint[]> = {};
-  const missing: string[] = [];
-
   for (const sym of symbols) {
-    const cached = financialsCache.get(sym);
-    if (!forceRefresh && cached && cached.expiresAt > Date.now()) {
-      result[sym] = cached.data;
-    } else {
-      missing.push(sym);
-    }
+    result[sym] = SNAPSHOT_FINANCIALS[sym] ?? [];
   }
-
-  if (missing.length > 0) {
-    const fiscalYear = new Date().getFullYear();
-    const batchSize = 6;
-    const batches: string[][] = [];
-    for (let i = 0; i < missing.length; i += batchSize) {
-      batches.push(missing.slice(i, i + batchSize));
-    }
-
-    await Promise.all(
-      batches.map(async (batch) => {
-        try {
-          const { csvFiles } = await callFinanceConnector("finance_company_financials", {
-            ticker_symbols: batch,
-            period: "annual",
-            as_of_fiscal_year: fiscalYear,
-            limit: 6,
-            income_statement_metrics: [
-              "income_statement_total_revenues",
-              "income_statement_consolidated_net_income",
-              "income_statement_diluted_eps",
-            ],
-            cash_flow_metrics: [
-              "cash_flow_statement_common_share_dividends_paid",
-              "cash_flow_statement_cash_from_operating_activities",
-            ],
-          });
-
-          const bySymbolIncome: Record<string, Record<string, string>[]> = {};
-          const bySymbolCash: Record<string, Record<string, string>[]> = {};
-
-          await Promise.all(
-            csvFiles.map(async (file) => {
-              const matchedSym = batch.find((s) =>
-                file.filename.toUpperCase().startsWith(s.toUpperCase() + "_")
-              );
-              if (!matchedSym) return;
-              const rows = await loadCsvRows(file);
-              if (file.filename.includes("income_statement")) {
-                bySymbolIncome[matchedSym] = rows;
-              } else if (file.filename.includes("cash_flow")) {
-                bySymbolCash[matchedSym] = rows;
-              }
-            })
-          );
-
-          for (const sym of batch) {
-            const incRows = bySymbolIncome[sym] ?? [];
-            const cfRows = bySymbolCash[sym] ?? [];
-            const cfByDate = new Map<string, Record<string, string>>();
-            for (const r of cfRows) {
-              if (r.date) cfByDate.set(r.date.slice(0, 4), r);
-            }
-
-            const points: AnnualFinancialPoint[] = incRows
-              .map((inc) => {
-                const yrStr = (inc.date || "").slice(0, 4);
-                const year = Number(yrStr);
-                const cf = cfByDate.get(yrStr);
-                const revenue = toNum(inc.revenue ?? inc.income_statement_total_revenues);
-                const netIncome = toNum(inc.netIncome ?? inc.income_statement_consolidated_net_income);
-                const epsDiluted = toNum(inc.epsDiluted ?? inc.eps ?? inc.income_statement_diluted_eps);
-                const shares = toNum(
-                  inc.weightedAverageSharesOutstandingDiluted ??
-                    inc.weightedAverageSharesOutstanding
-                );
-                const rawDiv = cf
-                  ? toNum(
-                      cf.commonDividendsPaid ??
-                        cf.netDividendsPaid ??
-                        cf.cash_flow_statement_common_share_dividends_paid
-                    )
-                  : null;
-                const commonDividendsPaid = rawDiv !== null ? Math.abs(rawDiv) : null;
-                const freeCashFlow = cf ? toNum(cf.freeCashFlow) : null;
-
-                const dps =
-                  commonDividendsPaid !== null && shares && shares > 0
-                    ? Number((commonDividendsPaid / shares).toFixed(3))
-                    : null;
-                const payoutRatio =
-                  commonDividendsPaid !== null && netIncome && netIncome > 0
-                    ? Number(((commonDividendsPaid / netIncome) * 100).toFixed(1))
-                    : null;
-
-                return {
-                  year,
-                  date: inc.date || `${year}-12-31`,
-                  revenue,
-                  netIncome,
-                  epsDiluted,
-                  commonDividendsPaid,
-                  dps,
-                  payoutRatio,
-                  freeCashFlow,
-                };
-              })
-              .filter((p) => Number.isFinite(p.year) && p.year > 2000)
-              .sort((a, b) => a.year - b.year);
-
-            financialsCache.set(sym, {
-              data: points,
-              expiresAt: Date.now() + HISTORY_TTL_MS,
-            });
-            result[sym] = points;
-          }
-        } catch (err) {
-          console.error(`Financials batch failed for ${batch.join(",")}:`, err);
-        }
-      })
-    );
-  }
-
   return result;
 }
 
@@ -723,98 +509,17 @@ function computeBuffettMetrics(row: {
   };
 }
 
-interface TmxDividendInfo {
-  declaredDividendAmount: number | null;
-  declaredDividendCurrency: string | null;
-  exDividendDate: string | null; // YYYY-MM-DD
-  dividendPayDate: string | null; // YYYY-MM-DD
-}
-
-let tmxDivCache: { data: Record<string, TmxDividendInfo>; expiresAt: number } | null = null;
-const TMX_DIV_TTL_MS = 60 * 60 * 1000; // 60 minutes
-
-function normalizeIsoDate(raw: unknown): string | null {
-  if (typeof raw !== "string") return null;
-  const match = raw.match(/^(\d{4}-\d{2}-\d{2})/);
-  return match ? match[1] : null;
-}
-
-async function fetchTmxDividendsBatch(
-  forceRefresh = false
-): Promise<Record<string, TmxDividendInfo>> {
-  const now = Date.now();
-  if (!forceRefresh && tmxDivCache && tmxDivCache.expiresAt > now) {
-    return tmxDivCache.data;
-  }
-
-  const results: Record<string, TmxDividendInfo> = {};
-  await Promise.all(
-    TSX_LEGACY_UNIVERSE.map(async (meta) => {
-      try {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 5000);
-        const res = await fetch("https://app-money.tmx.com/graphql", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "User-Agent": "Mozilla/5.0",
-          },
-          body: JSON.stringify({
-            operationName: "getQuoteBySymbol",
-            variables: { symbol: meta.shortTicker, locale: "en" },
-            query:
-              "query getQuoteBySymbol($symbol: String, $locale: String) { getQuoteBySymbol(symbol: $symbol, locale: $locale) { symbol dividendAmount dividendCurrency exDividendDate dividendPayDate } }",
-          }),
-          signal: controller.signal,
-        });
-        clearTimeout(timer);
-        if (!res.ok) return;
-        const json = (await res.json()) as {
-          data?: {
-            getQuoteBySymbol?: {
-              dividendAmount?: number | null;
-              dividendCurrency?: string | null;
-              exDividendDate?: string | null;
-              dividendPayDate?: string | null;
-            } | null;
-          };
-        };
-        const q = json?.data?.getQuoteBySymbol;
-        if (!q) return;
-        results[meta.symbol] = {
-          declaredDividendAmount:
-            typeof q.dividendAmount === "number" && Number.isFinite(q.dividendAmount)
-              ? q.dividendAmount
-              : null,
-          declaredDividendCurrency: q.dividendCurrency ?? null,
-          exDividendDate: normalizeIsoDate(q.exDividendDate),
-          dividendPayDate: normalizeIsoDate(q.dividendPayDate),
-        };
-      } catch {
-        // Graceful degradation if TMX is temporarily unreachable
-      }
-    })
-  );
-
-  if (Object.keys(results).length > 0) {
-    tmxDivCache = { data: results, expiresAt: now + TMX_DIV_TTL_MS };
-  }
-  return results;
-}
-
 export async function getUniverseData(forceRefresh = false): Promise<UniverseResponse> {
   const symbols = TSX_LEGACY_UNIVERSE.map((s) => s.symbol);
-  const [quotes, ohlcvMap, finMap, tmxDivMap] = await Promise.all([
+  const [quotes, ohlcvMap, finMap] = await Promise.all([
     fetchAllQuotes(forceRefresh),
     fetchOhlcvBatch([...symbols, BENCHMARK_SYMBOL], forceRefresh),
     fetchFinancialsBatch(symbols, forceRefresh),
-    fetchTmxDividendsBatch(forceRefresh),
   ]);
   const todayIso = new Date().toISOString().slice(0, 10);
 
   const stocks: StockScreenerRow[] = TSX_LEGACY_UNIVERSE.map((meta) => {
     const q = quotes[meta.symbol];
-    const tmxDiv = tmxDivMap[meta.symbol];
     const prices = ohlcvMap[meta.symbol] ?? [];
     const fins = finMap[meta.symbol] ?? [];
     const pm = computePriceMetrics(prices);
@@ -880,14 +585,14 @@ export async function getUniverseData(forceRefresh = false): Promise<UniverseRes
       dividendYieldTTM: q?.dividendYieldTTM ?? null,
       estDividendPerPayout,
       estAnnualDividend,
-      declaredDividendAmount: tmxDiv?.declaredDividendAmount ?? null,
-      declaredDividendCurrency: tmxDiv?.declaredDividendCurrency ?? null,
-      exDividendDate: tmxDiv?.exDividendDate ?? null,
+      declaredDividendAmount: q?.declaredDividendAmount ?? null,
+      declaredDividendCurrency: q?.declaredDividendCurrency ?? null,
+      exDividendDate: q?.exDividendDate ?? null,
       exDividendIsUpcoming:
-        tmxDiv?.exDividendDate !== null &&
-        tmxDiv?.exDividendDate !== undefined &&
-        tmxDiv.exDividendDate >= todayIso,
-      dividendPayDate: tmxDiv?.dividendPayDate ?? null,
+        q?.exDividendDate !== null &&
+        q?.exDividendDate !== undefined &&
+        q.exDividendDate >= todayIso,
+      dividendPayDate: q?.dividendPayDate ?? null,
       yearLow: q?.yearLow ?? null,
       yearHigh: q?.yearHigh ?? null,
       priceCagr5Y: pm.priceCagr5Y,
