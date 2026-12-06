@@ -494,7 +494,7 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                       <SelectValue placeholder="Sort by" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="buffettScore">Sort: Buffett Buy Today</SelectItem>
+                      <SelectItem value="buffettScore">Sort: PapaBinZ Quality + Value</SelectItem>
                       <SelectItem value="valueScore">Sort: Margin of Safety</SelectItem>
                       <SelectItem value="qualityScore">Sort: Business Quality</SelectItem>
                       <SelectItem value="compoundingScore">Sort: Compounding Score</SelectItem>
@@ -592,7 +592,7 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                           onClick={() => handleHeaderSort("buffettScore")}
                         >
                           <span className="inline-flex items-center gap-1">
-                            Buffett <ArrowUpDown className="w-3 h-3" />
+                            Score <ArrowUpDown className="w-3 h-3" />
                           </span>
                         </th>
                         <th className="px-3 py-3 text-right font-medium">Detail</th>

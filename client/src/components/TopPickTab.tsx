@@ -75,7 +75,7 @@ export function TopPickTab({
     return (
       <Card>
         <CardContent className="py-12 text-center text-sm text-muted-foreground">
-          Loading live TSX Buffett rankings...
+          Loading live TSX Quality &amp; Value rankings...
         </CardContent>
       </Card>
     );
@@ -110,12 +110,12 @@ export function TopPickTab({
         <div className="bg-primary/5 border-b px-5 py-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
             <Award className="w-4 h-4" />
-            <span>#1 Buffett Single-Stock Pick Today (TSX)</span>
+            <span>PapaBinZ #1 Single-Stock Pick Today (TSX)</span>
           </div>
           <div className="flex items-center gap-2">
             <Badge className={verdictBadgeClass}>{topPick.buffettVerdict}</Badge>
             <Badge variant="outline" className="text-xs font-mono">
-              Buffett Score: {topPick.buffettScore}/100
+              PapaBinZ Score: {topPick.buffettScore}/100
             </Badge>
           </div>
         </div>
@@ -239,7 +239,7 @@ export function TopPickTab({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             <div className="lg:col-span-7 space-y-3">
               <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-                Why {topPick.shortTicker} Is #1 Right Now (Buffett Checklist)
+                Why {topPick.shortTicker} Is #1 Right Now (Quality &amp; Value Checklist)
               </h3>
               <ul className="space-y-2">
                 {topPick.whyBuyNow.map((reason, idx) => (
@@ -329,7 +329,7 @@ export function TopPickTab({
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-            Next Best Buffett Contenders Today (#2 & #3)
+            Next Best PapaBinZ Contenders Today (#2 &amp; #3)
           </h3>
           <span className="text-xs text-muted-foreground">
             Ranked live from 18 Canadian 50-year leaders
@@ -361,7 +361,7 @@ export function TopPickTab({
                   <div className="text-right shrink-0">
                     <div className="num font-bold text-lg">{formatCAD(stock.price, 2)}</div>
                     <div className="text-xs font-mono font-semibold text-primary">
-                      Buffett {stock.buffettScore}/100
+                      Score {stock.buffettScore}/100
                     </div>
                   </div>
                 </div>
@@ -424,7 +424,7 @@ export function TopPickTab({
           <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
           <div>
             <span className="font-semibold text-foreground">
-              How the Warren Buffett 60/40 Score Selects Today's #1 Pick:{" "}
+              How the PapaBinZ 60/40 Quality &amp; Value Score Selects Today's #1 Pick:{" "}
             </span>
             Every company is scored live out of 100 points: <strong>60 points for Business Quality</strong>{" "}
             (20-year total return compounding, 5-year dividend and EPS growth, payout ratio safety, and 50+ year moat longevity) plus{" "}
