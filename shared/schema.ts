@@ -192,6 +192,8 @@ export interface CanadianEtfRow {
   latestExDate: string | null;
   latestPayDate: string | null;
   upcomingExDate: string | null;
+  payoutMonths: number[];
+  payoutMonthsLabel: string;
   scrapedAt: string | null;
   providerAsOf: string | null;
 }

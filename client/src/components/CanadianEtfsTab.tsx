@@ -26,6 +26,21 @@ type EtfSortKey =
   | "aumCad"
   | "price";
 
+const CALENDAR_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
 function freqRank(freq: string | null): number {
   const f = (freq ?? "").toLowerCase();
   if (f.includes("month")) return 12;
@@ -565,6 +580,11 @@ export function CanadianEtfsTab() {
                             ? `Last Ex: ${fmtDate(etf.latestExDate)}`
                             : "—"}
                         </div>
+                        {etf.payoutMonthsLabel && (
+                          <div className="text-[10px] text-muted-foreground/85">
+                            Pays: {etf.payoutMonthsLabel}
+                          </div>
+                        )}
                       </td>
 
                       <td className="py-3 px-3 text-right whitespace-nowrap">
@@ -592,6 +612,167 @@ export function CanadianEtfsTab() {
                 })}
               </tbody>
             </table>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* 12-Month Canadian ETF Payout Calendar */}
+      <Card data-testid="card-etf-payout-calendar">
+        <CardHeader className="pb-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <CardTitle className="text-base font-semibold flex items-center gap-2">
+                <Calendar className="w-4 h-4 text-primary" />
+                12-Month Canadian ETF Payout Calendar
+              </CardTitle>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Verified payment months for all {etfs.length} Canadian equity ETFs — compare 12-month cash flow across Monthly and Quarterly payers.
+              </p>
+            </div>
+            <div className="flex items-center gap-3 text-xs text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" />
+                Monthly ({etfs.filter((e) => e.distributionFrequency === "Monthly").length})
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-sky-500 inline-block" />
+                Quarterly ({etfs.filter((e) => e.distributionFrequency !== "Monthly").length})
+              </span>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            {(() => {
+              const currentMonthIdx = new Date().getMonth() + 1; // 1..12
+              const calendarRows = [...etfs].sort((a, b) => {
+                const diff = freqRank(b.distributionFrequency) - freqRank(a.distributionFrequency);
+                if (diff !== 0) return diff;
+                return (b.effectiveYieldPct ?? 0) - (a.effectiveYieldPct ?? 0);
+              });
+              const monthCounts = CALENDAR_MONTHS.map((_, idx) => {
+                const m = idx + 1;
+                return calendarRows.filter((e) => (e.payoutMonths ?? []).includes(m)).length;
+              });
+
+              return (
+                <table className="w-full text-xs border-collapse">
+                  <thead>
+                    <tr className="border-y bg-muted/40 text-muted-foreground">
+                      <th className="text-left font-medium py-2.5 px-4 min-w-[170px]">ETF</th>
+                      <th className="text-left font-medium py-2.5 px-2 whitespace-nowrap">Schedule</th>
+                      <th className="text-right font-medium py-2.5 px-2 whitespace-nowrap">Latest</th>
+                      {CALENDAR_MONTHS.map((mName, idx) => {
+                        const isCurrent = idx + 1 === currentMonthIdx;
+                        return (
+                          <th
+                            key={mName}
+                            className={`text-center font-medium py-2.5 px-1.5 min-w-[38px] ${
+                              isCurrent ? "bg-primary/10 text-primary font-semibold" : ""
+                            }`}
+                          >
+                            {mName}
+                          </th>
+                        );
+                      })}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {calendarRows.map((etf) => {
+                      const isMonthly = etf.distributionFrequency === "Monthly";
+                      const paySet = new Set(etf.payoutMonths ?? []);
+                      return (
+                        <tr
+                          key={`cal-${etf.symbol}`}
+                          className="hover:bg-muted/25 transition-colors"
+                          data-testid={`etf-cal-row-${etf.shortTicker}`}
+                        >
+                          <td className="py-2.5 px-4 whitespace-nowrap">
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-semibold text-foreground">{etf.symbol}</span>
+                              <span className="text-[11px] text-emerald-600 dark:text-emerald-400 num font-medium">
+                                {etf.effectiveYieldPct !== null
+                                  ? `${etf.effectiveYieldPct.toFixed(2)}%`
+                                  : ""}
+                              </span>
+                            </div>
+                            <div className="text-[10px] text-muted-foreground truncate max-w-[180px]">
+                              {etf.name}
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-2 whitespace-nowrap">
+                            <Badge
+                              variant={isMonthly ? "default" : "secondary"}
+                              className="text-[10px] px-1.5 py-0 h-4"
+                            >
+                              {etf.distributionFrequency ?? "—"}
+                            </Badge>
+                            {!isMonthly && (
+                              <div className="text-[10px] text-muted-foreground mt-0.5">
+                                {etf.payoutMonthsLabel}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-2 text-right whitespace-nowrap num font-medium">
+                            {etf.latestDistributionAmount !== null
+                              ? `$${etf.latestDistributionAmount.toFixed(3)}`
+                              : "—"}
+                          </td>
+                          {CALENDAR_MONTHS.map((mName, idx) => {
+                            const m = idx + 1;
+                            const pays = paySet.has(m);
+                            const isCurrent = m === currentMonthIdx;
+                            return (
+                              <td
+                                key={`${etf.shortTicker}-${mName}`}
+                                className={`text-center py-2.5 px-1.5 ${
+                                  isCurrent ? "bg-primary/5" : ""
+                                }`}
+                                title={
+                                  pays
+                                    ? `${etf.symbol} pays in ${mName}`
+                                    : `${etf.symbol} does not pay in ${mName}`
+                                }
+                              >
+                                {pays ? (
+                                  <span
+                                    className={`inline-block w-2.5 h-2.5 rounded-full ${
+                                      isMonthly ? "bg-emerald-500" : "bg-sky-500"
+                                    }`}
+                                  />
+                                ) : (
+                                  <span className="text-muted-foreground/30">·</span>
+                                )}
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                  <tfoot>
+                    <tr className="border-t bg-muted/30 font-semibold">
+                      <td className="py-2.5 px-4" colSpan={3}>
+                        ETFs Paying Each Month
+                      </td>
+                      {monthCounts.map((cnt, idx) => {
+                        const isCurrent = idx + 1 === currentMonthIdx;
+                        return (
+                          <td
+                            key={`cnt-${CALENDAR_MONTHS[idx]}`}
+                            className={`text-center py-2.5 px-1.5 num ${
+                              isCurrent ? "bg-primary/10 text-primary" : "text-foreground"
+                            }`}
+                          >
+                            {cnt}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  </tfoot>
+                </table>
+              );
+            })()}
           </div>
         </CardContent>
       </Card>

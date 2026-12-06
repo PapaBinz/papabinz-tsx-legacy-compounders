@@ -25,7 +25,14 @@
       "latestExDate": "2026-11-25",
       "latestPayDate": "2026-11-30",
       "scrapedAt": "2026-12-06T04:29:28.697444Z",
-      "providerAsOf": "2026-12-04"
+      "providerAsOf": "2026-12-04",
+      "payoutMonths": [
+        2,
+        5,
+        8,
+        11
+      ],
+      "payoutMonthsLabel": "Feb/May/Aug/Nov"
     },
     {
       "symbol": "XIC.TO",
@@ -51,7 +58,14 @@
       "latestExDate": "2026-09-24",
       "latestPayDate": "2026-09-29",
       "scrapedAt": "2026-12-06T04:30:12.298609Z",
-      "providerAsOf": "2026-12-04"
+      "providerAsOf": "2026-12-04",
+      "payoutMonths": [
+        1,
+        3,
+        6,
+        9
+      ],
+      "payoutMonthsLabel": "Jan/Mar/Jun/Sep"
     },
     {
       "symbol": "VCN.TO",
@@ -77,7 +91,14 @@
       "latestExDate": "2026-09-18",
       "latestPayDate": "2026-09-25",
       "scrapedAt": "2026-12-06T05:03:35.463606Z",
-      "providerAsOf": "2026-11-30"
+      "providerAsOf": "2026-11-30",
+      "payoutMonths": [
+        1,
+        3,
+        6,
+        9
+      ],
+      "payoutMonthsLabel": "Jan/Mar/Jun/Sep"
     },
     {
       "symbol": "ZCN.TO",
@@ -103,7 +124,14 @@
       "latestExDate": "2026-09-29",
       "latestPayDate": "2026-10-02",
       "scrapedAt": "2026-12-06T04:00:46.667365Z",
-      "providerAsOf": "2026-12-04"
+      "providerAsOf": "2026-12-04",
+      "payoutMonths": [
+        1,
+        4,
+        7,
+        10
+      ],
+      "payoutMonthsLabel": "Jan/Apr/Jul/Oct"
     },
     {
       "symbol": "XDV.TO",
@@ -129,7 +157,22 @@
       "latestExDate": "2026-11-25",
       "latestPayDate": "2026-11-30",
       "scrapedAt": "2026-12-06T04:20:47.557240Z",
-      "providerAsOf": "2026-12-04"
+      "providerAsOf": "2026-12-04",
+      "payoutMonths": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "payoutMonthsLabel": "All 12 Months (Jan–Dec)"
     },
     {
       "symbol": "CDZ.TO",
@@ -155,7 +198,22 @@
       "latestExDate": "2026-11-25",
       "latestPayDate": "2026-11-30",
       "scrapedAt": "2026-12-06T04:28:49.002060Z",
-      "providerAsOf": "2026-12-04"
+      "providerAsOf": "2026-12-04",
+      "payoutMonths": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "payoutMonthsLabel": "All 12 Months (Jan–Dec)"
     },
     {
       "symbol": "VDY.TO",
@@ -181,7 +239,22 @@
       "latestExDate": "2026-11-20",
       "latestPayDate": "2026-11-27",
       "scrapedAt": "2026-12-06T05:05:00.604981Z",
-      "providerAsOf": "2026-11-30"
+      "providerAsOf": "2026-11-30",
+      "payoutMonths": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "payoutMonthsLabel": "All 12 Months (Jan–Dec)"
     },
     {
       "symbol": "XEI.TO",
@@ -207,7 +280,22 @@
       "latestExDate": "2026-11-25",
       "latestPayDate": "2026-11-30",
       "scrapedAt": "2026-12-06T04:32:18.276383Z",
-      "providerAsOf": "2026-12-04"
+      "providerAsOf": "2026-12-04",
+      "payoutMonths": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "payoutMonthsLabel": "All 12 Months (Jan–Dec)"
     },
     {
       "symbol": "XDIV.TO",
@@ -233,7 +321,22 @@
       "latestExDate": "2026-11-25",
       "latestPayDate": "2026-11-30",
       "scrapedAt": "2026-12-06T04:06:49.645873Z",
-      "providerAsOf": "2026-12-04"
+      "providerAsOf": "2026-12-04",
+      "payoutMonths": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "payoutMonthsLabel": "All 12 Months (Jan–Dec)"
     },
     {
       "symbol": "ZDV.TO",
@@ -259,7 +362,22 @@
       "latestExDate": "2026-10-29",
       "latestPayDate": "2026-11-03",
       "scrapedAt": "2026-11-24T04:05:36.479479Z",
-      "providerAsOf": "2026-11-20"
+      "providerAsOf": "2026-11-20",
+      "payoutMonths": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "payoutMonthsLabel": "All 12 Months (Jan–Dec)"
     },
     {
       "symbol": "ZEB.TO",
@@ -285,7 +403,22 @@
       "latestExDate": "2026-11-27",
       "latestPayDate": "2026-12-02",
       "scrapedAt": "2026-12-06T04:01:34.929350Z",
-      "providerAsOf": "2026-12-04"
+      "providerAsOf": "2026-12-04",
+      "payoutMonths": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "payoutMonthsLabel": "All 12 Months (Jan–Dec)"
     },
     {
       "symbol": "ZLB.TO",
@@ -311,7 +444,14 @@
       "latestExDate": "2026-09-29",
       "latestPayDate": "2026-10-02",
       "scrapedAt": "2026-12-06T04:01:48.070706Z",
-      "providerAsOf": "2026-12-04"
+      "providerAsOf": "2026-12-04",
+      "payoutMonths": [
+        1,
+        4,
+        7,
+        10
+      ],
+      "payoutMonthsLabel": "Jan/Apr/Jul/Oct"
     }
   ]
 }

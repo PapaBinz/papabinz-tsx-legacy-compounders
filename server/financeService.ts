@@ -861,6 +861,8 @@ interface SnapshotEtfItem {
   latestDistributionAmount: number | null;
   latestExDate: string | null;
   latestPayDate: string | null;
+  payoutMonths?: number[];
+  payoutMonthsLabel?: string;
   scrapedAt: string | null;
   providerAsOf: string | null;
 }
@@ -926,6 +928,10 @@ export async function getCanadianEtfsData(forceRefresh = false): Promise<Canadia
       latestExDate: item.latestExDate,
       latestPayDate: item.latestPayDate,
       upcomingExDate,
+      payoutMonths: item.payoutMonths ?? [],
+      payoutMonthsLabel:
+        item.payoutMonthsLabel ??
+        (item.distributionFrequency === "Monthly" ? "All 12 Months (Jan–Dec)" : "Quarterly"),
       scrapedAt: item.scrapedAt,
       providerAsOf: item.providerAsOf,
     };
