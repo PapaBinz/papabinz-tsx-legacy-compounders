@@ -20,10 +20,20 @@ type EtfSortKey =
   | "inceptionDate"
   | "merPct"
   | "effectiveYieldPct"
+  | "distributionFrequency"
   | "return10Y"
   | "return5Y"
   | "aumCad"
   | "price";
+
+function freqRank(freq: string | null): number {
+  const f = (freq ?? "").toLowerCase();
+  if (f.includes("month")) return 12;
+  if (f.includes("quarter")) return 4;
+  if (f.includes("semi")) return 2;
+  if (f.includes("annual")) return 1;
+  return 0;
+}
 
 function fmtDate(iso: string | null): string {
   if (!iso) return "—";
@@ -91,6 +101,12 @@ export function CanadianEtfsTab() {
         const av = a.inceptionDate ?? "9999-99-99";
         const bv = b.inceptionDate ?? "9999-99-99";
         return sortAsc ? av.localeCompare(bv) : bv.localeCompare(av);
+      }
+      if (sortKey === "distributionFrequency") {
+        const diff = freqRank(a.distributionFrequency) - freqRank(b.distributionFrequency);
+        if (diff !== 0) return sortAsc ? diff : -diff;
+        // Tie-break by highest yield so top-yielding Monthly ETFs appear first
+        return (b.effectiveYieldPct ?? 0) - (a.effectiveYieldPct ?? 0);
       }
       const av = (a[sortKey] as number | null) ?? (sortAsc ? 1e18 : -1e18);
       const bv = (b[sortKey] as number | null) ?? (sortAsc ? 1e18 : -1e18);
@@ -313,6 +329,22 @@ export function CanadianEtfsTab() {
               </Button>
               <Button
                 size="sm"
+                variant={sortKey === "distributionFrequency" ? "secondary" : "ghost"}
+                className="h-7 text-xs px-2"
+                onClick={() => {
+                  if (sortKey === "distributionFrequency") {
+                    setSortAsc(!sortAsc);
+                  } else {
+                    setSortKey("distributionFrequency");
+                    setSortAsc(false);
+                  }
+                }}
+                data-testid="button-sort-etf-frequency"
+              >
+                {sortKey === "distributionFrequency" && sortAsc ? "Quarterly First" : "Monthly First"}
+              </Button>
+              <Button
+                size="sm"
                 variant={sortKey === "return10Y" ? "secondary" : "ghost"}
                 className="h-7 text-xs px-2"
                 onClick={() => { setSortKey("return10Y"); setSortAsc(false); }}
@@ -377,7 +409,17 @@ export function CanadianEtfsTab() {
                       <ArrowUpDown className="w-3 h-3" />
                     </button>
                   </th>
-                  <th className="text-left font-medium py-2.5 px-3">Distribution</th>
+                  <th className="text-left font-medium py-2.5 px-3">
+                    <button
+                      type="button"
+                      onClick={() => handleSort("distributionFrequency")}
+                      className="inline-flex items-center gap-1 hover:text-foreground"
+                      data-testid="header-sort-etf-frequency"
+                    >
+                      Distribution
+                      <ArrowUpDown className="w-3 h-3" />
+                    </button>
+                  </th>
                   <th className="text-right font-medium py-2.5 px-3">
                     <button
                       type="button"
