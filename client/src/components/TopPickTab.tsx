@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type { StockScreenerRow } from "@shared/schema";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -14,6 +14,7 @@ import {
 } from "@/lib/compounding";
 import {
   Award,
+  Calendar,
   CheckCircle2,
   Eye,
   Play,
@@ -24,6 +25,40 @@ import {
   TrendingUp,
   Info,
 } from "lucide-react";
+
+const STOCK_CALENDAR_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+function parsePayMonths(payMonthsStr: string | undefined): Set<number> {
+  const out = new Set<number>();
+  if (!payMonthsStr) return out;
+  const parts = payMonthsStr.split(/[/,\s]+/);
+  for (const part of parts) {
+    const norm = part.trim().slice(0, 3).toLowerCase();
+    const idx = STOCK_CALENDAR_MONTHS.findIndex((m) => m.toLowerCase() === norm);
+    if (idx !== -1) out.add(idx + 1);
+  }
+  return out;
+}
+
+function getCycleDotColor(payMonthsStr: string | undefined): string {
+  const s = (payMonthsStr ?? "").toLowerCase();
+  if (s.startsWith("jan")) return "bg-emerald-500";
+  if (s.startsWith("feb")) return "bg-sky-500";
+  return "bg-amber-500";
+}
 
 interface TopPickTabProps {
   stocks: StockScreenerRow[];
@@ -44,6 +79,8 @@ export function TopPickTab({
   onSimulateSingleStock,
   onToggleBasket,
 }: TopPickTabProps) {
+  const [showAllCalendar, setShowAllCalendar] = useState(false);
+
   const ranked = useMemo(() => {
     return [...stocks]
       .filter((s) => s.buffettScore !== null)
@@ -460,7 +497,203 @@ export function TopPickTab({
         </div>
       </div>
 
-      {/* Transparent Buffett 60/40 Methodology Note */}
+      {/* 12-Month PapaBinZ Stock Dividend Payout Calendar */}
+      <Card data-testid="card-top-pick-payout-calendar">
+        <CardHeader className="pb-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <CardTitle className="text-base font-semibold flex items-center gap-2">
+                <Calendar className="w-4 h-4 text-primary" />
+                12-Month PapaBinZ Stock Dividend Payout Calendar
+              </CardTitle>
+              <CardDescription className="text-xs mt-0.5">
+                Pair one stock from each quarterly cycle (Jan/Apr/Jul/Oct, Feb/May/Aug/Nov, and Mar/Jun/Sep/Dec) to collect tax-free CELI dividends every month of the year.
+              </CardDescription>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="hidden md:flex items-center gap-2.5 text-[11px] text-muted-foreground mr-1">
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
+                  Jan/Apr/Jul/Oct
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2 h-2 rounded-full bg-sky-500 inline-block" />
+                  Feb/May/Aug/Nov
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2 h-2 rounded-full bg-amber-500 inline-block" />
+                  Mar/Jun/Sep/Dec
+                </span>
+              </div>
+              <div className="inline-flex rounded-md border bg-muted/30 p-0.5">
+                <Button
+                  size="sm"
+                  variant={!showAllCalendar ? "default" : "ghost"}
+                  className="h-6 text-[11px] px-2.5"
+                  onClick={() => setShowAllCalendar(false)}
+                  data-testid="button-stock-cal-top10"
+                >
+                  Top 10
+                </Button>
+                <Button
+                  size="sm"
+                  variant={showAllCalendar ? "default" : "ghost"}
+                  className="h-6 text-[11px] px-2.5"
+                  onClick={() => setShowAllCalendar(true)}
+                  data-testid="button-stock-cal-all"
+                >
+                  All {ranked.length}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            {(() => {
+              const currentMonthIdx = new Date().getMonth() + 1; // 1..12
+              const visibleRows = showAllCalendar ? ranked : ranked.slice(0, 10);
+              const monthCounts = STOCK_CALENDAR_MONTHS.map((_, idx) => {
+                const m = idx + 1;
+                return visibleRows.filter((s) => parsePayMonths(s.dividendPayMonths).has(m)).length;
+              });
+
+              return (
+                <table className="w-full text-xs border-collapse">
+                  <thead>
+                    <tr className="border-y bg-muted/40 text-muted-foreground">
+                      <th className="text-left font-medium py-2.5 px-4 min-w-[185px]">
+                        PapaBinZ Ranked Stock
+                      </th>
+                      <th className="text-left font-medium py-2.5 px-2 whitespace-nowrap">
+                        Payout Cycle
+                      </th>
+                      <th className="text-right font-medium py-2.5 px-2 whitespace-nowrap">
+                        Latest Qtr
+                      </th>
+                      {STOCK_CALENDAR_MONTHS.map((mName, idx) => {
+                        const isCurrent = idx + 1 === currentMonthIdx;
+                        return (
+                          <th
+                            key={`stock-cal-h-${mName}`}
+                            className={`text-center font-medium py-2.5 px-1.5 min-w-[36px] ${
+                              isCurrent ? "bg-primary/10 text-primary font-semibold" : ""
+                            }`}
+                          >
+                            {mName}
+                          </th>
+                        );
+                      })}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {visibleRows.map((stock, idx) => {
+                      const paySet = parsePayMonths(stock.dividendPayMonths);
+                      const dotColor = getCycleDotColor(stock.dividendPayMonths);
+                      const divAmt = formatDeclaredDividend(
+                        stock.declaredDividendAmount,
+                        stock.declaredDividendCurrency,
+                        stock.estDividendPerPayout,
+                        stock.dividendFrequency
+                      );
+                      const isTopOne = idx === 0;
+                      return (
+                        <tr
+                          key={`stock-cal-${stock.symbol}`}
+                          className={`hover:bg-muted/30 transition-colors cursor-pointer ${
+                            isTopOne ? "bg-primary/5" : ""
+                          }`}
+                          onClick={() => onInspectStock(stock.symbol)}
+                          data-testid={`stock-cal-row-${stock.shortTicker}`}
+                        >
+                          <td className="py-2.5 px-4 whitespace-nowrap">
+                            <div className="flex items-center gap-1.5">
+                              <Badge
+                                variant={isTopOne ? "default" : "outline"}
+                                className="num text-[10px] px-1.5 py-0 h-4"
+                              >
+                                #{idx + 1}
+                              </Badge>
+                              <span className="font-semibold text-foreground">{stock.symbol}</span>
+                              <span className="text-[11px] text-emerald-600 dark:text-emerald-400 num font-medium">
+                                {formatPct(stock.dividendYieldTTM)}
+                              </span>
+                            </div>
+                            <div className="text-[10px] text-muted-foreground truncate max-w-[180px]">
+                              {stock.name} · Score {stock.buffettScore}
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-2 whitespace-nowrap">
+                            <div className="text-[11px] font-medium text-foreground/90">
+                              {stock.dividendPayMonths}
+                            </div>
+                            <div className="text-[10px] text-muted-foreground">
+                              {stock.exDividendDate
+                                ? `${stock.exDividendIsUpcoming ? "Ex" : "Last Ex"}: ${formatShortDate(stock.exDividendDate)}`
+                                : stock.dividendFrequency}
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-2 text-right whitespace-nowrap num font-medium">
+                            {divAmt || "—"}
+                          </td>
+                          {STOCK_CALENDAR_MONTHS.map((mName, mIdx) => {
+                            const m = mIdx + 1;
+                            const pays = paySet.has(m);
+                            const isCurrent = m === currentMonthIdx;
+                            return (
+                              <td
+                                key={`${stock.shortTicker}-${mName}`}
+                                className={`text-center py-2.5 px-1.5 ${
+                                  isCurrent ? "bg-primary/5" : ""
+                                }`}
+                                title={
+                                  pays
+                                    ? `${stock.symbol} pays dividend in ${mName}`
+                                    : `${stock.symbol} does not pay in ${mName}`
+                                }
+                              >
+                                {pays ? (
+                                  <span
+                                    className={`inline-block w-2.5 h-2.5 rounded-full ${dotColor}`}
+                                  />
+                                ) : (
+                                  <span className="text-muted-foreground/30">·</span>
+                                )}
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                  <tfoot>
+                    <tr className="border-t bg-muted/30 font-semibold">
+                      <td className="py-2.5 px-4" colSpan={3}>
+                        Stocks Paying Each Month ({showAllCalendar ? `All ${ranked.length}` : "Top 10"})
+                      </td>
+                      {monthCounts.map((cnt, idx) => {
+                        const isCurrent = idx + 1 === currentMonthIdx;
+                        return (
+                          <td
+                            key={`stock-cnt-${STOCK_CALENDAR_MONTHS[idx]}`}
+                            className={`text-center py-2.5 px-1.5 num ${
+                              isCurrent ? "bg-primary/10 text-primary" : "text-foreground"
+                            }`}
+                          >
+                            {cnt}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  </tfoot>
+                </table>
+              );
+            })()}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Transparent Quality & Value 60/40 Methodology Note */}
       <Card className="bg-muted/20">
         <CardContent className="p-4 flex items-start gap-3 text-xs text-muted-foreground leading-relaxed">
           <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
