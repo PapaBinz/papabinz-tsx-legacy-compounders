@@ -1,0 +1,129 @@
+import type { Express } from "express";
+import type { Server } from "node:http";
+import { z } from "zod";
+import { storage } from "./storage";
+import { insertSavedPlanSchema } from "@shared/schema";
+import {
+  getUniverseData,
+  getStockDetail,
+  runHistoricalBacktest,
+} from "./financeService";
+
+const backtestRequestSchema = z.object({
+  allocations: z
+    .array(
+      z.object({
+        symbol: z.string().min(1),
+        weight: z.number().min(0).max(100),
+      })
+    )
+    .min(1),
+  monthlyContribution: z.number().min(0).max(100000),
+  startingAmount: z.number().min(0).max(10000000),
+  includeEstimatedDividends: z.boolean().default(true),
+});
+
+export async function registerRoutes(
+  httpServer: Server,
+  app: Express
+): Promise<Server> {
+  // Live TSX 50-year legacy dividend-growth universe
+  app.get("/api/universe", async (req, res) => {
+    try {
+      const forceRefresh = req.query.refresh === "1";
+      const data = await getUniverseData(forceRefresh);
+      res.json(data);
+    } catch (err: any) {
+      console.error("Error fetching /api/universe:", err);
+      res.status(500).json({
+        message: "Failed to fetch live TSX market data",
+        detail: err?.message || String(err),
+      });
+    }
+  });
+
+  // Single stock deep-dive (20Y monthly prices + 5Y annual financials)
+  app.get("/api/stocks/:symbol", async (req, res) => {
+    try {
+      const detail = await getStockDetail(req.params.symbol);
+      if (!detail) {
+        return res.status(404).json({ message: "Stock not found in TSX Legacy Universe" });
+      }
+      res.json(detail);
+    } catch (err: any) {
+      console.error("Error fetching /api/stocks/:symbol:", err);
+      res.status(500).json({
+        message: "Failed to fetch stock details",
+        detail: err?.message || String(err),
+      });
+    }
+  });
+
+  // 20-year historical monthly DCA backtest vs XIU.TO
+  app.post("/api/backtest", async (req, res) => {
+    try {
+      const parsed = backtestRequestSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({
+          message: "Invalid backtest parameters",
+          errors: parsed.error.flatten(),
+        });
+      }
+      const result = await runHistoricalBacktest(parsed.data);
+      res.json(result);
+    } catch (err: any) {
+      console.error("Error running /api/backtest:", err);
+      res.status(500).json({
+        message: "Failed to run 20-year historical backtest",
+        detail: err?.message || String(err),
+      });
+    }
+  });
+
+  // Saved portfolio plans (SQLite)
+  app.get("/api/plans", async (_req, res) => {
+    try {
+      const plans = await storage.getSavedPlans();
+      res.json(plans);
+    } catch (err: any) {
+      console.error("Error fetching /api/plans:", err);
+      res.status(500).json({ message: "Failed to load saved plans" });
+    }
+  });
+
+  app.post("/api/plans", async (req, res) => {
+    try {
+      const parsed = insertSavedPlanSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({
+          message: "Invalid plan payload",
+          errors: parsed.error.flatten(),
+        });
+      }
+      const created = await storage.createSavedPlan(parsed.data);
+      res.status(201).json(created);
+    } catch (err: any) {
+      console.error("Error creating /api/plans:", err);
+      res.status(500).json({ message: "Failed to save plan" });
+    }
+  });
+
+  app.delete("/api/plans/:id", async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ message: "Invalid plan ID" });
+      }
+      const deleted = await storage.deleteSavedPlan(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "Plan not found" });
+      }
+      res.json({ deleted: true });
+    } catch (err: any) {
+      console.error("Error deleting /api/plans/:id:", err);
+      res.status(500).json({ message: "Failed to delete plan" });
+    }
+  });
+
+  return httpServer;
+}

@@ -1,0 +1,733 @@
+import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import type {
+  UniverseResponse,
+  StockScreenerRow,
+  BasketAllocation,
+  SavedPlan,
+} from "@shared/schema";
+import { apiRequest } from "@/lib/queryClient";
+import {
+  formatCAD,
+  formatPct,
+  type AccountType,
+  type SimulationScenario,
+} from "@/lib/compounding";
+import { Sparkline } from "@/components/Sparkline";
+import { StockDetailModal } from "@/components/StockDetailModal";
+import { SimulatorTab } from "@/components/SimulatorTab";
+import { BacktestTab } from "@/components/BacktestTab";
+import { SavedPlansTab } from "@/components/SavedPlansTab";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
+import {
+  RefreshCw,
+  Search,
+  Sun,
+  Moon,
+  ArrowUpDown,
+  TrendingUp,
+  Award,
+  Landmark,
+  BarChart3,
+  Briefcase,
+  Eye,
+} from "lucide-react";
+
+const SECTORS = [
+  "All",
+  "Financials",
+  "Utilities",
+  "Energy & Pipelines",
+  "Industrials & Rail",
+  "Consumer Staples",
+  "Information Services",
+] as const;
+
+type SortKey =
+  | "compoundingScore"
+  | "estTotalReturn20Y"
+  | "dpsCagr5Y"
+  | "dividendYieldTTM"
+  | "priceCagr20Y"
+  | "pe"
+  | "consecutiveIncreaseYears";
+
+const INITIAL_BASKET: BasketAllocation[] = [
+  { symbol: "RY.TO", weight: 16.7 },
+  { symbol: "NA.TO", weight: 16.7 },
+  { symbol: "FTS.TO", weight: 16.7 },
+  { symbol: "CNR.TO", weight: 16.7 },
+  { symbol: "TIH.TO", weight: 16.6 },
+  { symbol: "MRU.TO", weight: 16.6 },
+];
+
+interface DashboardProps {
+  theme: "light" | "dark";
+  onToggleTheme: () => void;
+}
+
+export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
+  const { toast } = useToast();
+  const [activeTab, setActiveTab] = useState("screener");
+  const [sectorFilter, setSectorFilter] = useState<string>("All");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [minYield, setMinYield] = useState<string>("0");
+  const [sortKey, setSortKey] = useState<SortKey>("compoundingScore");
+  const [sortAsc, setSortAsc] = useState(false);
+  const [inspectSymbol, setInspectSymbol] = useState<string | null>(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  // Shared active basket & simulator state
+  const [allocations, setAllocations] = useState<BasketAllocation[]>(INITIAL_BASKET);
+  const [monthlyContribution, setMonthlyContribution] = useState(1000);
+  const [startingAmount, setStartingAmount] = useState(10000);
+  const [horizonYears, setHorizonYears] = useState(20);
+  const [dripEnabled, setDripEnabled] = useState(true);
+  const [accountType, setAccountType] = useState<AccountType>("TFSA");
+  const [scenario, setScenario] = useState<SimulationScenario>("BASE");
+
+  const { data, isLoading, isError, refetch } = useQuery<UniverseResponse>({
+    queryKey: ["/api/universe"],
+  });
+
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    try {
+      await apiRequest("GET", "/api/universe?refresh=1");
+      await refetch();
+      toast({
+        title: "TSX data refreshed",
+        description: "Latest market quotes and fundamentals loaded.",
+      });
+    } catch {
+      toast({
+        title: "Refresh failed",
+        description: "Could not refresh live TSX quotes.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
+
+  const toggleBasketStock = (symbol: string) => {
+    setAllocations((prev) => {
+      const exists = prev.some((a) => a.symbol === symbol);
+      const nextList = exists
+        ? prev.filter((a) => a.symbol !== symbol)
+        : [...prev, { symbol, weight: 0 }];
+      if (nextList.length === 0) return [];
+      const eq = Number((100 / nextList.length).toFixed(1));
+      return nextList.map((a, idx) => ({
+        ...a,
+        weight:
+          idx === nextList.length - 1
+            ? Number((100 - eq * (nextList.length - 1)).toFixed(1))
+            : eq,
+      }));
+    });
+  };
+
+  const handleLoadPlan = (plan: SavedPlan) => {
+    try {
+      const parsed = JSON.parse(plan.tickersJson) as BasketAllocation[];
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        setAllocations(parsed);
+      }
+    } catch {
+      // ignore malformed
+    }
+    setMonthlyContribution(plan.monthlyContribution);
+    setStartingAmount(plan.startingAmount);
+    setHorizonYears(plan.horizonYears);
+    setDripEnabled(plan.dripEnabled === 1);
+    setAccountType((plan.accountType as AccountType) || "TFSA");
+    setScenario((plan.scenario as SimulationScenario) || "BASE");
+    setActiveTab("simulator");
+    toast({
+      title: `Loaded "${plan.name}"`,
+      description: "Active basket and 20-year simulator updated.",
+    });
+  };
+
+  const stocks = data?.stocks ?? [];
+
+  const filteredStocks = useMemo(() => {
+    const minY = Number(minYield) || 0;
+    const q = searchQuery.trim().toLowerCase();
+
+    return stocks
+      .filter((s) => {
+        if (sectorFilter !== "All" && s.sector !== sectorFilter) return false;
+        if (minY > 0 && (s.dividendYieldTTM ?? 0) < minY) return false;
+        if (
+          q &&
+          !s.name.toLowerCase().includes(q) &&
+          !s.shortTicker.toLowerCase().includes(q) &&
+          !s.sector.toLowerCase().includes(q)
+        ) {
+          return false;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        const av = a[sortKey] ?? -999;
+        const bv = b[sortKey] ?? -999;
+        return sortAsc ? Number(av) - Number(bv) : Number(bv) - Number(av);
+      });
+  }, [stocks, sectorFilter, searchQuery, minYield, sortKey, sortAsc]);
+
+  // Summary KPIs across the 18 TSX legacy leaders
+  const kpis = useMemo(() => {
+    if (stocks.length === 0) {
+      return { avgYield: null, medianCagr20Y: null, avgScore: null, topStock: null as StockScreenerRow | null };
+    }
+    const yields = stocks.map((s) => s.dividendYieldTTM).filter((v): v is number => v !== null);
+    const cagrs = stocks
+      .map((s) => s.estTotalReturn20Y)
+      .filter((v): v is number => v !== null)
+      .sort((a, b) => a - b);
+    const scores = stocks.map((s) => s.compoundingScore).filter((v): v is number => v !== null);
+
+    const avgYield = yields.length ? yields.reduce((a, b) => a + b, 0) / yields.length : null;
+    const medianCagr20Y = cagrs.length ? cagrs[Math.floor(cagrs.length / 2)] : null;
+    const avgScore = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null;
+
+    return {
+      avgYield,
+      medianCagr20Y,
+      avgScore,
+      topStock: stocks[0] ?? null,
+    };
+  }, [stocks]);
+
+  const handleHeaderSort = (key: SortKey) => {
+    if (sortKey === key) {
+      setSortAsc((v) => !v);
+    } else {
+      setSortKey(key);
+      setSortAsc(key === "pe"); // P/E defaults ascending, others descending
+    }
+  };
+
+  const basketSet = useMemo(() => new Set(allocations.map((a) => a.symbol)), [allocations]);
+
+  return (
+    <div className="min-h-screen bg-background text-foreground flex flex-col">
+      {/* Top Sticky Header */}
+      <header className="sticky top-0 z-20 border-b bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/85">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-8 h-8 rounded-md bg-primary text-primary-foreground flex items-center justify-center shrink-0">
+              <TrendingUp className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-base sm:text-lg font-semibold tracking-tight truncate">
+                TSX Legacy Compounders
+              </h1>
+              <p className="text-xs text-muted-foreground truncate hidden sm:block">
+                50-Year Canadian Dividend-Growth Leaders · 20-Year Monthly Simulator
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            {data?.fetchedAt && (
+              <div
+                className="hidden md:flex items-center gap-1.5 text-xs text-muted-foreground border rounded-full px-2.5 py-1 bg-muted/40"
+                data-testid="status-live-timestamp"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                <span>
+                  Live TSX · {new Date(data.fetchedAt).toLocaleTimeString("en-CA", { hour: "2-digit", minute: "2-digit" })}
+                </span>
+              </div>
+            )}
+
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => setActiveTab("simulator")}
+              className="gap-1.5 text-xs"
+              data-testid="button-header-basket"
+            >
+              <Briefcase className="w-3.5 h-3.5 text-primary" />
+              <span>Basket</span>
+              <Badge variant="default" className="num px-1.5 py-0 text-[11px] h-5">
+                {allocations.length}
+              </Badge>
+            </Button>
+
+            <Button
+              size="icon"
+              variant="outline"
+              className="h-8 w-8"
+              onClick={handleRefresh}
+              disabled={isRefreshing || isLoading}
+              aria-label="Refresh live TSX data"
+              data-testid="button-refresh-data"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin" : ""}`} />
+            </Button>
+
+            <Button
+              size="icon"
+              variant="outline"
+              className="h-8 w-8"
+              onClick={onToggleTheme}
+              aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+              data-testid="button-toggle-theme"
+            >
+              {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <TabsList className="grid grid-cols-4 w-full sm:w-auto" data-testid="tabs-main-nav">
+              <TabsTrigger value="screener" data-testid="tab-screener">
+                Screener
+              </TabsTrigger>
+              <TabsTrigger value="simulator" data-testid="tab-simulator">
+                20Y Simulator
+              </TabsTrigger>
+              <TabsTrigger value="backtest" data-testid="tab-backtest">
+                20Y Backtest
+              </TabsTrigger>
+              <TabsTrigger value="saved" data-testid="tab-saved">
+                Saved Plans
+              </TabsTrigger>
+            </TabsList>
+
+            {data?.benchmark && (
+              <div className="text-xs text-muted-foreground flex items-center gap-2">
+                <span>TSX 60 Benchmark (XIU.TO):</span>
+                <span className="num font-semibold text-foreground">
+                  {formatCAD(data.benchmark.price)}
+                </span>
+                <span className="num">
+                  20Y Price CAGR {formatPct(data.benchmark.priceCagr20Y, true)}
+                </span>
+              </div>
+            )}
+          </div>
+
+          {/* TAB 1: SCREENER */}
+          <TabsContent value="screener" className="space-y-5 mt-0">
+            {/* Top 4 KPI Cards */}
+            {isLoading ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {[1, 2, 3, 4].map((i) => (
+                  <Skeleton key={i} className="h-24 w-full" />
+                ))}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <Card>
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between text-xs text-muted-foreground">
+                      <span>50-Year TSX Leaders</span>
+                      <Landmark className="w-4 h-4 text-primary" />
+                    </div>
+                    <div className="num text-xl font-bold mt-1.5" data-testid="kpi-universe-count">
+                      {stocks.length}
+                    </div>
+                    <div className="text-xs text-muted-foreground mt-1">
+                      All founded 1817–1973 · CAD dividends
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between text-xs text-muted-foreground">
+                      <span>Avg. Dividend Yield (TTM)</span>
+                      <BarChart3 className="w-4 h-4 text-primary" />
+                    </div>
+                    <div className="num text-xl font-bold mt-1.5 text-primary" data-testid="kpi-avg-yield">
+                      {formatPct(kpis.avgYield)}
+                    </div>
+                    <div className="text-xs text-muted-foreground mt-1">
+                      Eligible Canadian dividends
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between text-xs text-muted-foreground">
+                      <span>Median 20Y Return Proxy</span>
+                      <TrendingUp className="w-4 h-4 text-primary" />
+                    </div>
+                    <div className="num text-xl font-bold mt-1.5" data-testid="kpi-median-cagr">
+                      {formatPct(kpis.medianCagr20Y, true)}
+                      <span className="text-xs font-normal text-muted-foreground">/yr</span>
+                    </div>
+                    <div className="text-xs text-muted-foreground mt-1">
+                      20Y Price CAGR + TTM Yield
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between text-xs text-muted-foreground">
+                      <span>Top Compounding Rank</span>
+                      <Award className="w-4 h-4 text-primary" />
+                    </div>
+                    <div className="text-xl font-bold mt-1.5 truncate" data-testid="kpi-top-stock">
+                      {kpis.topStock ? (
+                        <>
+                          <span className="num text-primary">{kpis.topStock.shortTicker}</span>{" "}
+                          <span className="text-sm font-medium text-muted-foreground">
+                            ({kpis.topStock.compoundingScore}/100)
+                          </span>
+                        </>
+                      ) : (
+                        "—"
+                      )}
+                    </div>
+                    <div className="text-xs text-muted-foreground mt-1 truncate">
+                      {kpis.topStock?.name ?? "Loading live TSX rankings..."}
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+            )}
+
+            {/* Filters Bar */}
+            <Card>
+              <CardContent className="p-4 space-y-3">
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="relative flex-1 min-w-[200px]">
+                    <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      placeholder="Filter by ticker, company, or sector..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className="pl-9 h-9 text-sm"
+                      data-testid="input-search-stocks"
+                    />
+                  </div>
+
+                  <Select value={minYield} onValueChange={setMinYield}>
+                    <SelectTrigger className="w-40 h-9 text-xs" data-testid="select-min-yield">
+                      <SelectValue placeholder="Min Yield" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="0">Any Yield</SelectItem>
+                      <SelectItem value="2">Yield ≥ 2.0%</SelectItem>
+                      <SelectItem value="3">Yield ≥ 3.0%</SelectItem>
+                      <SelectItem value="4">Yield ≥ 4.0%</SelectItem>
+                    </SelectContent>
+                  </Select>
+
+                  <Select
+                    value={sortKey}
+                    onValueChange={(v) => {
+                      setSortKey(v as SortKey);
+                      setSortAsc(v === "pe");
+                    }}
+                  >
+                    <SelectTrigger className="w-48 h-9 text-xs" data-testid="select-sort-by">
+                      <SelectValue placeholder="Sort by" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="compoundingScore">Sort: Compounding Score</SelectItem>
+                      <SelectItem value="estTotalReturn20Y">Sort: 20Y Return Proxy</SelectItem>
+                      <SelectItem value="dpsCagr5Y">Sort: 5Y Div Growth</SelectItem>
+                      <SelectItem value="dividendYieldTTM">Sort: Dividend Yield</SelectItem>
+                      <SelectItem value="priceCagr20Y">Sort: 20Y Price CAGR</SelectItem>
+                      <SelectItem value="consecutiveIncreaseYears">Sort: Div Increase Streak</SelectItem>
+                      <SelectItem value="pe">Sort: P/E Valuation</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {/* Sector Pills */}
+                <div className="flex flex-wrap gap-1.5">
+                  {SECTORS.map((sec) => (
+                    <Button
+                      key={sec}
+                      size="sm"
+                      variant={sectorFilter === sec ? "default" : "outline"}
+                      onClick={() => setSectorFilter(sec)}
+                      className="h-7 text-xs px-2.5"
+                      data-testid={`filter-sector-${sec.toLowerCase().replace(/[^a-z]/g, "-")}`}
+                    >
+                      {sec}
+                    </Button>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Screener Table */}
+            <Card className="overflow-hidden">
+              {isLoading ? (
+                <div className="p-6 space-y-3">
+                  {[1, 2, 3, 4, 5, 6].map((i) => (
+                    <Skeleton key={i} className="h-12 w-full" />
+                  ))}
+                </div>
+              ) : isError ? (
+                <div className="p-12 text-center space-y-3">
+                  <div className="text-sm text-destructive font-medium">
+                    Unable to load live TSX financial data.
+                  </div>
+                  <Button size="sm" variant="outline" onClick={() => refetch()}>
+                    Retry
+                  </Button>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm" data-testid="table-screener">
+                    <thead className="bg-muted/60 text-xs text-muted-foreground border-b sticky top-0 z-10">
+                      <tr>
+                        <th className="px-3 py-3 text-center w-10">
+                          <span className="sr-only">Basket</span>
+                        </th>
+                        <th className="px-3 py-3 text-left font-medium">Company &amp; Heritage</th>
+                        <th className="px-3 py-3 text-right font-medium">Price (CAD)</th>
+                        <th
+                          className="px-3 py-3 text-right font-medium cursor-pointer hover:text-foreground"
+                          onClick={() => handleHeaderSort("dividendYieldTTM")}
+                        >
+                          <span className="inline-flex items-center gap-1">
+                            Yield <ArrowUpDown className="w-3 h-3" />
+                          </span>
+                        </th>
+                        <th
+                          className="px-3 py-3 text-right font-medium cursor-pointer hover:text-foreground"
+                          onClick={() => handleHeaderSort("dpsCagr5Y")}
+                        >
+                          <span className="inline-flex items-center gap-1">
+                            5Y Div Gr <ArrowUpDown className="w-3 h-3" />
+                          </span>
+                        </th>
+                        <th
+                          className="px-3 py-3 text-right font-medium cursor-pointer hover:text-foreground"
+                          onClick={() => handleHeaderSort("priceCagr20Y")}
+                        >
+                          <span className="inline-flex items-center gap-1">
+                            20Y Price <ArrowUpDown className="w-3 h-3" />
+                          </span>
+                        </th>
+                        <th className="px-3 py-3 text-right font-medium">Payout</th>
+                        <th
+                          className="px-3 py-3 text-right font-medium cursor-pointer hover:text-foreground"
+                          onClick={() => handleHeaderSort("pe")}
+                        >
+                          <span className="inline-flex items-center gap-1">
+                            P/E <ArrowUpDown className="w-3 h-3" />
+                          </span>
+                        </th>
+                        <th className="px-3 py-3 text-center font-medium">20Y Trend</th>
+                        <th
+                          className="px-3 py-3 text-right font-medium cursor-pointer hover:text-foreground"
+                          onClick={() => handleHeaderSort("compoundingScore")}
+                        >
+                          <span className="inline-flex items-center gap-1">
+                            Score <ArrowUpDown className="w-3 h-3" />
+                          </span>
+                        </th>
+                        <th className="px-3 py-3 text-right font-medium">Detail</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {filteredStocks.map((stock) => {
+                        const selected = basketSet.has(stock.symbol);
+                        return (
+                          <tr
+                            key={stock.symbol}
+                            className={`transition-colors hover:bg-muted/35 ${
+                              selected ? "bg-accent/25" : ""
+                            }`}
+                            data-testid={`row-stock-${stock.shortTicker}`}
+                          >
+                            <td className="px-3 py-3 text-center">
+                              <Checkbox
+                                checked={selected}
+                                onCheckedChange={() => toggleBasketStock(stock.symbol)}
+                                aria-label={`Include ${stock.name} in basket`}
+                                data-testid={`checkbox-stock-${stock.shortTicker}`}
+                              />
+                            </td>
+                            <td className="px-3 py-3 min-w-[210px]">
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setInspectSymbol(stock.symbol)}
+                                  className="num text-xs font-semibold px-1.5 py-0.5 rounded bg-accent text-accent-foreground hover:opacity-85"
+                                >
+                                  {stock.shortTicker}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setInspectSymbol(stock.symbol)}
+                                  className="font-medium text-left hover:underline truncate max-w-[190px]"
+                                >
+                                  {stock.name}
+                                </button>
+                              </div>
+                              <div className="text-xs text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2">
+                                <span>{stock.sector}</span>
+                                <span>·</span>
+                                <span>Est. {stock.foundedYear}</span>
+                                <span>·</span>
+                                <span>{stock.consecutiveIncreaseYears}y raises</span>
+                              </div>
+                            </td>
+                            <td className="px-3 py-3 text-right whitespace-nowrap">
+                              <div className="num font-medium">{formatCAD(stock.price)}</div>
+                              <div
+                                className={`num text-[11px] ${
+                                  (stock.changesPercentage ?? 0) >= 0
+                                    ? "text-emerald-600 dark:text-emerald-400"
+                                    : "text-destructive"
+                                }`}
+                              >
+                                {formatPct(stock.changesPercentage, true)}
+                              </div>
+                            </td>
+                            <td className="px-3 py-3 text-right num font-semibold text-primary whitespace-nowrap">
+                              {formatPct(stock.dividendYieldTTM)}
+                            </td>
+                            <td className="px-3 py-3 text-right num whitespace-nowrap">
+                              {formatPct(stock.dpsCagr5Y, true)}
+                            </td>
+                            <td className="px-3 py-3 text-right num whitespace-nowrap">
+                              {formatPct(stock.priceCagr20Y, true)}
+                            </td>
+                            <td className="px-3 py-3 text-right num whitespace-nowrap">
+                              {stock.payoutRatio !== null ? `${stock.payoutRatio}%` : "—"}
+                            </td>
+                            <td className="px-3 py-3 text-right num whitespace-nowrap">
+                              {stock.pe !== null ? `${stock.pe.toFixed(1)}x` : "—"}
+                            </td>
+                            <td className="px-3 py-3 text-center">
+                              <Sparkline
+                                data={stock.sparkline}
+                                positive={(stock.priceCagr20Y ?? 0) >= 0}
+                              />
+                            </td>
+                            <td className="px-3 py-3 text-right whitespace-nowrap">
+                              <Badge
+                                variant={
+                                  (stock.compoundingScore ?? 0) >= 75
+                                    ? "default"
+                                    : "secondary"
+                                }
+                                className="num font-semibold"
+                              >
+                                {stock.compoundingScore ?? "—"}
+                              </Badge>
+                            </td>
+                            <td className="px-3 py-3 text-right">
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                className="h-8 w-8"
+                                onClick={() => setInspectSymbol(stock.symbol)}
+                                aria-label={`Inspect ${stock.name}`}
+                                data-testid={`button-inspect-${stock.shortTicker}`}
+                              >
+                                <Eye className="w-4 h-4" />
+                              </Button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                      {filteredStocks.length === 0 && (
+                        <tr>
+                          <td
+                            colSpan={11}
+                            className="px-4 py-12 text-center text-sm text-muted-foreground"
+                          >
+                            No TSX companies match your current filters.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Card>
+
+            {/* Methodology Footer Note */}
+            <div className="text-xs text-muted-foreground flex flex-wrap items-center justify-between gap-2 px-1">
+              <span>
+                Compounding Score (0–100) weights 20Y return proxy (35%), 5Y dividend growth (25%),
+                yield &amp; payout safety (20%), and 50+ year corporate longevity &amp; raise streak (20%).
+              </span>
+              <span>
+                Source: {data?.source ?? "Live TSX Market Data"} · Historical performance does not guarantee future returns.
+              </span>
+            </div>
+          </TabsContent>
+
+          {/* TAB 2: 20-YEAR SIMULATOR */}
+          <TabsContent value="simulator" className="mt-0">
+            <SimulatorTab
+              stocks={stocks}
+              allocations={allocations}
+              onChangeAllocations={setAllocations}
+              monthlyContribution={monthlyContribution}
+              onChangeMonthlyContribution={setMonthlyContribution}
+              startingAmount={startingAmount}
+              onChangeStartingAmount={setStartingAmount}
+              horizonYears={horizonYears}
+              onChangeHorizonYears={setHorizonYears}
+              dripEnabled={dripEnabled}
+              onChangeDripEnabled={setDripEnabled}
+              accountType={accountType}
+              onChangeAccountType={setAccountType}
+              scenario={scenario}
+              onChangeScenario={setScenario}
+            />
+          </TabsContent>
+
+          {/* TAB 3: 20-YEAR HISTORICAL BACKTEST */}
+          <TabsContent value="backtest" className="mt-0">
+            <BacktestTab
+              allocations={allocations}
+              monthlyContribution={monthlyContribution}
+              startingAmount={startingAmount}
+            />
+          </TabsContent>
+
+          {/* TAB 4: SAVED PLANS */}
+          <TabsContent value="saved" className="mt-0">
+            <SavedPlansTab onLoadPlan={handleLoadPlan} />
+          </TabsContent>
+        </Tabs>
+      </main>
+
+      {/* Stock Deep-Dive Modal */}
+      <StockDetailModal
+        symbol={inspectSymbol}
+        onClose={() => setInspectSymbol(null)}
+        inBasket={inspectSymbol ? basketSet.has(inspectSymbol) : false}
+        onToggleBasket={toggleBasketStock}
+      />
+    </div>
+  );
+}

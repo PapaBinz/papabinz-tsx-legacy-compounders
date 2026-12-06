@@ -1,0 +1,165 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* LIGHT MODE — Institutional Canadian Wealth (Cool Slate-Ivory + Deep Canadian Pine Emerald) */
+:root {
+  --button-outline: rgba(15, 23, 42, 0.12);
+  --badge-outline: rgba(15, 23, 42, 0.08);
+  --opaque-button-border-intensity: -8;
+  --elevate-1: rgba(15, 23, 42, 0.03);
+  --elevate-2: rgba(15, 23, 42, 0.07);
+
+  --background: 210 25% 97%;
+  --foreground: 222 47% 11%;
+  --border: 214 20% 88%;
+  --card: 0 0% 100%;
+  --card-foreground: 222 47% 11%;
+  --card-border: 214 20% 90%;
+
+  --sidebar: 210 22% 95%;
+  --sidebar-foreground: 222 47% 11%;
+  --sidebar-border: 214 20% 88%;
+  --sidebar-primary: 165 81% 23%;
+  --sidebar-primary-foreground: 0 0% 99%;
+  --sidebar-accent: 210 18% 91%;
+  --sidebar-accent-foreground: 222 47% 11%;
+  --sidebar-ring: 165 81% 23%;
+
+  --popover: 0 0% 100%;
+  --popover-foreground: 222 47% 11%;
+  --popover-border: 214 20% 88%;
+
+  /* Deep Canadian Pine Emerald */
+  --primary: 165 81% 23%;
+  --primary-foreground: 0 0% 99%;
+  --secondary: 210 20% 93%;
+  --secondary-foreground: 222 47% 11%;
+  --muted: 210 18% 94%;
+  --muted-foreground: 215 16% 42%;
+  --accent: 165 32% 92%;
+  --accent-foreground: 165 81% 20%;
+  --destructive: 4 76% 40%;
+  --destructive-foreground: 0 0% 99%;
+
+  --input: 214 20% 82%;
+  --ring: 165 81% 23%;
+
+  /* Harmonious institutional chart palette */
+  --chart-1: 165 81% 25%;
+  --chart-2: 208 60% 34%;
+  --chart-3: 36 85% 42%;
+  --chart-4: 196 58% 42%;
+  --chart-5: 222 28% 48%;
+
+  --font-sans: 'General Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-serif: Georgia, serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --radius: 0.5rem;
+
+  --shadow-2xs: 0px 1px 2px 0px hsl(222 47% 11% / 0.04);
+  --shadow-xs: 0px 1px 2px 0px hsl(222 47% 11% / 0.05);
+  --shadow-sm: 0px 1px 3px 0px hsl(222 47% 11% / 0.06), 0px 1px 2px -1px hsl(222 47% 11% / 0.04);
+  --shadow: 0px 2px 6px 0px hsl(222 47% 11% / 0.06);
+  --shadow-md: 0px 4px 12px -2px hsl(222 47% 11% / 0.08);
+  --shadow-lg: 0px 10px 24px -4px hsl(222 47% 11% / 0.1);
+  --shadow-xl: 0px 16px 32px -6px hsl(222 47% 11% / 0.12);
+  --shadow-2xl: 0px 24px 48px -12px hsl(222 47% 11% / 0.18);
+  --tracking-normal: -0.01em;
+  --spacing: 0.25rem;
+
+  --sidebar-primary-border: hsl(var(--sidebar-primary));
+  --sidebar-accent-border: hsl(var(--sidebar-accent));
+  --primary-border: hsl(var(--primary));
+  --secondary-border: hsl(var(--secondary));
+  --muted-border: hsl(var(--muted));
+  --accent-border: hsl(var(--accent));
+  --destructive-border: hsl(var(--destructive));
+}
+
+.dark {
+  --button-outline: rgba(255, 255, 255, 0.12);
+  --badge-outline: rgba(255, 255, 255, 0.08);
+  --opaque-button-border-intensity: 9;
+  --elevate-1: rgba(255, 255, 255, 0.04);
+  --elevate-2: rgba(255, 255, 255, 0.09);
+
+  --background: 216 28% 7%;
+  --foreground: 210 20% 94%;
+  --border: 215 20% 18%;
+  --card: 216 26% 10%;
+  --card-foreground: 210 20% 94%;
+  --card-border: 215 20% 17%;
+
+  --sidebar: 216 26% 9%;
+  --sidebar-foreground: 210 20% 94%;
+  --sidebar-border: 215 20% 17%;
+  --sidebar-primary: 164 66% 45%;
+  --sidebar-primary-foreground: 216 28% 7%;
+  --sidebar-accent: 215 22% 16%;
+  --sidebar-accent-foreground: 210 20% 94%;
+  --sidebar-ring: 164 66% 45%;
+
+  --popover: 216 26% 12%;
+  --popover-foreground: 210 20% 94%;
+  --popover-border: 215 20% 20%;
+
+  --primary: 164 66% 45%;
+  --primary-foreground: 216 28% 7%;
+  --secondary: 215 22% 16%;
+  --secondary-foreground: 210 20% 94%;
+  --muted: 215 22% 15%;
+  --muted-foreground: 215 14% 64%;
+  --accent: 165 36% 16%;
+  --accent-foreground: 164 66% 72%;
+  --destructive: 4 74% 55%;
+  --destructive-foreground: 0 0% 99%;
+
+  --input: 215 20% 26%;
+  --ring: 164 66% 45%;
+
+  --chart-1: 164 66% 48%;
+  --chart-2: 205 72% 58%;
+  --chart-3: 38 88% 58%;
+  --chart-4: 192 64% 56%;
+  --chart-5: 220 24% 64%;
+
+  --shadow-2xs: 0px 1px 2px 0px hsl(0 0% 0% / 0.25);
+  --shadow-xs: 0px 1px 2px 0px hsl(0 0% 0% / 0.3);
+  --shadow-sm: 0px 1px 3px 0px hsl(0 0% 0% / 0.35);
+  --shadow: 0px 2px 6px 0px hsl(0 0% 0% / 0.35);
+  --shadow-md: 0px 4px 12px -2px hsl(0 0% 0% / 0.45);
+  --shadow-lg: 0px 10px 24px -4px hsl(0 0% 0% / 0.5);
+  --shadow-xl: 0px 16px 32px -6px hsl(0 0% 0% / 0.55);
+  --shadow-2xl: 0px 24px 48px -12px hsl(0 0% 0% / 0.65);
+
+  --sidebar-primary-border: hsl(var(--sidebar-primary));
+  --sidebar-accent-border: hsl(var(--sidebar-accent));
+  --primary-border: hsl(var(--primary));
+  --secondary-border: hsl(var(--secondary));
+  --muted-border: hsl(var(--muted));
+  --accent-border: hsl(var(--accent));
+  --destructive-border: hsl(var(--destructive));
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply font-sans antialiased bg-background text-foreground;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+}
+
+@layer utilities {
+  .num {
+    font-variant-numeric: tabular-nums lining-nums;
+    font-family: var(--font-mono);
+  }
+
+  .tabular {
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+}

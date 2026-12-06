@@ -1,0 +1,142 @@
+import { sqliteTable, text, integer, real } from "drizzle-orm/sqlite-core";
+import { createInsertSchema } from "drizzle-zod";
+import { z } from "zod";
+
+export const savedPlans = sqliteTable("saved_plans", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  name: text("name").notNull(),
+  description: text("description").notNull().default(""),
+  tickersJson: text("tickers_json").notNull(), // JSON array of { symbol: string, weight: number }
+  monthlyContribution: real("monthly_contribution").notNull().default(1000),
+  startingAmount: real("starting_amount").notNull().default(10000),
+  horizonYears: integer("horizon_years").notNull().default(20),
+  dripEnabled: integer("drip_enabled").notNull().default(1), // 1 = true, 0 = false
+  accountType: text("account_type").notNull().default("TFSA"), // "TFSA" | "NON_REG"
+  scenario: text("scenario").notNull().default("BASE"), // "BASE" | "CONSERVATIVE" | "CRASH_Y5"
+  createdAt: text("created_at").notNull(),
+});
+
+export const insertSavedPlanSchema = createInsertSchema(savedPlans).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertSavedPlan = z.infer<typeof insertSavedPlanSchema>;
+export type SavedPlan = typeof savedPlans.$inferSelect;
+
+export interface BasketAllocation {
+  symbol: string;
+  weight: number; // 0-100
+}
+
+export interface LegacyMetadata {
+  symbol: string;
+  shortTicker: string;
+  name: string;
+  sector:
+    | "Financials"
+    | "Utilities"
+    | "Energy & Pipelines"
+    | "Industrials & Rail"
+    | "Consumer Staples"
+    | "Information Services";
+  foundedYear: number;
+  dividendPaidSince: number;
+  consecutiveIncreaseYears: number;
+  dividendKingOrAristocrat: "Dividend King (50+ yrs)" | "Dividend Aristocrat" | "Century Payer";
+  moatSummary: string;
+  fiftyYearThesis: string;
+}
+
+export interface AnnualFinancialPoint {
+  year: number;
+  date: string;
+  revenue: number | null;
+  netIncome: number | null;
+  epsDiluted: number | null;
+  commonDividendsPaid: number | null;
+  dps: number | null;
+  payoutRatio: number | null;
+  freeCashFlow: number | null;
+}
+
+export interface PricePoint {
+  date: string;
+  close: number;
+}
+
+export interface StockScreenerRow extends LegacyMetadata {
+  price: number | null;
+  currency: string;
+  change: number | null;
+  changesPercentage: number | null;
+  marketCap: number | null;
+  pe: number | null;
+  eps: number | null;
+  dividendYieldTTM: number | null; // percentage e.g. 2.52
+  yearLow: number | null;
+  yearHigh: number | null;
+  priceCagr5Y: number | null; // percentage
+  priceCagr10Y: number | null; // percentage
+  priceCagr20Y: number | null; // percentage
+  estTotalReturn20Y: number | null; // priceCagr20Y + dividendYieldTTM proxy
+  dpsCagr5Y: number | null; // percentage
+  epsCagr5Y: number | null; // percentage
+  payoutRatio: number | null; // percentage
+  maxDrawdown20Y: number | null; // negative percentage
+  compoundingScore: number | null; // 0-100 model score
+  sparkline: number[]; // sampled 20Y monthly prices for inline sparkline
+  dataTimestamp: string | null;
+  status: "verified" | "partial";
+}
+
+export interface StockDetailResponse {
+  stock: StockScreenerRow;
+  financials: AnnualFinancialPoint[];
+  priceHistory: PricePoint[];
+  benchmarkHistory: PricePoint[];
+  fetchedAt: string;
+}
+
+export interface UniverseResponse {
+  stocks: StockScreenerRow[];
+  benchmark: {
+    symbol: string;
+    name: string;
+    price: number | null;
+    changesPercentage: number | null;
+    priceCagr20Y: number | null;
+    priceCagr10Y: number | null;
+  };
+  fetchedAt: string;
+  source: string;
+  referenceDate: string;
+}
+
+export interface BacktestPoint {
+  date: string;
+  portfolioValue: number;
+  benchmarkValue: number;
+  totalInvested: number;
+}
+
+export interface BacktestResponse {
+  points: BacktestPoint[];
+  summary: {
+    totalInvested: number;
+    endingPortfolioValue: number;
+    endingBenchmarkValue: number;
+    portfolioGainPct: number;
+    benchmarkGainPct: number;
+    portfolioAnnualizedCagr: number;
+    benchmarkAnnualizedCagr: number;
+    portfolioMaxDrawdown: number;
+    benchmarkMaxDrawdown: number;
+    outperformanceCad: number;
+    monthsSimulated: number;
+    startDate: string;
+    endDate: string;
+    note: string;
+  };
+  fetchedAt: string;
+}
