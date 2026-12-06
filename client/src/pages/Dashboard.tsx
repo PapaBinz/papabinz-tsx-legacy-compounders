@@ -702,8 +702,8 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                                   stock.dividendFrequency
                                 )}
                                 {stock.dividendPayDate
-                                  ? ` · Pay ${formatShortDate(stock.dividendPayDate).replace(/, \d{4}$/, "")}`
-                                  : ""}
+                                  ? ` · Pay ${formatShortDate(stock.dividendPayDate).replace(/, \d{4}$/, "")} (${stock.dividendPayMonths})`
+                                  : ` · ${stock.dividendPayMonths}`}
                               </div>
                             </td>
                             <td className="px-3 py-3 text-right num whitespace-nowrap">

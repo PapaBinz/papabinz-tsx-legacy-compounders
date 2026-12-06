@@ -155,7 +155,7 @@ export function TopPickTab({
                     ? ` · ${topPick.exDividendIsUpcoming ? "Ex-Div" : "Last Ex-Div"} ${formatShortDate(topPick.exDividendDate)}`
                     : ""}
                   {topPick.dividendPayDate
-                    ? ` · Pay ${formatShortDate(topPick.dividendPayDate)}`
+                    ? ` · Pay ${formatShortDate(topPick.dividendPayDate)} (${topPick.dividendPayMonths})`
                     : ` · Pays ${topPick.dividendPayMonths}`}
                 </Badge>
               </div>
@@ -396,7 +396,7 @@ export function TopPickTab({
                         ? ` · ${stock.exDividendIsUpcoming ? "Ex-Div" : "Last Ex-Div"} ${formatShortDate(stock.exDividendDate)}`
                         : ""}
                       {stock.dividendPayDate
-                        ? ` · Pay ${formatShortDate(stock.dividendPayDate)}`
+                        ? ` · Pay ${formatShortDate(stock.dividendPayDate)} (${stock.dividendPayMonths})`
                         : ` · Pays ${stock.dividendPayMonths}`}
                     </div>
                   </div>

@@ -122,7 +122,7 @@ export function StockDetailModal({
                         ? ` · ${stock.exDividendIsUpcoming ? "Ex-Div" : "Last Ex-Div"} ${formatShortDate(stock.exDividendDate)}`
                         : ""}
                       {stock.dividendPayDate
-                        ? ` · Pay ${formatShortDate(stock.dividendPayDate)}`
+                        ? ` · Pay ${formatShortDate(stock.dividendPayDate)} (${stock.dividendPayMonths})`
                         : ` · Pays ${stock.dividendPayMonths}`}
                     </Badge>
                   </div>
