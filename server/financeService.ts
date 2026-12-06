@@ -38,6 +38,16 @@ interface QuoteRow {
   yearHigh: number | null;
 }
 
+function getReferenceDate(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function getTwentyYearsAgoDate(): string {
+  const past = new Date();
+  past.setFullYear(past.getFullYear() - 20);
+  return past.toISOString().slice(0, 10);
+}
+
 function normalizeIsoDate(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   const match = raw.match(/^(\d{4}-\d{2}-\d{2})/);
