@@ -46,6 +46,7 @@ interface ConnectorCsvFile {
   filename: string;
   name?: string;
   workspace_path?: string;
+  url?: string;
 }
 
 interface ConnectorResult {
@@ -79,11 +80,20 @@ async function callFinanceConnector(
     { maxBuffer: 25 * 1024 * 1024, timeout: 60000 }
   );
 
-  const parsed: ConnectorResult = JSON.parse(stdout.toString());
-  const inner = parsed.result ?? parsed;
+  const parsed: any = JSON.parse(stdout.toString());
+  const inner = parsed.result ?? parsed.data ?? parsed;
+  const csvFiles = inner.csv_files ?? parsed.csv_files ?? [];
+  const content =
+    typeof inner.content === "string"
+      ? inner.content
+      : typeof parsed.content === "string"
+      ? parsed.content
+      : typeof inner === "string"
+      ? inner
+      : JSON.stringify(inner);
   return {
-    content: inner.content ?? "",
-    csvFiles: inner.csv_files ?? [],
+    content,
+    csvFiles,
   };
 }
 
@@ -111,11 +121,10 @@ function parseCsvLine(line: string): string[] {
   return out;
 }
 
-function parseCsvFile(filePath: string): Record<string, string>[] {
-  if (!filePath || !fs.existsSync(filePath)) return [];
-  const raw = fs.readFileSync(filePath, "utf-8").trim();
-  if (!raw) return [];
-  const lines = raw.split(/\r?\n/);
+function parseCsvRaw(raw: string): Record<string, string>[] {
+  const trimmed = raw.trim();
+  if (!trimmed) return [];
+  const lines = trimmed.split(/\r?\n/);
   if (lines.length < 2) return [];
   const headers = parseCsvLine(lines[0]).map((h) => h.trim());
   const rows: Record<string, string>[] = [];
@@ -129,6 +138,24 @@ function parseCsvFile(filePath: string): Record<string, string>[] {
     rows.push(row);
   }
   return rows;
+}
+
+async function loadCsvRows(file: ConnectorCsvFile): Promise<Record<string, string>[]> {
+  if (file.workspace_path && fs.existsSync(file.workspace_path)) {
+    return parseCsvRaw(fs.readFileSync(file.workspace_path, "utf-8"));
+  }
+  if (file.url) {
+    try {
+      const resp = await fetch(file.url);
+      if (!resp.ok) return [];
+      const raw = await resp.text();
+      return parseCsvRaw(raw);
+    } catch (err) {
+      console.error(`Failed to fetch CSV ${file.filename}:`, err);
+      return [];
+    }
+  }
+  return [];
 }
 
 function toNum(val: string | undefined): number | null {
@@ -243,9 +270,8 @@ export async function fetchAllQuotes(forceRefresh = false): Promise<Record<strin
   });
 
   const map: Record<string, QuoteRow> = {};
-  for (const file of csvFiles) {
-    if (!file.workspace_path) continue;
-    const rows = parseCsvFile(file.workspace_path);
+  const loadedFiles = await Promise.all(csvFiles.map((file) => loadCsvRows(file)));
+  for (const rows of loadedFiles) {
     for (const r of rows) {
       const sym = r.symbol;
       if (!sym) continue;
@@ -311,29 +337,29 @@ export async function fetchOhlcvBatch(
             fields: ["close"],
           });
 
-          for (const file of csvFiles) {
-            if (!file.workspace_path) continue;
-            // Match symbol from filename prefix (e.g. "RY.TO_price_history_...")
-            const matchedSym = batch.find((s) =>
-              file.filename.toUpperCase().startsWith(s.toUpperCase() + "_")
-            );
-            if (!matchedSym) continue;
+          await Promise.all(
+            csvFiles.map(async (file) => {
+              const matchedSym = batch.find((s) =>
+                file.filename.toUpperCase().startsWith(s.toUpperCase() + "_")
+              );
+              if (!matchedSym) return;
 
-            const rows = parseCsvFile(file.workspace_path);
-            const points: PricePoint[] = rows
-              .map((r) => ({
-                date: r.date,
-                close: toNum(r.close) ?? 0,
-              }))
-              .filter((p) => p.date && p.close > 0)
-              .sort((a, b) => a.date.localeCompare(b.date));
+              const rows = await loadCsvRows(file);
+              const points: PricePoint[] = rows
+                .map((r) => ({
+                  date: r.date,
+                  close: toNum(r.close) ?? 0,
+                }))
+                .filter((p) => p.date && p.close > 0)
+                .sort((a, b) => a.date.localeCompare(b.date));
 
-            ohlcvCache.set(matchedSym, {
-              data: points,
-              expiresAt: Date.now() + HISTORY_TTL_MS,
-            });
-            result[matchedSym] = points;
-          }
+              ohlcvCache.set(matchedSym, {
+                data: points,
+                expiresAt: Date.now() + HISTORY_TTL_MS,
+              });
+              result[matchedSym] = points;
+            })
+          );
         } catch (err) {
           console.error(`OHLCV batch failed for ${batch.join(",")}:`, err);
         }
@@ -390,19 +416,20 @@ export async function fetchFinancialsBatch(
           const bySymbolIncome: Record<string, Record<string, string>[]> = {};
           const bySymbolCash: Record<string, Record<string, string>[]> = {};
 
-          for (const file of csvFiles) {
-            if (!file.workspace_path) continue;
-            const matchedSym = batch.find((s) =>
-              file.filename.toUpperCase().startsWith(s.toUpperCase() + "_")
-            );
-            if (!matchedSym) continue;
-            const rows = parseCsvFile(file.workspace_path);
-            if (file.filename.includes("income_statement")) {
-              bySymbolIncome[matchedSym] = rows;
-            } else if (file.filename.includes("cash_flow")) {
-              bySymbolCash[matchedSym] = rows;
-            }
-          }
+          await Promise.all(
+            csvFiles.map(async (file) => {
+              const matchedSym = batch.find((s) =>
+                file.filename.toUpperCase().startsWith(s.toUpperCase() + "_")
+              );
+              if (!matchedSym) return;
+              const rows = await loadCsvRows(file);
+              if (file.filename.includes("income_statement")) {
+                bySymbolIncome[matchedSym] = rows;
+              } else if (file.filename.includes("cash_flow")) {
+                bySymbolCash[matchedSym] = rows;
+              }
+            })
+          );
 
           for (const sym of batch) {
             const incRows = bySymbolIncome[sym] ?? [];

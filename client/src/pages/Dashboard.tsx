@@ -302,18 +302,18 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <TabsList className="grid grid-cols-4 w-full sm:w-auto" data-testid="tabs-main-nav">
-              <TabsTrigger value="screener" data-testid="tab-screener">
+            <TabsList className="grid grid-cols-4 w-full sm:w-auto h-auto p-1" data-testid="tabs-main-nav">
+              <TabsTrigger value="screener" className="px-2 py-1.5 text-xs sm:px-3 sm:text-sm" data-testid="tab-screener">
                 Screener
               </TabsTrigger>
-              <TabsTrigger value="simulator" data-testid="tab-simulator">
-                20Y Simulator
+              <TabsTrigger value="simulator" className="px-2 py-1.5 text-xs sm:px-3 sm:text-sm" data-testid="tab-simulator">
+                Simulator
               </TabsTrigger>
-              <TabsTrigger value="backtest" data-testid="tab-backtest">
-                20Y Backtest
+              <TabsTrigger value="backtest" className="px-2 py-1.5 text-xs sm:px-3 sm:text-sm" data-testid="tab-backtest">
+                Backtest
               </TabsTrigger>
-              <TabsTrigger value="saved" data-testid="tab-saved">
-                Saved Plans
+              <TabsTrigger value="saved" className="px-2 py-1.5 text-xs sm:px-3 sm:text-sm" data-testid="tab-saved">
+                Plans
               </TabsTrigger>
             </TabsList>
 
