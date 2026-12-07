@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { StockScreenerRow } from "@shared/schema";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -15,10 +15,13 @@ import {
 import {
   ArrowUpDown,
   Award,
+  Bell,
+  BellRing,
   Calendar,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Download,
   Eye,
   ListOrdered,
   Play,
@@ -26,6 +29,7 @@ import {
   Check,
   ShieldCheck,
   Scale,
+  Target,
   TrendingUp,
   Info,
 } from "lucide-react";
@@ -64,6 +68,85 @@ function getCycleDotColor(payMonthsStr: string | undefined): string {
   return "bg-amber-500";
 }
 
+function getSeventhTradingDate(year: number, monthIndex: number): Date {
+  const d = new Date(year, monthIndex, 7);
+  const dow = d.getDay();
+  if (dow === 6) d.setDate(9); // Saturday -> Monday 9th
+  else if (dow === 0) d.setDate(8); // Sunday -> Monday 8th
+  return d;
+}
+
+function getNextDay7TradingWindow() {
+  const now = new Date();
+  const todayMid = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  let target = getSeventhTradingDate(now.getFullYear(), now.getMonth());
+  if (target.getTime() < todayMid.getTime()) {
+    target = getSeventhTradingDate(now.getFullYear(), now.getMonth() + 1);
+  }
+  const daysUntil = Math.round((target.getTime() - todayMid.getTime()) / (24 * 3600 * 1000));
+  const formattedDate = target.toLocaleDateString("en-CA", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+  return {
+    targetDate: target,
+    daysUntil,
+    isToday: daysUntil === 0,
+    isTomorrow: daysUntil === 1,
+    isWindowSoon: daysUntil <= 2,
+    formattedDate,
+  };
+}
+
+function computeLimitTarget(price: number | null, avgDipPct: number): { targetPrice: number | null; dipPct: number } {
+  const dipPct = Math.min(-0.35, avgDipPct);
+  if (price === null || !Number.isFinite(price)) return { targetPrice: null, dipPct };
+  return {
+    targetPrice: Number((price * (1 + dipPct / 100)).toFixed(2)),
+    dipPct,
+  };
+}
+
+function downloadDay7Ics(best6: StockScreenerRow[]) {
+  const win = getNextDay7TradingWindow();
+  const d = win.targetDate;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const dtStart = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T093500`;
+  const dtEnd = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T100000`;
+  const tickers = best6.map((s) => s.shortTicker).join(", ");
+  const ics = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//PapaBinZ TSX//7th-of-Month Entry Alert//EN",
+    "BEGIN:VEVENT",
+    `UID:papabinz-day7-alert-${d.getFullYear()}@papabinz-tsx.pplx.app`,
+    `DTSTART;TZID=America/Toronto:${dtStart}`,
+    `DTEND;TZID=America/Toronto:${dtEnd}`,
+    "RRULE:FREQ=MONTHLY;BYMONTHDAY=7",
+    "SUMMARY:PapaBinZ 7th-of-Month Best 6 TSX Entry Window",
+    `DESCRIPTION:Check live limit-entry prices for Best 6 TSX stocks (${tickers}) at https://papabinz-tsx.pplx.app (Informational research only).`,
+    "BEGIN:VALARM",
+    "TRIGGER:-PT15M",
+    "ACTION:DISPLAY",
+    "DESCRIPTION:TSX opens soon — check PapaBinZ 7th-of-Month Best 6 limit prices.",
+    "END:VALARM",
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ].join("\r\n");
+
+  const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "papabinz-7th-of-month-tsx-alert.ics";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
 interface TopPickTabProps {
   stocks: StockScreenerRow[];
   monthlyContribution: number;
@@ -85,9 +168,49 @@ export function TopPickTab({
 }: TopPickTabProps) {
   const [showTop5, setShowTop5] = useState(false);
   const [showAllDay7, setShowAllDay7] = useState(false);
+  const [day7AlertEnabled, setDay7AlertEnabled] = useState<boolean>(() => {
+    try {
+      const saved = window.localStorage.getItem("papabinz_day7_alert_enabled");
+      return saved === null ? true : saved === "true";
+    } catch {
+      return true;
+    }
+  });
+  const [alertNotice, setAlertNotice] = useState<string | null>(null);
   const [showAllCalendar, setShowAllCalendar] = useState(false);
   const [calendarSort, setCalendarSort] = useState<"rank" | "exDiv">("rank");
   const [exDivAsc, setExDivAsc] = useState(true);
+
+  const day7Window = useMemo(() => getNextDay7TradingWindow(), []);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem("papabinz_day7_alert_enabled", String(day7AlertEnabled));
+    } catch {
+      // ignore storage errors
+    }
+  }, [day7AlertEnabled]);
+
+  const handleToggleDay7Alert = async () => {
+    const next = !day7AlertEnabled;
+    setDay7AlertEnabled(next);
+    if (next) {
+      if (typeof Notification !== "undefined" && Notification.permission === "default") {
+        try {
+          const perm = await Notification.requestPermission();
+          if (perm === "granted") {
+            setAlertNotice("On-app & browser alerts enabled for the 7th-of-month entry window.");
+            return;
+          }
+        } catch {
+          // ignore
+        }
+      }
+      setAlertNotice("On-app 7th-of-month Best-Price Entry Alert is active.");
+    } else {
+      setAlertNotice("On-app alert muted. You can re-enable it anytime.");
+    }
+  };
 
   const ranked = useMemo(() => {
     return [...stocks]
@@ -163,6 +286,138 @@ export function TopPickTab({
 
   return (
     <div className="space-y-6">
+      {/* 7th-of-Month Best-Price Entry Alert Banner */}
+      {day7AlertEnabled && day7Ranked.length > 0 && (
+        <div
+          className={`rounded-xl border px-4 py-3.5 shadow-sm transition-colors ${
+            day7Window.isToday
+              ? "bg-emerald-50/90 dark:bg-emerald-950/35 border-emerald-400/70"
+              : day7Window.isWindowSoon
+              ? "bg-amber-50/85 dark:bg-amber-950/30 border-amber-400/70"
+              : "bg-primary/5 border-primary/25"
+          }`}
+          data-testid="day7-entry-alert-banner"
+        >
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <BellRing
+                  className={`w-4 h-4 shrink-0 ${
+                    day7Window.isToday
+                      ? "text-emerald-600 dark:text-emerald-400"
+                      : day7Window.isWindowSoon
+                      ? "text-amber-600 dark:text-amber-400"
+                      : "text-primary"
+                  }`}
+                />
+                <span className="text-xs font-bold uppercase tracking-wider">
+                  7th-of-Month Entry Alert · Best 6 TSX Limit Targets
+                </span>
+                <Badge
+                  variant={day7Window.isToday ? "default" : "outline"}
+                  className="text-[11px] font-mono"
+                  data-testid="badge-day7-window-status"
+                >
+                  {day7Window.isToday
+                    ? `ACTIVE TODAY · ${day7Window.formattedDate}`
+                    : day7Window.isTomorrow
+                    ? `OPENS TOMORROW · ${day7Window.formattedDate}`
+                    : `Next Window: ${day7Window.formattedDate} (${day7Window.daysUntil}d)`}
+                </Badge>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Best-price limit zones calculated from each stock&apos;s live TMX price and 5-year 7th-of-month dip behavior. Click any ticker to inspect, or set limit orders before TSX open (9:30 AM EST). Informational only.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 px-2.5 text-xs gap-1.5 bg-background/80"
+                onClick={() => downloadDay7Ics(day7Ranked.slice(0, 6))}
+                data-testid="btn-download-day7-ics"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Monthly .ics Reminder</span>
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 px-2.5 text-xs gap-1.5 bg-background/80"
+                onClick={() => {
+                  document
+                    .getElementById("day7-best6-card")
+                    ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                }}
+              >
+                <Target className="w-3.5 h-3.5 text-primary" />
+                <span>Full Best 6 Table</span>
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-7 px-2 text-xs text-muted-foreground"
+                onClick={handleToggleDay7Alert}
+                data-testid="btn-mute-day7-alert"
+              >
+                Mute
+              </Button>
+            </div>
+          </div>
+
+          {/* Best 6 Quick Limit-Price Pills */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 mt-3">
+            {day7Ranked.slice(0, 6).map((stock, idx) => {
+              const b = stock.day7Behavior!;
+              const { targetPrice, dipPct } = computeLimitTarget(
+                stock.price,
+                b.avgDipVsMonthAvgPct
+              );
+              const inDipZone =
+                (stock.changesPercentage ?? 0) <= -0.5 ||
+                (stock.discountFromHighPct !== null && stock.discountFromHighPct <= -10);
+              return (
+                <button
+                  key={stock.symbol}
+                  type="button"
+                  onClick={() => onInspectStock(stock.symbol)}
+                  className="text-left rounded-lg border bg-card/95 hover:border-primary/50 px-2.5 py-2 transition-colors"
+                  data-testid={`alert-pill-${stock.shortTicker}`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="font-mono font-bold text-xs text-primary">
+                      #{idx + 1} {stock.shortTicker}
+                    </span>
+                    <span
+                      className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${
+                        inDipZone
+                          ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                          : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                      }`}
+                    >
+                      {inDipZone ? "Dip Zone" : "Set Limit"}
+                    </span>
+                  </div>
+                  <div className="mt-1 flex items-baseline justify-between gap-1">
+                    <span className="text-[11px] text-muted-foreground">Target</span>
+                    <span className="num text-xs font-bold text-foreground">
+                      {formatCAD(targetPrice, 2)}
+                    </span>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-1 text-[10px] text-muted-foreground">
+                    <span>Now {formatCAD(stock.price, 2)}</span>
+                    <span className="num text-emerald-700 dark:text-emerald-400">
+                      {dipPct.toFixed(2)}%
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* #1 Top Pick Hero Card */}
       <Card className="border-primary/30 shadow-sm overflow-hidden" data-testid="top-pick-hero">
         <div className="bg-primary/5 border-b px-5 py-3 flex flex-wrap items-center justify-between gap-2">
@@ -713,27 +968,46 @@ export function TopPickTab({
                   Ranked from 5 years of real TMX Money daily closes: evaluates each stock&apos;s entry price on the first trading day on or after the 7th of every month against its monthly average, rest-of-month rebound, and 30-day forward return. Historical pattern for informational research only — not a guarantee of future returns.
                 </CardDescription>
               </div>
-              <div className="inline-flex rounded-md border bg-muted/30 p-0.5 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <Button
                   size="sm"
-                  variant={!showAllDay7 ? "default" : "ghost"}
-                  className="h-6 text-[11px] px-2.5"
-                  onClick={() => setShowAllDay7(false)}
-                  data-testid="btn-day7-top6"
+                  variant={day7AlertEnabled ? "default" : "outline"}
+                  className="h-7 px-2.5 text-xs gap-1.5"
+                  onClick={handleToggleDay7Alert}
+                  data-testid="btn-toggle-day7-alert"
                 >
-                  Best 6
+                  {day7AlertEnabled ? (
+                    <BellRing className="w-3.5 h-3.5" />
+                  ) : (
+                    <Bell className="w-3.5 h-3.5" />
+                  )}
+                  <span>{day7AlertEnabled ? "Entry Alert On" : "Enable Entry Alert"}</span>
                 </Button>
-                <Button
-                  size="sm"
-                  variant={showAllDay7 ? "default" : "ghost"}
-                  className="h-6 text-[11px] px-2.5"
-                  onClick={() => setShowAllDay7(true)}
-                  data-testid="btn-day7-all"
-                >
-                  All {day7Ranked.length}
-                </Button>
+                <div className="inline-flex rounded-md border bg-muted/30 p-0.5">
+                  <Button
+                    size="sm"
+                    variant={!showAllDay7 ? "default" : "ghost"}
+                    className="h-6 text-[11px] px-2.5"
+                    onClick={() => setShowAllDay7(false)}
+                    data-testid="btn-day7-top6"
+                  >
+                    Best 6
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={showAllDay7 ? "default" : "ghost"}
+                    className="h-6 text-[11px] px-2.5"
+                    onClick={() => setShowAllDay7(true)}
+                    data-testid="btn-day7-all"
+                  >
+                    All {day7Ranked.length}
+                  </Button>
+                </div>
               </div>
             </div>
+            {alertNotice && (
+              <div className="mt-2 text-xs text-primary font-medium">{alertNotice}</div>
+            )}
           </CardHeader>
           <CardContent className="pt-0">
             <div className="overflow-x-auto rounded-lg border">
@@ -743,6 +1017,7 @@ export function TopPickTab({
                     <th className="text-left py-2.5 px-3 font-medium">Rank</th>
                     <th className="text-left py-2.5 px-3 font-medium">TSX Stock</th>
                     <th className="text-right py-2.5 px-3 font-medium">Live Price</th>
+                    <th className="text-right py-2.5 px-3 font-medium">Best-Price Limit</th>
                     <th className="text-right py-2.5 px-3 font-medium">7th vs. Month Avg</th>
                     <th className="text-right py-2.5 px-3 font-medium">7th → Month-End</th>
                     <th className="text-right py-2.5 px-3 font-medium">30-Day Fwd Return</th>
@@ -755,6 +1030,13 @@ export function TopPickTab({
                   {(showAllDay7 ? day7Ranked : day7Ranked.slice(0, 6)).map((stock, idx) => {
                     const b = stock.day7Behavior!;
                     const inList = basketSymbols.includes(stock.symbol);
+                    const { targetPrice, dipPct } = computeLimitTarget(
+                      stock.price,
+                      b.avgDipVsMonthAvgPct
+                    );
+                    const inDipZone =
+                      (stock.changesPercentage ?? 0) <= -0.5 ||
+                      (stock.discountFromHighPct !== null && stock.discountFromHighPct <= -10);
                     return (
                       <tr
                         key={stock.symbol}
@@ -781,6 +1063,14 @@ export function TopPickTab({
                         </td>
                         <td className="py-2.5 px-3 text-right num font-semibold">
                           {formatCAD(stock.price, 2)}
+                        </td>
+                        <td className="py-2.5 px-3 text-right">
+                          <div className="num text-xs font-bold text-primary">
+                            {formatCAD(targetPrice, 2)}
+                          </div>
+                          <div className="text-[10px] text-muted-foreground">
+                            {inDipZone ? "In Dip Zone" : `Limit ${dipPct.toFixed(2)}%`}
+                          </div>
                         </td>
                         <td className="py-2.5 px-3 text-right">
                           <div
