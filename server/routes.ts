@@ -1,7 +1,12 @@
 import type { Express } from "express";
 import type { Server } from "node:http";
 import { z } from "zod";
-import { storage } from "./storage";
+import {
+  storage,
+  recordVisitorHit,
+  removeVisitorRecord,
+  getVisitorStats,
+} from "./storage";
 import { insertSavedPlanSchema } from "@shared/schema";
 import {
   getUniverseData,
@@ -45,12 +50,35 @@ export async function registerRoutes(
   app.post("/api/presence/heartbeat", (req, res) => {
     const rawId = typeof req.body?.sessionId === "string" ? req.body.sessionId.trim() : "";
     const sessionId = rawId.slice(0, 64);
-    if (sessionId) {
-      activeSessions.set(sessionId, Date.now());
+    const rawVisitorId = typeof req.body?.visitorId === "string" ? req.body.visitorId.trim() : "";
+    const visitorId = rawVisitorId.slice(0, 64);
+    const isOwner = req.body?.isOwner === true;
+
+    let stats;
+    if (isOwner) {
+      if (sessionId) activeSessions.delete(sessionId);
+      stats = visitorId ? removeVisitorRecord(visitorId) : getVisitorStats();
+    } else {
+      if (sessionId) activeSessions.set(sessionId, Date.now());
+      stats = visitorId ? recordVisitorHit(visitorId) : getVisitorStats();
     }
     prunePresence();
     res.json({
-      activeUsers: Math.max(1, activeSessions.size),
+      activeUsers: activeSessions.size,
+      ...stats,
+      updatedAt: new Date().toISOString(),
+    });
+  });
+
+  app.post("/api/presence/exclude-self", (req, res) => {
+    const rawId = typeof req.body?.sessionId === "string" ? req.body.sessionId.trim() : "";
+    const rawVisitorId = typeof req.body?.visitorId === "string" ? req.body.visitorId.trim() : "";
+    if (rawId) activeSessions.delete(rawId.slice(0, 64));
+    const stats = rawVisitorId ? removeVisitorRecord(rawVisitorId) : getVisitorStats();
+    prunePresence();
+    res.json({
+      activeUsers: activeSessions.size,
+      ...stats,
       updatedAt: new Date().toISOString(),
     });
   });
@@ -64,8 +92,10 @@ export async function registerRoutes(
 
   app.get("/api/presence", (_req, res) => {
     prunePresence();
+    const stats = getVisitorStats();
     res.json({
       activeUsers: activeSessions.size,
+      ...stats,
       updatedAt: new Date().toISOString(),
     });
   });

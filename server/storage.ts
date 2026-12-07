@@ -21,7 +21,83 @@ sqlite.exec(`
     scenario TEXT NOT NULL DEFAULT 'BASE',
     created_at TEXT NOT NULL
   );
+
+  CREATE TABLE IF NOT EXISTS visitor_log (
+    visitor_id TEXT PRIMARY KEY,
+    first_seen_date TEXT NOT NULL,
+    last_seen_date TEXT NOT NULL,
+    visit_count INTEGER NOT NULL DEFAULT 1
+  );
 `);
+
+export interface VisitorStats {
+  uniqueVisitors: number;
+  totalVisits: number;
+  visitsToday: number;
+}
+
+function getTorontoDateStr(): string {
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/Toronto",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+  } catch {
+    return new Date().toISOString().slice(0, 10);
+  }
+}
+
+export function recordVisitorHit(visitorId: string): VisitorStats {
+  const cleanId = visitorId.trim().slice(0, 64);
+  const today = getTorontoDateStr();
+  if (cleanId) {
+    const existing = sqlite
+      .prepare("SELECT visitor_id, last_seen_date, visit_count FROM visitor_log WHERE visitor_id = ?")
+      .get(cleanId) as { visitor_id: string; last_seen_date: string; visit_count: number } | undefined;
+
+    if (!existing) {
+      sqlite
+        .prepare(
+          "INSERT INTO visitor_log (visitor_id, first_seen_date, last_seen_date, visit_count) VALUES (?, ?, ?, 1)"
+        )
+        .run(cleanId, today, today);
+    } else if (existing.last_seen_date !== today) {
+      sqlite
+        .prepare(
+          "UPDATE visitor_log SET last_seen_date = ?, visit_count = visit_count + 1 WHERE visitor_id = ?"
+        )
+        .run(today, cleanId);
+    }
+  }
+  return getVisitorStats();
+}
+
+export function removeVisitorRecord(visitorId: string): VisitorStats {
+  const cleanId = visitorId.trim().slice(0, 64);
+  if (cleanId) {
+    sqlite.prepare("DELETE FROM visitor_log WHERE visitor_id = ?").run(cleanId);
+  }
+  return getVisitorStats();
+}
+
+export function getVisitorStats(): VisitorStats {
+  const today = getTorontoDateStr();
+  const totals = sqlite
+    .prepare(
+      "SELECT COUNT(*) AS uniqueVisitors, COALESCE(SUM(visit_count), 0) AS totalVisits FROM visitor_log"
+    )
+    .get() as { uniqueVisitors: number; totalVisits: number };
+  const todayRow = sqlite
+    .prepare("SELECT COUNT(*) AS visitsToday FROM visitor_log WHERE last_seen_date = ?")
+    .get(today) as { visitsToday: number };
+  return {
+    uniqueVisitors: Number(totals?.uniqueVisitors ?? 0),
+    totalVisits: Number(totals?.totalVisits ?? 0),
+    visitsToday: Number(todayRow?.visitsToday ?? 0),
+  };
+}
 
 export const db = drizzle(sqlite);
 

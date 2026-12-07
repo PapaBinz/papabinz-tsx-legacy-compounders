@@ -1,64 +1,52 @@
 import { useCallback, useEffect, useState } from "react";
 import { Users } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-
-const API_BASE = "__PORT_5000__".startsWith("__") ? "" : "__PORT_5000__";
-const SESSION_KEY = "papabinz_presence_tab_id";
-
-function getOrCreateSessionId(): string {
-  if (typeof window === "undefined") return "ssr";
-  try {
-    const existing = window.sessionStorage.getItem(SESSION_KEY);
-    if (existing) return existing;
-    const created = `pb_${Date.now().toString(36)}_${Math.random()
-      .toString(36)
-      .slice(2, 10)}`;
-    window.sessionStorage.setItem(SESSION_KEY, created);
-    return created;
-  } catch {
-    return `pb_${Math.random().toString(36).slice(2, 12)}`;
-  }
-}
+import {
+  API_BASE,
+  PRESENCE_EVENT,
+  getOrCreateSessionId,
+  isOwnerExcluded,
+  postHeartbeat,
+} from "@/lib/presence";
 
 export function LiveUsersButton() {
   const { toast } = useToast();
-  const [activeUsers, setActiveUsers] = useState<number>(1);
+  const [activeUsers, setActiveUsers] = useState<number>(0);
   const [isOnline, setIsOnline] = useState<boolean>(true);
+  const [ownerMode, setOwnerMode] = useState<boolean>(() => isOwnerExcluded());
 
-  const sendHeartbeat = useCallback(async (showToast = false) => {
-    const sessionId = getOrCreateSessionId();
-    try {
-      const res = await fetch(`${API_BASE}/api/presence/heartbeat`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sessionId }),
-      });
-      if (res.ok) {
-        const data = (await res.json()) as { activeUsers?: number };
-        const count =
-          typeof data.activeUsers === "number" && data.activeUsers >= 1
-            ? data.activeUsers
-            : 1;
-        setActiveUsers(count);
+  const syncPresence = useCallback(
+    async (showToast = false) => {
+      const excluded = isOwnerExcluded();
+      setOwnerMode(excluded);
+      const data = await postHeartbeat();
+      if (data) {
+        setActiveUsers(data.activeUsers);
         setIsOnline(true);
         if (showToast) {
           toast({
-            title: `${count} ${count === 1 ? "user" : "users"} online now`,
-            description:
-              "Real-time anonymous count of visitors currently viewing PapaBinZ.",
+            title: `${data.activeUsers} ${data.activeUsers === 1 ? "visiteur en ligne" : "visiteurs en ligne"}`,
+            description: excluded
+              ? "Mode Propriétaire actif : votre appareil est exclu du compteur."
+              : "Nombre anonyme en temps réel de visiteurs sur PapaBinZ.",
           });
         }
+      } else {
+        setIsOnline(false);
       }
-    } catch {
-      setIsOnline(false);
-    }
-  }, [toast]);
+    },
+    [toast]
+  );
 
   useEffect(() => {
-    void sendHeartbeat(false);
+    void syncPresence(false);
     const interval = window.setInterval(() => {
-      void sendHeartbeat(false);
+      void syncPresence(false);
     }, 15_000);
+
+    const handlePresenceEvent = () => {
+      void syncPresence(false);
+    };
 
     const handleLeave = () => {
       const sessionId = getOrCreateSessionId();
@@ -72,21 +60,27 @@ export function LiveUsersButton() {
       }
     };
 
+    window.addEventListener(PRESENCE_EVENT, handlePresenceEvent);
     window.addEventListener("pagehide", handleLeave);
     window.addEventListener("beforeunload", handleLeave);
     return () => {
       window.clearInterval(interval);
+      window.removeEventListener(PRESENCE_EVENT, handlePresenceEvent);
       window.removeEventListener("pagehide", handleLeave);
       window.removeEventListener("beforeunload", handleLeave);
     };
-  }, [sendHeartbeat]);
+  }, [syncPresence]);
 
   return (
     <button
       type="button"
-      onClick={() => void sendHeartbeat(true)}
+      onClick={() => void syncPresence(true)}
       data-testid="btn-live-users"
-      title="Real-time active visitors currently using PapaBinZ (click to refresh)"
+      title={
+        ownerMode
+          ? "Visiteurs en ligne hors votre appareil (Mode Propriétaire actif)"
+          : "Visiteurs actifs en temps réel sur PapaBinZ (cliquez pour actualiser)"
+      }
       className={`inline-flex items-center gap-1.5 h-8 px-2.5 sm:px-3 rounded-full text-xs font-bold text-white shadow-sm cursor-pointer shrink-0 transition-transform hover:scale-105 active:scale-95 ${
         isOnline
           ? "bg-emerald-600 hover:bg-emerald-700 animate-pulse ring-2 ring-emerald-400/70 ring-offset-1 ring-offset-card"
