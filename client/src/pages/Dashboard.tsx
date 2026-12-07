@@ -448,30 +448,30 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
               )}
             </div>
 
-            <div className="border-t pt-2.5 flex flex-wrap items-center gap-2.5">
+            <div className="border-t pt-2.5 flex flex-wrap items-center gap-1.5 sm:gap-2">
               <button
                 type="button"
                 onClick={() => handleToggleQuickPanel("oldest-profitable")}
                 title="Action canadienne la plus ancienne et la plus rentable (TSX)"
                 aria-label="Action canadienne la plus ancienne et la plus rentable (TSX)"
                 data-testid="btn-oldest-profitable-round"
-                className={`w-16 h-16 rounded-full btn-multicolor-flash text-white font-extrabold flex flex-col items-center justify-center leading-tight border-2 border-white/85 cursor-pointer shrink-0 transition-transform hover:scale-105 active:scale-95 ${
+                className={`w-[58px] h-[58px] rounded-full btn-multicolor-flash text-white font-extrabold flex flex-col items-center justify-center leading-tight border-2 border-white/85 cursor-pointer shrink-0 transition-transform hover:scale-105 active:scale-95 ${
                   quickPanel === "oldest-profitable"
                     ? "ring-4 ring-offset-2 ring-amber-400 scale-105"
                     : ""
                 }`}
               >
                 <Crown className="w-3.5 h-3.5 mb-0.5 drop-shadow" />
-                <span className="text-[10px] font-mono font-extrabold tracking-tight">
+                <span className="text-[9.5px] font-mono font-extrabold tracking-tight">
                   1817+
                 </span>
-                <span className="text-[8.5px] font-extrabold uppercase tracking-tight">
+                <span className="text-[8px] font-extrabold uppercase tracking-tight">
                   RENTABLE
                 </span>
               </button>
               <Button
                 size="sm"
-                className={`h-8 px-3 text-xs font-semibold gap-1.5 bg-green-600 hover:bg-green-700 text-white border-0 shadow-sm ${
+                className={`h-8 px-2.5 text-xs font-semibold gap-1 bg-green-600 hover:bg-green-700 text-white border-0 shadow-sm ${
                   quickPanel === "top5"
                     ? "ring-2 ring-offset-2 ring-green-500"
                     : ""
@@ -489,7 +489,7 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
               </Button>
               <Button
                 size="sm"
-                className={`h-8 px-3 text-xs font-semibold gap-1.5 bg-sky-600 hover:bg-sky-700 text-white border-0 shadow-sm ${
+                className={`h-8 px-2.5 text-xs font-semibold gap-1 bg-sky-600 hover:bg-sky-700 text-white border-0 shadow-sm ${
                   quickPanel === "defensive"
                     ? "ring-2 ring-offset-2 ring-sky-500"
                     : ""
@@ -507,7 +507,7 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
               </Button>
               <Button
                 size="sm"
-                className={`h-8 px-3 text-xs font-semibold gap-1.5 bg-rose-600 hover:bg-rose-700 text-white border-0 shadow-sm ${
+                className={`h-8 px-2.5 text-xs font-semibold gap-1 bg-rose-600 hover:bg-rose-700 text-white border-0 shadow-sm ${
                   quickPanel === "top10-etfs"
                     ? "ring-2 ring-offset-2 ring-rose-500"
                     : ""
@@ -525,7 +525,7 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
               </Button>
               <Button
                 size="sm"
-                className="h-8 px-3 text-xs font-semibold gap-1.5 bg-amber-600 hover:bg-amber-700 text-white border-0 shadow-sm"
+                className="h-8 px-2.5 text-xs font-semibold gap-1 bg-amber-600 hover:bg-amber-700 text-white border-0 shadow-sm"
                 onClick={() => handleJumpToSection("day7-best6-card")}
                 data-testid="btn-jump-day7-best6"
               >
@@ -534,7 +534,7 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
               </Button>
               <Button
                 size="sm"
-                className="h-8 px-3 text-xs font-semibold gap-1.5 bg-violet-600 hover:bg-violet-700 text-white border-0 shadow-sm"
+                className="h-8 px-2.5 text-xs font-semibold gap-1 bg-violet-600 hover:bg-violet-700 text-white border-0 shadow-sm"
                 onClick={() => handleJumpToSection("stock-payout-calendar")}
                 data-testid="btn-jump-payout-calendar"
               >
@@ -547,7 +547,7 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                 title="Rechercher toutes les actions canadiennes existantes (anciennes ou récentes)"
                 aria-label="Rechercher toutes les actions canadiennes existantes"
                 data-testid="btn-maple-canada-search"
-                className={`relative w-16 h-16 flex items-center justify-center cursor-pointer shrink-0 transition-transform hover:scale-110 active:scale-95 focus:outline-none ${
+                className={`relative w-[58px] h-[58px] flex items-center justify-center cursor-pointer shrink-0 transition-transform hover:scale-110 active:scale-95 focus:outline-none ${
                   quickPanel === "canada-search"
                     ? "scale-110 drop-shadow-[0_0_12px_rgba(220,38,38,0.85)]"
                     : "drop-shadow-[0_3px_6px_rgba(220,38,38,0.45)]"
@@ -555,7 +555,7 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
               >
                 <svg
                   viewBox="0 0 100 100"
-                  className="w-16 h-16"
+                  className="w-[58px] h-[58px]"
                   aria-hidden="true"
                 >
                   <path
@@ -567,8 +567,8 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                   />
                 </svg>
                 <span className="absolute inset-0 flex flex-col items-center justify-center pb-1.5 text-white font-extrabold leading-none pointer-events-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.7)]">
-                  <span className="text-[10px] tracking-tight">TOUT</span>
-                  <span className="text-[9px] tracking-tight mt-0.5">CANADA</span>
+                  <span className="text-[9px] tracking-tight">TOUT</span>
+                  <span className="text-[8px] tracking-tight mt-0.5">CANADA</span>
                 </span>
               </button>
               <button
@@ -577,17 +577,17 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                 title="Plus ancien FNB canadien et meilleurs dividendes / RFG (TSX)"
                 aria-label="Plus ancien FNB canadien et meilleurs dividendes et RFG (TSX)"
                 data-testid="btn-oldest-etf-round"
-                className={`lg:ml-auto w-16 h-16 rounded-full btn-multicolor-flash text-white font-extrabold flex flex-col items-center justify-center leading-tight border-2 border-white/85 cursor-pointer shrink-0 transition-transform hover:scale-105 active:scale-95 ${
+                className={`xl:ml-auto w-[58px] h-[58px] rounded-full btn-multicolor-flash text-white font-extrabold flex flex-col items-center justify-center leading-tight border-2 border-white/85 cursor-pointer shrink-0 transition-transform hover:scale-105 active:scale-95 ${
                   quickPanel === "oldest-etf"
                     ? "ring-4 ring-offset-2 ring-teal-400 scale-105"
                     : ""
                 }`}
               >
                 <Landmark className="w-3.5 h-3.5 mb-0.5 drop-shadow" />
-                <span className="text-[10px] font-mono font-extrabold tracking-tight">
+                <span className="text-[9.5px] font-mono font-extrabold tracking-tight">
                   1999+
                 </span>
-                <span className="text-[8.5px] font-extrabold uppercase tracking-tight">
+                <span className="text-[8px] font-extrabold uppercase tracking-tight">
                   ETF · MER
                 </span>
               </button>
