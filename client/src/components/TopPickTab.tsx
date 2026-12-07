@@ -13,6 +13,7 @@ import {
   computePortfolioAssumptions,
 } from "@/lib/compounding";
 import { getStockQuoteUrl } from "@/lib/quoteLinks";
+import { RiskBadge, computeStockRisk } from "@/components/RiskBadge";
 import {
   ArrowUpDown,
   Award,
@@ -482,6 +483,7 @@ export function TopPickTab({
             <span>PapaBinZ #1 Single-Stock Pick Today (TSX)</span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <RiskBadge risk={computeStockRisk(topPick)} />
             <Badge className={verdictBadgeClass}>{topPick.buffettVerdict}</Badge>
             <Badge variant="outline" className="text-xs font-mono">
               PapaBinZ Score: {topPick.buffettScore}/100

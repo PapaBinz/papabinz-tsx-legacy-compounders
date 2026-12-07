@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import type { StockScreenerRow, CanadianEtfsResponse } from "@shared/schema";
+import type { StockScreenerRow, CanadianEtfRow, CanadianEtfsResponse } from "@shared/schema";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,10 +12,17 @@ import {
 import { getStockQuoteUrl, getEtfQuoteUrl } from "@/lib/quoteLinks";
 import { CanadaSearchPanel } from "@/components/CanadaSearchPanel";
 import {
+  RiskBadge,
+  RiskScaleLegend,
+  computeStockRisk,
+  computeEtfRisk,
+} from "@/components/RiskBadge";
+import {
   ListOrdered,
   ShieldCheck,
   Landmark,
   Crown,
+  Award,
   Eye,
   Play,
   Plus,
@@ -30,6 +37,7 @@ export type QuickPanelType =
   | "top5"
   | "defensive"
   | "top10-etfs"
+  | "best-all-around-etf"
   | "oldest-profitable"
   | "oldest-etf"
   | "canada-search";
@@ -70,6 +78,42 @@ function computeDefensiveScore(stock: StockScreenerRow): number {
   return Math.round(Math.min(100, Math.max(0, sectorPts + drawdownPts + streakPts + qualityPts)));
 }
 
+function computeAllAroundEtfScore(etf: CanadianEtfRow): {
+  score: number;
+  netYieldPct: number;
+  yieldToMerRatio: number | null;
+} {
+  const mer = etf.merPct ?? 0.5;
+  const yld = etf.effectiveYieldPct ?? 0;
+  const netYieldPct = Math.max(0, yld - mer);
+
+  // 1. MER efficiency (0-30 pts): lower MER is better
+  const merPts = Math.max(0, Math.min(30, 30 - mer * 40));
+
+  // 2. Yield vs MER efficiency (0-30 pts): rewards strong sustainable yield net of MER
+  const netYieldPts = Math.max(0, Math.min(30, netYieldPct * 6.5));
+
+  // 3. Reliability: track record age + AUM scale + low risk (0-25 pts)
+  const agePts = Math.min(10, ((etf.ageYears ?? 5) / 20) * 10);
+  const aumB = (etf.aumCad ?? 0) / 1e9;
+  const aumPts = aumB >= 5 ? 9 : aumB >= 2 ? 7 : aumB >= 1 ? 5 : aumB >= 0.3 ? 3 : 1;
+  const risk = computeEtfRisk(etf);
+  const riskBonus = risk.level === 1 ? 6 : risk.level === 2 ? 5 : risk.level === 3 ? 2 : 0;
+  const reliabilityPts = agePts + aumPts + riskBonus;
+
+  // 4. Price accessibility & long-term total return (0-15 pts)
+  const ret = etf.return10Y ?? etf.return5Y ?? 7;
+  const retPts = Math.max(0, Math.min(11, (ret / 12) * 11));
+  const pricePts = etf.price !== null && etf.price <= 65 ? 4 : 2.5;
+
+  const score = Math.round(
+    Math.min(100, Math.max(0, merPts + netYieldPts + reliabilityPts + retPts + pricePts))
+  );
+  const yieldToMerRatio = mer > 0 ? Number((yld / mer).toFixed(1)) : null;
+
+  return { score, netYieldPct, yieldToMerRatio };
+}
+
 export function QuickPanelsDrawer({
   activePanel,
   onClose,
@@ -82,7 +126,10 @@ export function QuickPanelsDrawer({
 }: QuickPanelsDrawerProps) {
   const { data: etfsData, isLoading: etfsLoading } = useQuery<CanadianEtfsResponse>({
     queryKey: ["/api/canadian-etfs"],
-    enabled: activePanel === "top10-etfs" || activePanel === "oldest-etf",
+    enabled:
+      activePanel === "top10-etfs" ||
+      activePanel === "oldest-etf" ||
+      activePanel === "best-all-around-etf",
     staleTime: 60_000,
   });
 
@@ -142,10 +189,254 @@ export function QuickPanelsDrawer({
     };
   }, [etfsData]);
 
+  // Best All-Around Canadian ETF: Price vs MER & Yield + Reliability
+  const bestAllAroundEtfs = useMemo(() => {
+    const list = etfsData?.etfs ?? [];
+    return list
+      .map((etf) => ({
+        etf,
+        ...computeAllAroundEtfScore(etf),
+        risk: computeEtfRisk(etf),
+      }))
+      .sort((a, b) => b.score - a.score);
+  }, [etfsData]);
+
   if (activePanel === "none") return null;
 
   if (activePanel === "canada-search") {
     return <CanadaSearchPanel onClose={onClose} />;
+  }
+
+  if (activePanel === "best-all-around-etf") {
+    const winner = bestAllAroundEtfs[0] ?? null;
+    const top5 = bestAllAroundEtfs.slice(0, 5);
+    const fmtAumShort = (aum: number | null) => {
+      if (aum === null || !Number.isFinite(aum)) return "—";
+      if (aum >= 1e9) return `$${(aum / 1e9).toFixed(1)}B`;
+      if (aum >= 1e6) return `$${(aum / 1e6).toFixed(0)}M`;
+      return `$${aum.toLocaleString("en-CA")}`;
+    };
+
+    return (
+      <Card
+        className="border-cyan-500/40 bg-gradient-to-br from-cyan-500/[0.06] via-card to-emerald-500/[0.04] shadow-md"
+        data-testid="panel-best-all-around-etf"
+      >
+        <CardContent className="p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-cyan-700 dark:text-cyan-400">
+                <Award className="w-4 h-4" />
+                <span>Best All-Around Canadian ETF · Price vs MER &amp; Yield</span>
+              </div>
+              <p className="text-xs text-muted-foreground mt-1">
+                Most reliable Canadian-only equity ETF balancing low MER, sustainable dividend yield, share price value, AUM scale, and long-term track record.
+              </p>
+              <RiskScaleLegend className="mt-2" />
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-8 text-xs gap-1"
+                onClick={onOpenEtfsTab}
+              >
+                All Canadian ETFs
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Button>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-8 w-8 shrink-0"
+                onClick={onClose}
+                aria-label="Close panel"
+                data-testid="btn-close-best-all-around-etf"
+              >
+                <X className="w-4 h-4" />
+              </Button>
+            </div>
+          </div>
+
+          {etfsLoading ? (
+            <div className="py-8 text-center text-xs text-muted-foreground">
+              Loading live Canadian ETF rankings...
+            </div>
+          ) : winner ? (
+            <>
+              {/* #1 Best All-Around Spotlight Card */}
+              <div
+                className="rounded-xl border border-cyan-500/35 bg-card p-4 shadow-sm space-y-3"
+                data-testid={`best-all-around-winner-${winner.etf.shortTicker}`}
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge className="bg-cyan-600 text-white border-0 text-[11px] font-bold">
+                        #1 MOST RELIABLE ALL-AROUND
+                      </Badge>
+                      <RiskBadge risk={winner.risk} />
+                      <Badge variant="outline" className="num text-[11px] font-semibold">
+                        All-Around Score {winner.score}/100
+                      </Badge>
+                    </div>
+                    <a
+                      href={getEtfQuoteUrl(winner.etf.shortTicker, winner.etf.sourceUrl)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="group inline-flex items-center gap-2 text-lg sm:text-xl font-bold hover:text-primary hover:underline pt-0.5"
+                    >
+                      <span className="num text-cyan-700 dark:text-cyan-400">
+                        {winner.etf.shortTicker}
+                      </span>
+                      <span>{winner.etf.name}</span>
+                      <ExternalLink className="w-4 h-4 text-muted-foreground group-hover:text-primary shrink-0" />
+                    </a>
+                    <div className="text-xs text-muted-foreground">
+                      {winner.etf.provider} · {winner.etf.category} · Launched{" "}
+                      {winner.etf.inceptionDate ? winner.etf.inceptionDate.slice(0, 4) : "—"}
+                      {winner.etf.ageYears !== null ? ` (${winner.etf.ageYears} yrs)` : ""} · AUM{" "}
+                      {fmtAumShort(winner.etf.aumCad)}
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-[11px] text-muted-foreground">Live TSX Price</div>
+                    <div className="num text-2xl font-bold">
+                      {formatCAD(winner.etf.price, 2)}
+                    </div>
+                    <div
+                      className={`num text-xs font-semibold ${
+                        (winner.etf.changesPercentage ?? 0) >= 0
+                          ? "text-emerald-600 dark:text-emerald-400"
+                          : "text-destructive"
+                      }`}
+                    >
+                      {formatPct(winner.etf.changesPercentage, true)} today
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 pt-1">
+                  <div className="rounded-lg border bg-muted/30 p-2.5">
+                    <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                      Dividend Yield
+                    </div>
+                    <div className="num text-base font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
+                      {winner.etf.effectiveYieldPct !== null
+                        ? `${winner.etf.effectiveYieldPct.toFixed(2)}%`
+                        : "—"}
+                    </div>
+                  </div>
+                  <div className="rounded-lg border bg-muted/30 p-2.5">
+                    <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                      MER Fee
+                    </div>
+                    <div className="num text-base font-bold text-cyan-700 dark:text-cyan-400 mt-0.5">
+                      {winner.etf.merPct !== null ? `${winner.etf.merPct.toFixed(2)}%` : "—"}
+                    </div>
+                  </div>
+                  <div className="rounded-lg border bg-muted/30 p-2.5">
+                    <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                      Net Yield (Yield − MER)
+                    </div>
+                    <div className="num text-base font-bold mt-0.5">
+                      {winner.netYieldPct.toFixed(2)}%
+                    </div>
+                  </div>
+                  <div className="rounded-lg border bg-muted/30 p-2.5">
+                    <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                      Yield / MER Ratio
+                    </div>
+                    <div className="num text-base font-bold mt-0.5">
+                      {winner.yieldToMerRatio !== null ? `${winner.yieldToMerRatio}x` : "—"}
+                    </div>
+                  </div>
+                  <div className="rounded-lg border bg-muted/30 p-2.5 col-span-2 sm:col-span-1">
+                    <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                      Payouts
+                    </div>
+                    <div className="text-sm font-bold mt-0.5">
+                      {winner.etf.distributionFrequency ?? "—"}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Top 5 All-Around Comparison Table */}
+              <div className="overflow-x-auto rounded-lg border bg-card">
+                <table className="w-full text-sm">
+                  <thead className="bg-muted/50 text-xs text-muted-foreground border-b">
+                    <tr>
+                      <th className="text-left py-2 px-3 font-medium">Rank</th>
+                      <th className="text-left py-2 px-3 font-medium">Canadian ETF &amp; Risk</th>
+                      <th className="text-right py-2 px-3 font-medium">Price</th>
+                      <th className="text-right py-2 px-3 font-medium">MER</th>
+                      <th className="text-right py-2 px-3 font-medium">Yield</th>
+                      <th className="text-right py-2 px-3 font-medium">Net Yield</th>
+                      <th className="text-right py-2 px-3 font-medium">AUM</th>
+                      <th className="text-right py-2 px-3 font-medium">Score</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {top5.map((row, idx) => (
+                      <tr
+                        key={row.etf.symbol}
+                        className="hover:bg-muted/30 transition-colors"
+                        data-testid={`row-best-all-around-${row.etf.shortTicker}`}
+                      >
+                        <td className="py-2.5 px-3 font-mono font-bold text-xs text-cyan-700 dark:text-cyan-400">
+                          #{idx + 1}
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <a
+                              href={getEtfQuoteUrl(row.etf.shortTicker, row.etf.sourceUrl)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="group inline-flex items-center gap-1.5 hover:underline"
+                            >
+                              <span className="font-mono font-bold text-xs px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-700 dark:text-cyan-300 group-hover:bg-cyan-600 group-hover:text-white transition-colors">
+                                {row.etf.shortTicker}
+                              </span>
+                              <span className="font-medium truncate max-w-[200px] group-hover:text-primary">
+                                {row.etf.name}
+                              </span>
+                              <ExternalLink className="w-3 h-3 text-muted-foreground shrink-0" />
+                            </a>
+                            <RiskBadge risk={row.risk} compact />
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-3 text-right num font-semibold">
+                          {formatCAD(row.etf.price, 2)}
+                        </td>
+                        <td className="py-2.5 px-3 text-right num text-xs font-semibold text-cyan-700 dark:text-cyan-400">
+                          {row.etf.merPct !== null ? `${row.etf.merPct.toFixed(2)}%` : "—"}
+                        </td>
+                        <td className="py-2.5 px-3 text-right num text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                          {row.etf.effectiveYieldPct !== null
+                            ? `${row.etf.effectiveYieldPct.toFixed(2)}%`
+                            : "—"}
+                        </td>
+                        <td className="py-2.5 px-3 text-right num text-xs font-semibold">
+                          {row.netYieldPct.toFixed(2)}%
+                        </td>
+                        <td className="py-2.5 px-3 text-right num text-xs text-muted-foreground">
+                          {fmtAumShort(row.etf.aumCad)}
+                        </td>
+                        <td className="py-2.5 px-3 text-right">
+                          <Badge className="num text-xs bg-cyan-600 text-white border-0">
+                            {row.score}/100
+                          </Badge>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          ) : null}
+        </CardContent>
+      </Card>
+    );
   }
 
   if (activePanel === "oldest-etf") {
@@ -1108,9 +1399,10 @@ export function QuickPanelsDrawer({
                           {etf.shortTicker}
                         </span>
                         <div className="min-w-0">
-                          <div className="font-medium truncate max-w-[220px] flex items-center gap-1 group-hover:text-primary transition-colors">
+                          <div className="font-medium truncate max-w-[220px] flex items-center gap-1.5 group-hover:text-primary transition-colors">
                             <span className="truncate">{etf.name}</span>
                             <ExternalLink className="w-3 h-3 text-muted-foreground group-hover:text-primary shrink-0" />
+                            <RiskBadge risk={computeEtfRisk(etf)} compact />
                           </div>
                           <div className="text-xs text-muted-foreground truncate">
                             {etf.provider} · {etf.category}

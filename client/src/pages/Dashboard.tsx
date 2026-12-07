@@ -26,6 +26,7 @@ import { PapaBinzLogo } from "@/components/PapaBinzLogo";
 import { LiveUsersButton } from "@/components/LiveUsersButton";
 import { TsxMarketBanner } from "@/components/TsxMarketBanner";
 import { QuickPanelsDrawer, type QuickPanelType } from "@/components/QuickPanelsDrawer";
+import { RiskBadge, RiskScaleLegend, computeStockRisk } from "@/components/RiskBadge";
 import { StockDetailModal } from "@/components/StockDetailModal";
 import { TopPickTab } from "@/components/TopPickTab";
 import { CanadianEtfsTab } from "@/components/CanadianEtfsTab";
@@ -645,6 +646,24 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
               </Button>
               <Button
                 size="sm"
+                className={`h-8 px-2.5 text-xs font-semibold gap-1 bg-cyan-600 hover:bg-cyan-700 text-white border-0 shadow-sm ${
+                  quickPanel === "best-all-around-etf"
+                    ? "ring-2 ring-offset-2 ring-cyan-500"
+                    : ""
+                }`}
+                onClick={() => handleToggleQuickPanel("best-all-around-etf")}
+                data-testid="btn-toggle-best-all-around-etf"
+              >
+                <Award className="w-3.5 h-3.5" />
+                <span>Best All-Around ETF</span>
+                {quickPanel === "best-all-around-etf" ? (
+                  <ChevronUp className="w-3.5 h-3.5" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5" />
+                )}
+              </Button>
+              <Button
+                size="sm"
                 className="h-8 px-2.5 text-xs font-semibold gap-1 bg-amber-600 hover:bg-amber-700 text-white border-0 shadow-sm"
                 onClick={() => handleJumpToSection("day7-best6-card")}
                 data-testid="btn-jump-day7-best6"
@@ -1022,20 +1041,23 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                   </Button>
                 </div>
 
-                {/* Sector Pills */}
-                <div className="flex flex-wrap gap-1.5">
-                  {SECTORS.map((sec) => (
-                    <Button
-                      key={sec}
-                      size="sm"
-                      variant={sectorFilter === sec ? "default" : "outline"}
-                      onClick={() => setSectorFilter(sec)}
-                      className="h-7 text-xs px-2.5"
-                      data-testid={`filter-sector-${sec.toLowerCase().replace(/[^a-z]/g, "-")}`}
-                    >
-                      {sec}
-                    </Button>
-                  ))}
+                {/* Sector Pills + Color-Graded Risk Scale Legend */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap gap-1.5">
+                    {SECTORS.map((sec) => (
+                      <Button
+                        key={sec}
+                        size="sm"
+                        variant={sectorFilter === sec ? "default" : "outline"}
+                        onClick={() => setSectorFilter(sec)}
+                        className="h-7 text-xs px-2.5"
+                        data-testid={`filter-sector-${sec.toLowerCase().replace(/[^a-z]/g, "-")}`}
+                      >
+                        {sec}
+                      </Button>
+                    ))}
+                  </div>
+                  <RiskScaleLegend />
                 </div>
               </CardContent>
             </Card>
@@ -1140,21 +1162,24 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                               />
                             </td>
                             <td className="px-3 py-3 min-w-[210px]">
-                              <a
-                                href={getStockQuoteUrl(stock.shortTicker)}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                title={`Open ${stock.shortTicker} on TMX Money`}
-                                className="group flex items-center gap-2 hover:underline cursor-pointer"
-                              >
-                                <span className="num text-xs font-semibold px-1.5 py-0.5 rounded bg-accent text-accent-foreground group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
-                                  {stock.shortTicker}
-                                </span>
-                                <span className="font-medium text-left truncate max-w-[180px] group-hover:text-primary transition-colors">
-                                  {stock.name}
-                                </span>
-                                <ExternalLink className="w-3 h-3 text-muted-foreground group-hover:text-primary shrink-0" />
-                              </a>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <a
+                                  href={getStockQuoteUrl(stock.shortTicker)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title={`Open ${stock.shortTicker} on TMX Money`}
+                                  className="group flex items-center gap-2 hover:underline cursor-pointer"
+                                >
+                                  <span className="num text-xs font-semibold px-1.5 py-0.5 rounded bg-accent text-accent-foreground group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
+                                    {stock.shortTicker}
+                                  </span>
+                                  <span className="font-medium text-left truncate max-w-[170px] group-hover:text-primary transition-colors">
+                                    {stock.name}
+                                  </span>
+                                  <ExternalLink className="w-3 h-3 text-muted-foreground group-hover:text-primary shrink-0" />
+                                </a>
+                                <RiskBadge risk={computeStockRisk(stock)} compact />
+                              </div>
                               <div className="text-xs text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2">
                                 {stock.dividendKingOrAristocrat === "Custom TSX / ETF" ? (
                                   <Badge

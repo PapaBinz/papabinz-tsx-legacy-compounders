@@ -3,6 +3,7 @@ import type { StockScreenerRow, BasketAllocation } from "@shared/schema";
 import { API_BASE } from "@/lib/presence";
 import { fetchCustomCanadianStock } from "@/lib/customTicker";
 import { getStockQuoteUrl } from "@/lib/quoteLinks";
+import { RiskBadge, computeStockRisk } from "@/components/RiskBadge";
 import {
   computePortfolioAssumptions,
   runCompoundingSimulation,
@@ -719,6 +720,7 @@ export function SimulatorTab({
                             <ExternalLink className="w-2.5 h-2.5" />
                           </a>
                           <span className="text-sm font-medium truncate">{displayName}</span>
+                          {st && <RiskBadge risk={computeStockRisk(st)} compact />}
                         </div>
                         <div className="text-xs text-muted-foreground mt-0.5 flex flex-wrap gap-x-3">
                           <span>Yield: {formatPct(st?.dividendYieldTTM ?? null)}</span>

@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getEtfQuoteUrl } from "@/lib/quoteLinks";
+import { RiskBadge, RiskScaleLegend, computeEtfRisk } from "@/components/RiskBadge";
 import {
   ArrowUpDown,
   Award,
@@ -377,6 +378,9 @@ export function CanadianEtfsTab() {
               </Button>
             </div>
           </div>
+          <div className="pt-2">
+            <RiskScaleLegend />
+          </div>
         </CardHeader>
 
         <CardContent className="p-0">
@@ -482,6 +486,7 @@ export function CanadianEtfsTab() {
                                 <span>{etf.symbol}</span>
                                 <ExternalLink className="w-3 h-3 text-muted-foreground" />
                               </a>
+                              <RiskBadge risk={computeEtfRisk(etf)} compact />
                               <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4">
                                 {etf.category}
                               </Badge>
