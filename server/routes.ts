@@ -31,6 +31,45 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+  // Anonymous real-time active visitor presence (in-memory, no personal data stored)
+  const activeSessions = new Map<string, number>();
+  const PRESENCE_TTL_MS = 45_000;
+
+  const prunePresence = () => {
+    const cutoff = Date.now() - PRESENCE_TTL_MS;
+    activeSessions.forEach((ts, id) => {
+      if (ts < cutoff) activeSessions.delete(id);
+    });
+  };
+
+  app.post("/api/presence/heartbeat", (req, res) => {
+    const rawId = typeof req.body?.sessionId === "string" ? req.body.sessionId.trim() : "";
+    const sessionId = rawId.slice(0, 64);
+    if (sessionId) {
+      activeSessions.set(sessionId, Date.now());
+    }
+    prunePresence();
+    res.json({
+      activeUsers: Math.max(1, activeSessions.size),
+      updatedAt: new Date().toISOString(),
+    });
+  });
+
+  app.post("/api/presence/leave", (req, res) => {
+    const rawId = typeof req.body?.sessionId === "string" ? req.body.sessionId.trim() : "";
+    if (rawId) activeSessions.delete(rawId.slice(0, 64));
+    prunePresence();
+    res.json({ activeUsers: activeSessions.size });
+  });
+
+  app.get("/api/presence", (_req, res) => {
+    prunePresence();
+    res.json({
+      activeUsers: activeSessions.size,
+      updatedAt: new Date().toISOString(),
+    });
+  });
+
   // Live TSX 50-year legacy dividend-growth universe
   app.get("/api/universe", async (req, res) => {
     try {

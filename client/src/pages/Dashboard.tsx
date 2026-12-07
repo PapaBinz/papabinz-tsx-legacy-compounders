@@ -18,6 +18,7 @@ import {
 import { getStockQuoteUrl } from "@/lib/quoteLinks";
 import { Sparkline } from "@/components/Sparkline";
 import { PapaBinzLogo } from "@/components/PapaBinzLogo";
+import { LiveUsersButton } from "@/components/LiveUsersButton";
 import { TsxMarketBanner } from "@/components/TsxMarketBanner";
 import { QuickPanelsDrawer, type QuickPanelType } from "@/components/QuickPanelsDrawer";
 import { StockDetailModal } from "@/components/StockDetailModal";
@@ -314,8 +315,11 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       {/* Top Sticky Header */}
       <header className="sticky top-0 z-20 border-b bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/85">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <PapaBinzLogo />
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
+          <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
+            <PapaBinzLogo />
+            <LiveUsersButton />
+          </div>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             {data?.fetchedAt && (
