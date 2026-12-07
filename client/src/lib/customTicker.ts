@@ -94,7 +94,14 @@ export async function fetchCustomCanadianStock(
       : null;
 
   const todayIso = new Date().toISOString().slice(0, 10);
-  const exDate = typeof q.exDividendDate === "string" ? q.exDividendDate : null;
+  const exDate =
+    typeof q.exDividendDate === "string" && q.exDividendDate.trim().length >= 10
+      ? q.exDividendDate.trim().slice(0, 10)
+      : null;
+  const payDate =
+    typeof q.dividendPayDate === "string" && q.dividendPayDate.trim().length >= 10
+      ? q.dividendPayDate.trim().slice(0, 10)
+      : null;
   const exDividendIsUpcoming = Boolean(exDate && exDate >= todayIso);
 
   const customRow: StockScreenerRow = {
@@ -127,7 +134,7 @@ export async function fetchCustomCanadianStock(
     declaredDividendCurrency: q.dividendCurrency ?? "CAD",
     exDividendDate: exDate,
     exDividendIsUpcoming,
-    dividendPayDate: q.dividendPayDate ?? null,
+    dividendPayDate: payDate,
     yearLow: typeof q.yearLow === "number" ? q.yearLow : null,
     yearHigh,
     priceCagr5Y: 6.0,
