@@ -372,11 +372,10 @@ export function TopPickTab({
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               <Button
                 size="sm"
-                variant="outline"
-                className="h-7 px-2.5 text-xs gap-1.5 bg-background/80"
+                className="h-8 px-3 text-xs font-semibold gap-1.5 bg-teal-600 hover:bg-teal-700 text-white border-0 shadow-sm"
                 onClick={() => downloadDay7Ics(day7Ranked.slice(0, 6))}
                 data-testid="btn-download-day7-ics"
               >
@@ -385,21 +384,19 @@ export function TopPickTab({
               </Button>
               <Button
                 size="sm"
-                variant="outline"
-                className="h-7 px-2.5 text-xs gap-1.5 bg-background/80"
+                className="h-8 px-3 text-xs font-semibold gap-1.5 bg-amber-600 hover:bg-amber-700 text-white border-0 shadow-sm"
                 onClick={() => {
                   document
                     .getElementById("day7-best6-card")
                     ?.scrollIntoView({ behavior: "smooth", block: "start" });
                 }}
               >
-                <Target className="w-3.5 h-3.5 text-primary" />
+                <Target className="w-3.5 h-3.5" />
                 <span>Full Best 6 Table</span>
               </Button>
               <Button
                 size="sm"
-                variant="ghost"
-                className="h-7 px-2 text-xs text-muted-foreground"
+                className="h-8 px-2.5 text-xs font-semibold bg-slate-600 hover:bg-slate-700 text-white border-0 shadow-sm"
                 onClick={handleToggleDay7Alert}
                 data-testid="btn-mute-day7-alert"
               >
@@ -470,8 +467,9 @@ export function TopPickTab({
           <div className="flex flex-wrap items-center gap-2">
             <Button
               size="sm"
-              variant={showTop5 ? "default" : "outline"}
-              className="h-7 px-2.5 text-xs gap-1.5 font-medium"
+              className={`h-8 px-3 text-xs font-semibold gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white border-0 shadow-sm ${
+                showTop5 ? "ring-2 ring-offset-2 ring-emerald-500" : ""
+              }`}
               onClick={() => {
                 setShowTop5((v) => !v);
                 setShowTop10Defensive(false);
@@ -488,8 +486,9 @@ export function TopPickTab({
             </Button>
             <Button
               size="sm"
-              variant={showTop10Defensive ? "default" : "outline"}
-              className="h-7 px-2.5 text-xs gap-1.5 font-medium"
+              className={`h-8 px-3 text-xs font-semibold gap-1.5 bg-blue-600 hover:bg-blue-700 text-white border-0 shadow-sm ${
+                showTop10Defensive ? "ring-2 ring-offset-2 ring-blue-500" : ""
+              }`}
               onClick={() => {
                 setShowTop10Defensive((v) => !v);
                 setShowTop5(false);
@@ -507,8 +506,7 @@ export function TopPickTab({
             {day7Ranked.length > 0 && (
               <Button
                 size="sm"
-                variant="outline"
-                className="h-7 px-2.5 text-xs gap-1.5 font-medium"
+                className="h-8 px-3 text-xs font-semibold gap-1.5 bg-amber-600 hover:bg-amber-700 text-white border-0 shadow-sm"
                 onClick={() => {
                   document
                     .getElementById("day7-best6-card")
@@ -516,10 +514,23 @@ export function TopPickTab({
                 }}
                 data-testid="btn-jump-day7-best6"
               >
-                <Calendar className="w-3.5 h-3.5 text-primary" />
+                <Calendar className="w-3.5 h-3.5" />
                 <span>7th-of-Month Best 6</span>
               </Button>
             )}
+            <Button
+              size="sm"
+              className="h-8 px-3 text-xs font-semibold gap-1.5 bg-violet-600 hover:bg-violet-700 text-white border-0 shadow-sm"
+              onClick={() => {
+                document
+                  .getElementById("stock-payout-calendar")
+                  ?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }}
+              data-testid="btn-jump-payout-calendar"
+            >
+              <Calendar className="w-3.5 h-3.5" />
+              <span>Calendrier Dividendes</span>
+            </Button>
             <Badge className={verdictBadgeClass}>{topPick.buffettVerdict}</Badge>
             <Badge variant="outline" className="text-xs font-mono">
               PapaBinZ Score: {topPick.buffettScore}/100
@@ -1016,7 +1027,7 @@ export function TopPickTab({
               <div className="flex flex-wrap gap-2 pt-1">
                 <Button
                   size="sm"
-                  className="flex-1 gap-1.5"
+                  className="flex-1 gap-1.5 font-semibold bg-emerald-700 hover:bg-emerald-800 text-white border-0 shadow-sm"
                   onClick={() => onSimulateSingleStock(topPick.symbol)}
                   data-testid="btn-simulate-top-pick"
                 >
@@ -1025,8 +1036,7 @@ export function TopPickTab({
                 </Button>
                 <Button
                   size="sm"
-                  variant="outline"
-                  className="gap-1.5"
+                  className="gap-1.5 font-semibold bg-indigo-600 hover:bg-indigo-700 text-white border-0 shadow-sm"
                   onClick={() => onInspectStock(topPick.symbol)}
                   data-testid="btn-inspect-top-pick"
                 >
@@ -1035,8 +1045,11 @@ export function TopPickTab({
                 </Button>
                 <Button
                   size="sm"
-                  variant={inBasket ? "secondary" : "outline"}
-                  className="gap-1.5"
+                  className={`gap-1.5 font-semibold text-white border-0 shadow-sm ${
+                    inBasket
+                      ? "bg-slate-700 hover:bg-slate-800"
+                      : "bg-purple-600 hover:bg-purple-700"
+                  }`}
                   onClick={() => onToggleBasket(topPick.symbol)}
                 >
                   {inBasket ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
@@ -1372,7 +1385,7 @@ export function TopPickTab({
       )}
 
       {/* 12-Month PapaBinZ Stock Dividend Payout Calendar */}
-      <Card data-testid="card-top-pick-payout-calendar">
+      <Card id="stock-payout-calendar" data-testid="card-top-pick-payout-calendar">
         <CardHeader className="pb-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
