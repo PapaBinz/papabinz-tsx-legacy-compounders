@@ -436,7 +436,7 @@ export function TopPickTab({
                   href={getStockQuoteUrl(stock.shortTicker)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  title={`Ouvrir ${stock.shortTicker} sur TMX Money`}
+                  title={`Open ${stock.shortTicker} on TMX Money`}
                   className="block text-left rounded-lg border bg-card/95 hover:border-primary/60 hover:shadow-sm px-2.5 py-2 transition-all cursor-pointer"
                   data-testid={`alert-pill-${stock.shortTicker}`}
                 >
@@ -647,10 +647,10 @@ export function TopPickTab({
               <div>
                 <h3 className="text-sm font-semibold flex items-center gap-1.5">
                   <ShieldCheck className="w-4 h-4 text-primary" />
-                  <span>Top 10 des actions canadiennes défensives (TSX)</span>
+                  <span>Top 10 Canadian Defensive Stocks (TSX)</span>
                 </h3>
                 <p className="text-xs text-muted-foreground">
-                  Classées selon la résilience sectorielle (services publics, consommation de base, pipelines et services essentiels), le plus faible repli historique sur 20 ans et les années consécutives de hausse de dividende. À titre informatif seulement — effectuez vos propres recherches.
+                  Ranked by sector resilience (utilities, consumer staples, pipelines, and essential services), lowest 20-year historical drawdown, and consecutive dividend-growth streaks. For informational purposes only — always do your own research.
                 </p>
               </div>
               <Button
@@ -660,7 +660,7 @@ export function TopPickTab({
                 onClick={() => setShowTop10Defensive(false)}
                 data-testid="btn-close-top10-defensive"
               >
-                Fermer
+                Close
               </Button>
             </div>
 
@@ -668,14 +668,14 @@ export function TopPickTab({
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b bg-muted/40 text-xs text-muted-foreground">
-                    <th className="text-left py-2 px-3 font-medium">Rang</th>
-                    <th className="text-left py-2 px-3 font-medium">Action TSX</th>
-                    <th className="text-right py-2 px-3 font-medium">Cours</th>
-                    <th className="text-right py-2 px-3 font-medium">Jour</th>
-                    <th className="text-right py-2 px-3 font-medium">Dividende / Mois</th>
-                    <th className="text-right py-2 px-3 font-medium">Hausses</th>
-                    <th className="text-right py-2 px-3 font-medium">Repli max 20A</th>
-                    <th className="text-right py-2 px-3 font-medium">Score Défensif</th>
+                    <th className="text-left py-2 px-3 font-medium">Rank</th>
+                    <th className="text-left py-2 px-3 font-medium">TSX Stock</th>
+                    <th className="text-right py-2 px-3 font-medium">Price</th>
+                    <th className="text-right py-2 px-3 font-medium">Today</th>
+                    <th className="text-right py-2 px-3 font-medium">Dividend / Months</th>
+                    <th className="text-right py-2 px-3 font-medium">Streak</th>
+                    <th className="text-right py-2 px-3 font-medium">20Y Max Drawdown</th>
+                    <th className="text-right py-2 px-3 font-medium">Defensive Score</th>
                     <th className="text-right py-2 px-3 font-medium">Actions</th>
                   </tr>
                 </thead>
@@ -746,7 +746,7 @@ export function TopPickTab({
                               variant="ghost"
                               className="h-7 px-2 text-xs"
                               onClick={() => onInspectStock(stock.symbol)}
-                              title="Rapport 20 ans"
+                              title="20Y Report"
                             >
                               <Eye className="w-3.5 h-3.5" />
                             </Button>
@@ -755,7 +755,7 @@ export function TopPickTab({
                               variant="ghost"
                               className="h-7 px-2 text-xs"
                               onClick={() => onSimulateSingleStock(stock.symbol)}
-                              title="Simuler 25 ans CELI DRIP"
+                              title="Simulate 25Y TFSA DRIP"
                             >
                               <Play className="w-3.5 h-3.5" />
                             </Button>
@@ -770,7 +770,7 @@ export function TopPickTab({
                               ) : (
                                 <Plus className="w-3 h-3" />
                               )}
-                              <span>{isStockInBasket ? "Ajouté" : "Ajouter"}</span>
+                              <span>{isStockInBasket ? "Added" : "Add"}</span>
                             </Button>
                           </div>
                         </td>
@@ -825,7 +825,7 @@ export function TopPickTab({
                   href={getStockQuoteUrl(topPick.shortTicker)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  title={`Ouvrir ${topPick.shortTicker} sur TMX Money`}
+                  title={`Open ${topPick.shortTicker} on TMX Money`}
                   className="inline-flex items-center gap-2 hover:text-primary hover:underline transition-colors cursor-pointer"
                 >
                   <span>{topPick.name}</span>
@@ -1054,7 +1054,7 @@ export function TopPickTab({
                         href={getStockQuoteUrl(stock.shortTicker)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        title={`Ouvrir ${stock.shortTicker} sur TMX Money`}
+                        title={`Open ${stock.shortTicker} on TMX Money`}
                         className="inline-flex items-center gap-1.5 hover:text-primary hover:underline transition-colors cursor-pointer"
                       >
                         <span>{stock.name}</span>
@@ -1243,7 +1243,7 @@ export function TopPickTab({
                             href={getStockQuoteUrl(stock.shortTicker)}
                             target="_blank"
                             rel="noopener noreferrer"
-                            title={`Ouvrir ${stock.shortTicker} sur TMX Money`}
+                            title={`Open ${stock.shortTicker} on TMX Money`}
                             className="group flex items-center gap-2 hover:underline cursor-pointer"
                           >
                             <span className="font-mono font-semibold text-xs px-1.5 py-0.5 rounded bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
@@ -1547,7 +1547,7 @@ export function TopPickTab({
                               target="_blank"
                               rel="noopener noreferrer"
                               onClick={(e) => e.stopPropagation()}
-                              title={`Ouvrir ${stock.shortTicker} sur TMX Money`}
+                              title={`Open ${stock.shortTicker} on TMX Money`}
                               className="group block hover:underline cursor-pointer"
                             >
                               <div className="flex items-center gap-1.5">

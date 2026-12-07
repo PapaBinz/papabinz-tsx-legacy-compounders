@@ -88,14 +88,7 @@ type SortKey =
   | "pe"
   | "consecutiveIncreaseYears";
 
-const INITIAL_BASKET: BasketAllocation[] = [
-  { symbol: "RY.TO", weight: 16.7 },
-  { symbol: "NA.TO", weight: 16.7 },
-  { symbol: "FTS.TO", weight: 16.7 },
-  { symbol: "CNR.TO", weight: 16.7 },
-  { symbol: "TIH.TO", weight: 16.6 },
-  { symbol: "MRU.TO", weight: 16.6 },
-];
+const INITIAL_BASKET: BasketAllocation[] = [];
 
 interface DashboardProps {
   theme: "light" | "dark";
@@ -484,8 +477,8 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
               <button
                 type="button"
                 onClick={() => handleToggleQuickPanel("oldest-profitable")}
-                title="Action canadienne la plus ancienne et la plus rentable (TSX)"
-                aria-label="Action canadienne la plus ancienne et la plus rentable (TSX)"
+                title="Oldest and most profitable Canadian TSX stock (founded before 1900)"
+                aria-label="Oldest and most profitable Canadian TSX stock"
                 data-testid="btn-oldest-profitable-round"
                 className={`w-[58px] h-[58px] rounded-full btn-multicolor-flash text-white font-extrabold flex flex-col items-center justify-center leading-tight border-2 border-white/85 cursor-pointer shrink-0 transition-transform hover:scale-105 active:scale-95 ${
                   quickPanel === "oldest-profitable"
@@ -498,7 +491,7 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                   1817+
                 </span>
                 <span className="text-[8px] font-extrabold uppercase tracking-tight">
-                  RENTABLE
+                  TOP GAIN
                 </span>
               </button>
               <Button
@@ -530,7 +523,7 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                 data-testid="btn-toggle-top10-defensive"
               >
                 <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Top 10 Défensives (TSX)</span>
+                <span>Top 10 Defensive (TSX)</span>
                 {quickPanel === "defensive" ? (
                   <ChevronUp className="w-3.5 h-3.5" />
                 ) : (
@@ -571,13 +564,13 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                 data-testid="btn-jump-payout-calendar"
               >
                 <Calendar className="w-3.5 h-3.5" />
-                <span>Calendrier Dividendes</span>
+                <span>Dividend Calendar</span>
               </Button>
               <button
                 type="button"
                 onClick={() => handleToggleQuickPanel("canada-search")}
-                title="Rechercher toutes les actions canadiennes existantes (anciennes ou récentes)"
-                aria-label="Rechercher toutes les actions canadiennes existantes"
+                title="Search all Canadian stocks and ETFs (legacy and recent)"
+                aria-label="Search all Canadian stocks and ETFs"
                 data-testid="btn-maple-canada-search"
                 className={`relative w-[58px] h-[58px] flex items-center justify-center cursor-pointer shrink-0 transition-transform hover:scale-110 active:scale-95 focus:outline-none ${
                   quickPanel === "canada-search"
@@ -599,15 +592,15 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                   />
                 </svg>
                 <span className="absolute inset-0 flex flex-col items-center justify-center pb-1.5 text-white font-extrabold leading-none pointer-events-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.7)]">
-                  <span className="text-[9px] tracking-tight">TOUT</span>
+                  <span className="text-[9px] tracking-tight">ALL</span>
                   <span className="text-[8px] tracking-tight mt-0.5">CANADA</span>
                 </span>
               </button>
               <button
                 type="button"
                 onClick={() => handleToggleQuickPanel("oldest-etf")}
-                title="Plus ancien FNB canadien et meilleurs dividendes / RFG (TSX)"
-                aria-label="Plus ancien FNB canadien et meilleurs dividendes et RFG (TSX)"
+                title="Oldest Canadian Equity ETF and best Dividend Yield / MER (TSX)"
+                aria-label="Oldest Canadian Equity ETF and best Dividend Yield / MER"
                 data-testid="btn-oldest-etf-round"
                 className={`xl:ml-auto w-[58px] h-[58px] rounded-full btn-multicolor-flash text-white font-extrabold flex flex-col items-center justify-center leading-tight border-2 border-white/85 cursor-pointer shrink-0 transition-transform hover:scale-105 active:scale-95 ${
                   quickPanel === "oldest-etf"
@@ -976,7 +969,7 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                                 href={getStockQuoteUrl(stock.shortTicker)}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                title={`Ouvrir ${stock.shortTicker} sur TMX Money`}
+                                title={`Open ${stock.shortTicker} on TMX Money`}
                                 className="group flex items-center gap-2 hover:underline cursor-pointer"
                               >
                                 <span className="num text-xs font-semibold px-1.5 py-0.5 rounded bg-accent text-accent-foreground group-hover:bg-primary group-hover:text-primary-foreground transition-colors">

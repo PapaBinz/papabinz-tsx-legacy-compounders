@@ -476,7 +476,7 @@ export function CanadianEtfsTab() {
                                 href={getEtfQuoteUrl(etf.shortTicker, etf.sourceUrl)}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                title={`Ouvrir la fiche officielle de ${etf.shortTicker}`}
+                                title={`Open official fund page for ${etf.shortTicker}`}
                                 className="font-semibold text-foreground hover:text-primary hover:underline inline-flex items-center gap-1 cursor-pointer"
                               >
                                 <span>{etf.symbol}</span>
@@ -493,7 +493,7 @@ export function CanadianEtfsTab() {
                               href={getEtfQuoteUrl(etf.shortTicker, etf.sourceUrl)}
                               target="_blank"
                               rel="noopener noreferrer"
-                              title={`Ouvrir la fiche officielle de ${etf.shortTicker}`}
+                              title={`Open official fund page for ${etf.shortTicker}`}
                               className="block text-xs font-medium text-foreground/85 hover:text-primary hover:underline truncate max-w-[280px] sm:max-w-[340px] cursor-pointer"
                             >
                               {etf.name}
@@ -697,7 +697,7 @@ export function CanadianEtfsTab() {
                               href={getEtfQuoteUrl(etf.shortTicker, etf.sourceUrl)}
                               target="_blank"
                               rel="noopener noreferrer"
-                              title={`Ouvrir la fiche officielle de ${etf.shortTicker}`}
+                              title={`Open official fund page for ${etf.shortTicker}`}
                               className="group block hover:underline cursor-pointer"
                             >
                               <div className="flex items-center gap-1.5">

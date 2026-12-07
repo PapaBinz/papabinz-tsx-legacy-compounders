@@ -15,13 +15,14 @@ import {
   ReferenceLine,
 } from "recharts";
 
-type RangeKey = "1M" | "3M" | "6M" | "1Y";
+type RangeKey = "Day" | "1M" | "3M" | "6M" | "1Y" | "5Y";
 
-const RANGE_TRADING_DAYS: Record<RangeKey, number> = {
+const RANGE_TRADING_DAYS: Record<Exclude<RangeKey, "Day">, number> = {
   "1M": 22,
   "3M": 65,
   "6M": 130,
   "1Y": 260,
+  "5Y": 1300,
 };
 
 interface TsxMarketBannerProps {
@@ -36,12 +37,16 @@ function formatIndexNum(val: number | null | undefined): string {
   });
 }
 
-function formatAxisDate(iso: string): string {
+function formatAxisDate(iso: string, range: RangeKey): string {
+  if (range === "Day") return iso;
   const parts = iso.split("-");
   if (parts.length !== 3) return iso;
   const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const m = Number(parts[1]) - 1;
   const d = Number(parts[2]);
+  if (range === "5Y") {
+    return `${months[m] ?? parts[1]} '${parts[0].slice(-2)}`;
+  }
   return `${months[m] ?? parts[1]} ${d}`;
 }
 
@@ -55,6 +60,9 @@ export function TsxMarketBanner({ stocks }: TsxMarketBannerProps) {
   });
 
   const chartData = useMemo(() => {
+    if (range === "Day") {
+      return data?.daySeries ?? [];
+    }
     const all = data?.series ?? [];
     if (all.length === 0) return [];
     const sliceCount = RANGE_TRADING_DAYS[range];
@@ -246,7 +254,7 @@ export function TsxMarketBanner({ stocks }: TsxMarketBannerProps) {
               </div>
 
               <div className="inline-flex items-center gap-1 bg-muted/50 p-0.5 rounded-md border">
-                {(["1M", "3M", "6M", "1Y"] as RangeKey[]).map((key) => (
+                {(["Day", "1M", "3M", "6M", "1Y", "5Y"] as RangeKey[]).map((key) => (
                   <Button
                     key={key}
                     size="sm"
@@ -276,7 +284,7 @@ export function TsxMarketBanner({ stocks }: TsxMarketBannerProps) {
                     </defs>
                     <XAxis
                       dataKey="date"
-                      tickFormatter={formatAxisDate}
+                      tickFormatter={(val) => formatAxisDate(String(val), range)}
                       tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }}
                       axisLine={false}
                       tickLine={false}

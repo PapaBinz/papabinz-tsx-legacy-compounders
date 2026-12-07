@@ -236,6 +236,7 @@ export interface TsxIndexResponse {
   yearHigh: number | null;
   yearLow: number | null;
   series: TsxIndexPoint[];
+  daySeries?: TsxIndexPoint[];
   fetchedAt: string;
   source: string;
 }

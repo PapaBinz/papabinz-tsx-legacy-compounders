@@ -182,8 +182,8 @@ export function SimulatorTab({
     if (existingStock) {
       if (allocations.some((a) => a.symbol === existingStock.symbol)) {
         toast({
-          title: `${existingStock.shortTicker} est déjà dans le Basket`,
-          description: "Vous pouvez ajuster son pourcentage directement dans la liste.",
+          title: `${existingStock.shortTicker} is already in your Basket`,
+          description: "You can adjust its weight directly in the list below.",
         });
       } else {
         const nextList = [...allocations, { symbol: existingStock.symbol, weight: 0 }];
@@ -198,8 +198,8 @@ export function SimulatorTab({
           }))
         );
         toast({
-          title: `${existingStock.shortTicker} ajouté au Basket`,
-          description: `${existingStock.name} a été ajouté avec pondération équilibrée.`,
+          title: `${existingStock.shortTicker} added to Basket`,
+          description: `${existingStock.name} was added with equal-weight balancing.`,
         });
       }
       setTickerInput("");
@@ -214,7 +214,7 @@ export function SimulatorTab({
         `${API_BASE}/api/canadian-quote/${encodeURIComponent(bare)}`
       );
       if (!res.ok) {
-        throw new Error("Ticker introuvable");
+        throw new Error("Ticker not found");
       }
       const q = await res.json();
       const shortTicker = (q.tmxSymbol || bare).toUpperCase();
@@ -224,7 +224,7 @@ export function SimulatorTab({
 
       if (allocations.some((a) => a.symbol.toUpperCase() === symbol)) {
         toast({
-          title: `${shortTicker} est déjà dans le Basket`,
+          title: `${shortTicker} is already in your Basket`,
         });
         setTickerInput("");
         setShowSuggestions(false);
@@ -250,8 +250,8 @@ export function SimulatorTab({
         dividendKingOrAristocrat: "Modern Compounder",
         dividendFrequency: "Quarterly",
         dividendPayMonths: "Variable",
-        moatSummary: "Titre canadien ajouté manuellement par l'utilisateur.",
-        fiftyYearThesis: "Titre personnalisé ajouté dans le panier de simulation.",
+        moatSummary: "Canadian security added manually by user.",
+        fiftyYearThesis: "Custom ticker added to the simulation basket.",
         price,
         currency: q.dividendCurrency || "CAD",
         change: q.change ?? null,
@@ -297,18 +297,18 @@ export function SimulatorTab({
       }
 
       toast({
-        title: `${shortTicker} ajouté au Basket`,
+        title: `${shortTicker} added to Basket`,
         description: `${customRow.name}${price !== null ? ` · ${formatCAD(price)}` : ""}${
-          yieldPct > 0 ? ` · Rendement ${yieldPct.toFixed(2)}%` : ""
+          yieldPct > 0 ? ` · Yield ${yieldPct.toFixed(2)}%` : ""
         }`,
       });
       setTickerInput("");
       setShowSuggestions(false);
     } catch {
       toast({
-        title: `Ticker "${cleaned}" introuvable`,
+        title: `Ticker "${cleaned}" not found`,
         description:
-          "Vérifiez le symbole canadien TSX/TSXV (ex: SHOP, ZEB, VDY, HHIC, RY, XEQT).",
+          "Check the Canadian TSX/TSXV symbol (e.g. SHOP, ZEB, VDY, HHIC, RY, XEQT).",
         variant: "destructive",
       });
     } finally {
@@ -706,7 +706,7 @@ export function SimulatorTab({
                       setShowSuggestions(true);
                     }}
                     onFocus={() => setShowSuggestions(true)}
-                    placeholder="Choisir un Ticker (ex: SHOP, ZEB, VDY, HHIC, RY, XEQT...)"
+                    placeholder="Enter a Ticker (e.g. SHOP, ZEB, VDY, HHIC, RY, XEQT...)"
                     className="pl-8 h-9 text-xs"
                     data-testid="input-basket-ticker"
                   />
@@ -723,7 +723,7 @@ export function SimulatorTab({
                   ) : (
                     <Plus className="w-3.5 h-3.5" />
                   )}
-                  <span>Ajouter</span>
+                  <span>Add</span>
                 </Button>
               </form>
 
@@ -758,7 +758,7 @@ export function SimulatorTab({
 
             {allocations.length === 0 ? (
               <div className="py-10 text-center text-sm text-muted-foreground">
-                Entrez un Ticker ci-dessus ou sélectionnez des titres dans le Screener pour bâtir votre panier TSX.
+                Your basket is empty. Enter a ticker above or select stocks in the Screener tab to build your TSX portfolio.
               </div>
             ) : (
               <div className="space-y-2.5">
@@ -778,7 +778,7 @@ export function SimulatorTab({
                             href={getStockQuoteUrl(shortTicker)}
                             target="_blank"
                             rel="noopener noreferrer"
-                            title={`Ouvrir ${shortTicker} sur TMX Money`}
+                            title={`Open ${shortTicker} on TMX Money`}
                             className="inline-flex items-center gap-1 num text-xs font-semibold px-1.5 py-0.5 rounded bg-accent text-accent-foreground hover:bg-emerald-600 hover:text-white transition-colors"
                           >
                             <span>{shortTicker}</span>

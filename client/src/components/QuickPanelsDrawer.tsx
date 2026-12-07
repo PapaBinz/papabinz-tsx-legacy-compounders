@@ -163,10 +163,10 @@ export function QuickPanelsDrawer({
           <div>
             <h3 className="text-sm font-bold flex items-center gap-1.5 text-foreground">
               <Landmark className="w-4 h-4 text-teal-600 dark:text-teal-400" />
-              <span>Plus ancien FNB canadien &amp; Meilleurs Dividendes / RFG (100 % Canada)</span>
+              <span>Oldest Canadian ETF &amp; Best Dividend Yield / MER (100% Canada)</span>
             </h3>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Comparatif des FNB d&apos;actions canadiennes uniquement, classés par rendement en dividende net après frais (Dividende − RFG). À titre informatif seulement.
+              Comparison of 100% Canadian equity ETFs ranked by net dividend yield after fees (Yield minus MER). For informational purposes only.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -178,7 +178,7 @@ export function QuickPanelsDrawer({
                 onOpenEtfsTab();
               }}
             >
-              <span>Onglet Canadian ETFs</span>
+              <span>Canadian ETFs Tab</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Button>
             <Button
@@ -188,7 +188,7 @@ export function QuickPanelsDrawer({
               data-testid="btn-close-oldest-etf"
             >
               <X className="w-3.5 h-3.5" />
-              <span>Fermer</span>
+              <span>Close</span>
             </Button>
           </div>
         </div>
@@ -196,7 +196,7 @@ export function QuickPanelsDrawer({
         <CardContent className="p-4 space-y-4">
           {etfsLoading ? (
             <div className="p-6 text-center text-sm text-muted-foreground">
-              Chargement des FNB canadiens en direct...
+              Loading live Canadian ETFs...
             </div>
           ) : (
             <>
@@ -208,14 +208,14 @@ export function QuickPanelsDrawer({
                   >
                     <div className="flex items-center justify-between gap-2">
                       <Badge className="bg-amber-600 text-white border-0 text-[11px] font-semibold">
-                        Doyen absolu des FNB au Canada
+                        Oldest Canadian Equity ETF
                       </Badge>
                       <span className="font-mono text-xs font-bold text-amber-700 dark:text-amber-400">
-                        Lancé en {getInceptionYear(oldestEtf.inceptionDate)} (
+                        Launched {getInceptionYear(oldestEtf.inceptionDate)} (
                         {getInceptionYear(oldestEtf.inceptionDate)
                           ? currentYear - (getInceptionYear(oldestEtf.inceptionDate) as number)
                           : "—"}{" "}
-                        ans)
+                        yrs)
                       </span>
                     </div>
                     <div className="flex items-baseline justify-between gap-2">
@@ -223,7 +223,7 @@ export function QuickPanelsDrawer({
                         href={getEtfQuoteUrl(oldestEtf.shortTicker, oldestEtf.sourceUrl)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        title={`Ouvrir la fiche officielle de ${oldestEtf.shortTicker}`}
+                        title={`Open official fund page for ${oldestEtf.shortTicker}`}
                         className="min-w-0 group inline-flex items-baseline gap-1.5 hover:underline cursor-pointer"
                       >
                         <span className="font-mono font-bold text-base text-primary">
@@ -240,25 +240,25 @@ export function QuickPanelsDrawer({
                     </div>
                     <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                       <span>
-                        RFG (MER):{" "}
+                        MER:{" "}
                         <strong className="text-foreground num">
                           {oldestEtf.merPct !== null ? `${oldestEtf.merPct.toFixed(2)}%` : "—"}
                         </strong>
                       </span>
                       <span>
-                        Dividende:{" "}
+                        Yield:{" "}
                         <strong className="text-emerald-700 dark:text-emerald-400 num">
                           {formatPct(oldestEtf.effectiveYieldPct)}
                         </strong>
                       </span>
                       <span>
-                        Rendement 10A:{" "}
+                        10Y Return:{" "}
                         <strong className="text-foreground num">
-                          {oldestEtf.return10Y !== null ? `${formatPct(oldestEtf.return10Y, true)}/an` : "—"}
+                          {oldestEtf.return10Y !== null ? `${formatPct(oldestEtf.return10Y, true)}/yr` : "—"}
                         </strong>
                       </span>
                       <span>
-                        Fréquence:{" "}
+                        Frequency:{" "}
                         <strong className="text-foreground">{oldestEtf.distributionFrequency}</strong>
                       </span>
                     </div>
@@ -272,14 +272,14 @@ export function QuickPanelsDrawer({
                   >
                     <div className="flex items-center justify-between gap-2">
                       <Badge className="bg-emerald-600 text-white border-0 text-[11px] font-semibold">
-                        #1 Meilleur Dividende net après RFG
+                        #1 Best Net Dividend After MER
                       </Badge>
                       <span className="font-mono text-xs font-bold text-emerald-700 dark:text-emerald-400">
-                        Lancé en {getInceptionYear(bestNetDivEtf.inceptionDate)} (
+                        Launched {getInceptionYear(bestNetDivEtf.inceptionDate)} (
                         {getInceptionYear(bestNetDivEtf.inceptionDate)
                           ? currentYear - (getInceptionYear(bestNetDivEtf.inceptionDate) as number)
                           : "—"}{" "}
-                        ans)
+                        yrs)
                       </span>
                     </div>
                     <div className="flex items-baseline justify-between gap-2">
@@ -287,7 +287,7 @@ export function QuickPanelsDrawer({
                         href={getEtfQuoteUrl(bestNetDivEtf.shortTicker, bestNetDivEtf.sourceUrl)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        title={`Ouvrir la fiche officielle de ${bestNetDivEtf.shortTicker}`}
+                        title={`Open official fund page for ${bestNetDivEtf.shortTicker}`}
                         className="min-w-0 group inline-flex items-baseline gap-1.5 hover:underline cursor-pointer"
                       >
                         <span className="font-mono font-bold text-base text-primary">
@@ -304,19 +304,19 @@ export function QuickPanelsDrawer({
                     </div>
                     <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                       <span>
-                        Dividende:{" "}
+                        Yield:{" "}
                         <strong className="text-emerald-700 dark:text-emerald-400 num">
                           {formatPct(bestNetDivEtf.effectiveYieldPct)}
                         </strong>
                       </span>
                       <span>
-                        RFG (MER):{" "}
+                        MER:{" "}
                         <strong className="text-foreground num">
                           {bestNetDivEtf.merPct !== null ? `${bestNetDivEtf.merPct.toFixed(2)}%` : "—"}
                         </strong>
                       </span>
                       <span>
-                        Net (Div. − RFG):{" "}
+                        Net (Yield − MER):{" "}
                         <strong className="text-emerald-700 dark:text-emerald-400 num">
                           {(
                             (bestNetDivEtf.effectiveYieldPct ?? 0) -
@@ -326,7 +326,7 @@ export function QuickPanelsDrawer({
                         </strong>
                       </span>
                       <span>
-                        Fréquence:{" "}
+                        Frequency:{" "}
                         <strong className="text-foreground">
                           {bestNetDivEtf.distributionFrequency}
                         </strong>
@@ -340,15 +340,15 @@ export function QuickPanelsDrawer({
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b bg-muted/40 text-xs text-muted-foreground">
-                      <th className="text-left py-2 px-3 font-medium">Rang</th>
-                      <th className="text-left py-2 px-3 font-medium">FNB Canadien (TSX)</th>
-                      <th className="text-right py-2 px-3 font-medium">Lancement</th>
-                      <th className="text-right py-2 px-3 font-medium">Cours</th>
-                      <th className="text-right py-2 px-3 font-medium">Dividende</th>
-                      <th className="text-right py-2 px-3 font-medium">RFG (MER)</th>
-                      <th className="text-right py-2 px-3 font-medium">Div. net (−RFG)</th>
-                      <th className="text-right py-2 px-3 font-medium">10 ans</th>
-                      <th className="text-left py-2 px-3 font-medium">Fréquence</th>
+                      <th className="text-left py-2 px-3 font-medium">Rank</th>
+                      <th className="text-left py-2 px-3 font-medium">Canadian ETF (TSX)</th>
+                      <th className="text-right py-2 px-3 font-medium">Launched</th>
+                      <th className="text-right py-2 px-3 font-medium">Price</th>
+                      <th className="text-right py-2 px-3 font-medium">Yield</th>
+                      <th className="text-right py-2 px-3 font-medium">MER</th>
+                      <th className="text-right py-2 px-3 font-medium">Net Yield (−MER)</th>
+                      <th className="text-right py-2 px-3 font-medium">10Y</th>
+                      <th className="text-left py-2 px-3 font-medium">Frequency</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">
@@ -369,7 +369,7 @@ export function QuickPanelsDrawer({
                               href={getEtfQuoteUrl(etf.shortTicker, etf.sourceUrl)}
                               target="_blank"
                               rel="noopener noreferrer"
-                              title={`Ouvrir la fiche officielle de ${etf.shortTicker}`}
+                              title={`Open official fund page for ${etf.shortTicker}`}
                               className="group flex items-center gap-2 hover:underline cursor-pointer"
                             >
                               <span className="font-mono font-semibold text-xs px-1.5 py-0.5 rounded bg-teal-500/15 text-teal-700 dark:text-teal-300 group-hover:bg-teal-600 group-hover:text-white transition-colors">
@@ -388,7 +388,7 @@ export function QuickPanelsDrawer({
                             {yr ?? "—"}{" "}
                             {yr ? (
                               <span className="text-muted-foreground font-normal">
-                                ({currentYear - yr}a)
+                                ({currentYear - yr}y)
                               </span>
                             ) : null}
                           </td>
@@ -439,10 +439,10 @@ export function QuickPanelsDrawer({
           <div>
             <h3 className="text-sm font-bold flex items-center gap-1.5 text-foreground">
               <Crown className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-              <span>Action canadienne la plus ancienne &amp; la plus rentable (TSX)</span>
+              <span>Oldest &amp; Most Profitable Canadian Stock (TSX)</span>
             </h3>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Comparatif en direct des sociétés canadiennes fondées au XIXe siècle (avant 1900), classées selon leur rendement total annualisé sur 20 ans. À titre informatif seulement.
+              Live comparison of 19th-century Canadian companies (founded before 1900), ranked by annualized 20-year total return. For informational purposes only.
             </p>
           </div>
           <Button
@@ -452,12 +452,12 @@ export function QuickPanelsDrawer({
             data-testid="btn-close-oldest-profitable"
           >
             <X className="w-3.5 h-3.5" />
-            <span>Fermer</span>
+            <span>Close</span>
           </Button>
         </div>
 
         <CardContent className="p-4 space-y-4">
-          {/* Two-card spotlight: Champion Rentabilité XIXe + Doyenne absolue */}
+          {/* Two-card spotlight: Most Profitable 19th-Century + Oldest Ever */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {champion && (
               <div
@@ -466,10 +466,10 @@ export function QuickPanelsDrawer({
               >
                 <div className="flex items-center justify-between gap-2">
                   <Badge className="bg-emerald-600 text-white border-0 text-[11px] font-semibold">
-                    #1 Plus rentable (fondée avant 1900)
+                    #1 Most Profitable (Founded Before 1900)
                   </Badge>
                   <span className="font-mono text-xs font-bold text-emerald-700 dark:text-emerald-400">
-                    Fondée en {champion.foundedYear} ({currentYear - champion.foundedYear} ans)
+                    Founded {champion.foundedYear} ({currentYear - champion.foundedYear} yrs)
                   </span>
                 </div>
                 <div className="flex items-baseline justify-between gap-2">
@@ -477,7 +477,7 @@ export function QuickPanelsDrawer({
                     href={getStockQuoteUrl(champion.shortTicker)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    title={`Ouvrir ${champion.shortTicker} sur TMX Money`}
+                    title={`Open ${champion.shortTicker} on TMX Money`}
                     className="group inline-flex items-baseline gap-1.5 hover:underline cursor-pointer"
                   >
                     <span className="font-mono font-bold text-base text-primary">
@@ -492,17 +492,17 @@ export function QuickPanelsDrawer({
                 </div>
                 <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                   <span>
-                    Rendement 20A:{" "}
+                    20Y Return:{" "}
                     <strong className="text-emerald-700 dark:text-emerald-400 num">
-                      {formatPct(champion.estTotalReturn20Y, true)}/an
+                      {formatPct(champion.estTotalReturn20Y, true)}/yr
                     </strong>
                   </span>
                   <span>
-                    Dividende depuis:{" "}
+                    Dividends Since:{" "}
                     <strong className="text-foreground num">{champion.dividendPaidSince}</strong>
                   </span>
                   <span>
-                    Rendement div.:{" "}
+                    Div. Yield:{" "}
                     <strong className="text-foreground num">
                       {formatPct(champion.dividendYieldTTM)}
                     </strong>
@@ -515,7 +515,7 @@ export function QuickPanelsDrawer({
                     onClick={() => onSimulateSingleStock(champion.symbol)}
                   >
                     <Play className="w-3 h-3" />
-                    Simuler 25 ans
+                    Simulate 25Y
                   </Button>
                   <Button
                     size="sm"
@@ -523,7 +523,7 @@ export function QuickPanelsDrawer({
                     onClick={() => onInspectStock(champion.symbol)}
                   >
                     <Eye className="w-3 h-3" />
-                    Rapport 20 ans
+                    20Y Report
                   </Button>
                 </div>
               </div>
@@ -536,10 +536,10 @@ export function QuickPanelsDrawer({
               >
                 <div className="flex items-center justify-between gap-2">
                   <Badge className="bg-amber-600 text-white border-0 text-[11px] font-semibold">
-                    Doyenne absolue au Canada
+                    Oldest Public Company in Canada
                   </Badge>
                   <span className="font-mono text-xs font-bold text-amber-700 dark:text-amber-400">
-                    Fondée en {oldestEver.foundedYear} ({currentYear - oldestEver.foundedYear} ans)
+                    Founded {oldestEver.foundedYear} ({currentYear - oldestEver.foundedYear} yrs)
                   </span>
                 </div>
                 <div className="flex items-baseline justify-between gap-2">
@@ -547,7 +547,7 @@ export function QuickPanelsDrawer({
                     href={getStockQuoteUrl(oldestEver.shortTicker)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    title={`Ouvrir ${oldestEver.shortTicker} sur TMX Money`}
+                    title={`Open ${oldestEver.shortTicker} on TMX Money`}
                     className="group inline-flex items-baseline gap-1.5 hover:underline cursor-pointer"
                   >
                     <span className="font-mono font-bold text-base text-primary">
@@ -562,19 +562,19 @@ export function QuickPanelsDrawer({
                 </div>
                 <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                   <span>
-                    Dividende sans interruption depuis:{" "}
+                    Uninterrupted Dividends Since:{" "}
                     <strong className="text-amber-700 dark:text-amber-400 num">
-                      {oldestEver.dividendPaidSince} ({currentYear - oldestEver.dividendPaidSince} ans)
+                      {oldestEver.dividendPaidSince} ({currentYear - oldestEver.dividendPaidSince} yrs)
                     </strong>
                   </span>
                   <span>
-                    Rendement 20A:{" "}
+                    20Y Return:{" "}
                     <strong className="text-foreground num">
-                      {formatPct(oldestEver.estTotalReturn20Y, true)}/an
+                      {formatPct(oldestEver.estTotalReturn20Y, true)}/yr
                     </strong>
                   </span>
                   <span>
-                    Div.:{" "}
+                    Yield:{" "}
                     <strong className="text-foreground num">
                       {formatPct(oldestEver.dividendYieldTTM)}
                     </strong>
@@ -587,7 +587,7 @@ export function QuickPanelsDrawer({
                     onClick={() => onSimulateSingleStock(oldestEver.symbol)}
                   >
                     <Play className="w-3 h-3" />
-                    Simuler 25 ans
+                    Simulate 25Y
                   </Button>
                   <Button
                     size="sm"
@@ -595,7 +595,7 @@ export function QuickPanelsDrawer({
                     onClick={() => onInspectStock(oldestEver.symbol)}
                   >
                     <Eye className="w-3 h-3" />
-                    Rapport 20 ans
+                    20Y Report
                   </Button>
                 </div>
               </div>
@@ -607,13 +607,13 @@ export function QuickPanelsDrawer({
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b bg-muted/40 text-xs text-muted-foreground">
-                  <th className="text-left py-2 px-3 font-medium">Rang</th>
-                  <th className="text-left py-2 px-3 font-medium">Action TSX (XIXe siècle)</th>
-                  <th className="text-right py-2 px-3 font-medium">Fondée</th>
-                  <th className="text-right py-2 px-3 font-medium">Div. depuis</th>
-                  <th className="text-right py-2 px-3 font-medium">Cours</th>
-                  <th className="text-right py-2 px-3 font-medium">Dividende</th>
-                  <th className="text-right py-2 px-3 font-medium">Rendement 20A</th>
+                  <th className="text-left py-2 px-3 font-medium">Rank</th>
+                  <th className="text-left py-2 px-3 font-medium">TSX Stock (19th Century)</th>
+                  <th className="text-right py-2 px-3 font-medium">Founded</th>
+                  <th className="text-right py-2 px-3 font-medium">Div. Since</th>
+                  <th className="text-right py-2 px-3 font-medium">Price</th>
+                  <th className="text-right py-2 px-3 font-medium">Yield</th>
+                  <th className="text-right py-2 px-3 font-medium">20Y Return</th>
                   <th className="text-right py-2 px-3 font-medium">Actions</th>
                 </tr>
               </thead>
@@ -634,7 +634,7 @@ export function QuickPanelsDrawer({
                           href={getStockQuoteUrl(stock.shortTicker)}
                           target="_blank"
                           rel="noopener noreferrer"
-                          title={`Ouvrir ${stock.shortTicker} sur TMX Money`}
+                          title={`Open ${stock.shortTicker} on TMX Money`}
                           className="group flex items-center gap-2 hover:underline cursor-pointer"
                         >
                           <span className="font-mono font-semibold text-xs px-1.5 py-0.5 rounded bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
@@ -676,7 +676,7 @@ export function QuickPanelsDrawer({
                             variant="ghost"
                             className="h-7 px-2 text-xs"
                             onClick={() => onInspectStock(stock.symbol)}
-                            title="Rapport 20 ans"
+                            title="20Y Report"
                           >
                             <Eye className="w-3.5 h-3.5" />
                           </Button>
@@ -685,7 +685,7 @@ export function QuickPanelsDrawer({
                             variant="ghost"
                             className="h-7 px-2 text-xs"
                             onClick={() => onSimulateSingleStock(stock.symbol)}
-                            title="Simuler 25 ans"
+                            title="Simulate 25Y"
                           >
                             <Play className="w-3.5 h-3.5" />
                           </Button>
@@ -696,7 +696,7 @@ export function QuickPanelsDrawer({
                             onClick={() => onToggleBasket(stock.symbol)}
                           >
                             {isStockInBasket ? <Check className="w-3 h-3" /> : <Plus className="w-3 h-3" />}
-                            <span>{isStockInBasket ? "Ajouté" : "Ajouter"}</span>
+                            <span>{isStockInBasket ? "Added" : "Add"}</span>
                           </Button>
                         </div>
                       </td>
@@ -769,7 +769,7 @@ export function QuickPanelsDrawer({
                           href={getStockQuoteUrl(stock.shortTicker)}
                           target="_blank"
                           rel="noopener noreferrer"
-                          title={`Ouvrir ${stock.shortTicker} sur TMX Money`}
+                          title={`Open ${stock.shortTicker} on TMX Money`}
                           className="group flex items-center gap-2 hover:underline cursor-pointer"
                         >
                           <span className="font-mono font-semibold text-xs px-1.5 py-0.5 rounded bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
@@ -880,10 +880,10 @@ export function QuickPanelsDrawer({
           <div>
             <h3 className="text-sm font-bold flex items-center gap-1.5 text-foreground">
               <ShieldCheck className="w-4 h-4 text-sky-600 dark:text-sky-400" />
-              <span>Top 10 des actions canadiennes défensives (TSX)</span>
+              <span>Top 10 Canadian Defensive Stocks (TSX)</span>
             </h3>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Classées selon la résilience sectorielle (services publics, consommation de base, pipelines), le plus faible repli sur 20 ans et les années consécutives de hausse de dividende. À titre informatif seulement.
+              Ranked by sector resilience (utilities, consumer staples, pipelines), lowest 20-year historical drawdown, and consecutive dividend-growth streaks. For informational purposes only.
             </p>
           </div>
           <Button
@@ -893,7 +893,7 @@ export function QuickPanelsDrawer({
             data-testid="btn-close-top10-defensive"
           >
             <X className="w-3.5 h-3.5" />
-            <span>Fermer</span>
+            <span>Close</span>
           </Button>
         </div>
         <CardContent className="p-0">
@@ -901,14 +901,14 @@ export function QuickPanelsDrawer({
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b bg-muted/40 text-xs text-muted-foreground">
-                  <th className="text-left py-2 px-3 font-medium">Rang</th>
-                  <th className="text-left py-2 px-3 font-medium">Action TSX</th>
-                  <th className="text-right py-2 px-3 font-medium">Cours</th>
-                  <th className="text-right py-2 px-3 font-medium">Jour</th>
-                  <th className="text-right py-2 px-3 font-medium">Dividende / Mois</th>
-                  <th className="text-right py-2 px-3 font-medium">Hausses</th>
-                  <th className="text-right py-2 px-3 font-medium">Repli max 20A</th>
-                  <th className="text-right py-2 px-3 font-medium">Score Défensif</th>
+                  <th className="text-left py-2 px-3 font-medium">Rank</th>
+                  <th className="text-left py-2 px-3 font-medium">TSX Stock</th>
+                  <th className="text-right py-2 px-3 font-medium">Price</th>
+                  <th className="text-right py-2 px-3 font-medium">Today</th>
+                  <th className="text-right py-2 px-3 font-medium">Dividend / Months</th>
+                  <th className="text-right py-2 px-3 font-medium">Streak</th>
+                  <th className="text-right py-2 px-3 font-medium">20Y Max Drawdown</th>
+                  <th className="text-right py-2 px-3 font-medium">Defensive Score</th>
                   <th className="text-right py-2 px-3 font-medium">Actions</th>
                 </tr>
               </thead>
@@ -929,7 +929,7 @@ export function QuickPanelsDrawer({
                           href={getStockQuoteUrl(stock.shortTicker)}
                           target="_blank"
                           rel="noopener noreferrer"
-                          title={`Ouvrir ${stock.shortTicker} sur TMX Money`}
+                          title={`Open ${stock.shortTicker} on TMX Money`}
                           className="group flex items-center gap-2 hover:underline cursor-pointer"
                         >
                           <span className="font-mono font-semibold text-xs px-1.5 py-0.5 rounded bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
@@ -986,7 +986,7 @@ export function QuickPanelsDrawer({
                             variant="ghost"
                             className="h-7 px-2 text-xs"
                             onClick={() => onInspectStock(stock.symbol)}
-                            title="Rapport 20 ans"
+                            title="20Y Report"
                           >
                             <Eye className="w-3.5 h-3.5" />
                           </Button>
@@ -995,7 +995,7 @@ export function QuickPanelsDrawer({
                             variant="ghost"
                             className="h-7 px-2 text-xs"
                             onClick={() => onSimulateSingleStock(stock.symbol)}
-                            title="Simuler 25 ans CELI DRIP"
+                            title="Simulate 25Y TFSA DRIP"
                           >
                             <Play className="w-3.5 h-3.5" />
                           </Button>
@@ -1010,7 +1010,7 @@ export function QuickPanelsDrawer({
                             ) : (
                               <Plus className="w-3 h-3" />
                             )}
-                            <span>{isStockInBasket ? "Ajouté" : "Ajouter"}</span>
+                            <span>{isStockInBasket ? "Added" : "Add"}</span>
                           </Button>
                         </div>
                       </td>
@@ -1101,7 +1101,7 @@ export function QuickPanelsDrawer({
                         href={getEtfQuoteUrl(etf.shortTicker, etf.sourceUrl)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        title={`Ouvrir la fiche officielle de ${etf.shortTicker}`}
+                        title={`Open official fund page for ${etf.shortTicker}`}
                         className="group flex items-center gap-2 hover:underline cursor-pointer"
                       >
                         <span className="font-mono font-semibold text-xs px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-700 dark:text-rose-300 group-hover:bg-rose-600 group-hover:text-white transition-colors">

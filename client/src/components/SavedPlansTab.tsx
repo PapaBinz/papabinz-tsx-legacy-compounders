@@ -80,16 +80,16 @@ export function SavedPlansTab({ onLoadPlan }: SavedPlansTabProps) {
       const updated = await postExcludeSelf();
       if (updated) setStats(updated);
       toast({
-        title: "Mode Propriétaire activé",
+        title: "Owner Mode Enabled",
         description:
-          "Cet appareil est maintenant exclu du bouton Users Live et du compteur de visiteurs.",
+          "This device is now counted in Owner Live and excluded from Guest stats.",
       });
     } else {
       const updated = await postHeartbeat();
       if (updated) setStats(updated);
       toast({
-        title: "Mode Propriétaire désactivé",
-        description: "Cet appareil est de nouveau inclus dans les statistiques.",
+        title: "Owner Mode Disabled",
+        description: "This device is now counted in Guest stats.",
       });
     }
   };
@@ -97,12 +97,12 @@ export function SavedPlansTab({ onLoadPlan }: SavedPlansTabProps) {
   const handleDelete = (id: number) => {
     deleteLocalPlan(id);
     setPlans(getLocalPlans());
-    toast({ title: "Plan supprimé" });
+    toast({ title: "Plan deleted" });
   };
 
   return (
     <div className="space-y-4">
-      {/* Visitor Counter Card (excluding owner visits when Owner Mode is enabled) */}
+      {/* Visitor Counter Card */}
       <Card
         className="border-2 border-indigo-500/40 bg-card shadow-sm overflow-hidden"
         data-testid="card-visitor-counter"
@@ -111,15 +111,15 @@ export function SavedPlansTab({ onLoadPlan }: SavedPlansTabProps) {
           <div>
             <h3 className="text-sm font-bold flex items-center gap-1.5 text-foreground">
               <Users className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-              <span>Compteur de visiteurs — PapaBinZ</span>
+              <span>Visitor Counter — PapaBinZ</span>
               {ownerExcluded && (
                 <Badge className="bg-emerald-600 text-white border-0 text-[10px] font-semibold">
-                  Vos visites exclues
+                  Your Visits Excluded
                 </Badge>
               )}
             </h3>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Suivi anonyme des visiteurs en ligne et cumulés. Activez le Mode Propriétaire sur vos appareils pour voir uniquement les autres visiteurs.
+              Anonymous real-time and cumulative visitor tracking. Enable Owner Mode on your devices to separate Owner Live from external Guests.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -136,8 +136,8 @@ export function SavedPlansTab({ onLoadPlan }: SavedPlansTabProps) {
               <EyeOff className="w-3.5 h-3.5" />
               <span>
                 {ownerExcluded
-                  ? "Cet appareil est exclu (Actif)"
-                  : "Exclure mon appareil (Mode Propriétaire)"}
+                  ? "This Device Excluded (Owner Mode)"
+                  : "Exclude My Device (Owner Mode)"}
               </span>
             </Button>
             <Button
@@ -151,7 +151,7 @@ export function SavedPlansTab({ onLoadPlan }: SavedPlansTabProps) {
               <RefreshCw
                 className={`w-3.5 h-3.5 ${refreshingStats ? "animate-spin" : ""}`}
               />
-              <span>Actualiser</span>
+              <span>Refresh</span>
             </Button>
           </div>
         </div>
@@ -167,7 +167,7 @@ export function SavedPlansTab({ onLoadPlan }: SavedPlansTabProps) {
                 {stats.ownerLive}
               </div>
               <div className="text-[11px] text-muted-foreground mt-0.5">
-                {ownerExcluded ? "Inclut cet appareil" : "Appareils Propriétaire"}
+                {ownerExcluded ? "Includes this device" : "Owner devices online"}
               </div>
             </div>
 
@@ -180,12 +180,12 @@ export function SavedPlansTab({ onLoadPlan }: SavedPlansTabProps) {
                 {stats.guestLive}
               </div>
               <div className="text-[11px] text-muted-foreground mt-0.5">
-                En ligne maintenant
+                Online right now
               </div>
             </div>
 
             <div className="rounded-lg border bg-muted/30 px-3.5 py-2.5">
-              <div className="text-xs text-muted-foreground">Visiteurs uniques (Guests)</div>
+              <div className="text-xs text-muted-foreground">Unique Guests (Total)</div>
               <div
                 className="num text-2xl font-bold text-foreground mt-0.5"
                 data-testid="stat-unique-visitors"
@@ -193,12 +193,12 @@ export function SavedPlansTab({ onLoadPlan }: SavedPlansTabProps) {
                 {stats.uniqueVisitors}
               </div>
               <div className="text-[11px] text-muted-foreground mt-0.5">
-                {stats.totalVisits} visite{stats.totalVisits > 1 ? "s" : ""} cumulée{stats.totalVisits > 1 ? "s" : ""}
+                {stats.totalVisits} total visit{stats.totalVisits === 1 ? "" : "s"}
               </div>
             </div>
 
             <div className="rounded-lg border bg-muted/30 px-3.5 py-2.5">
-              <div className="text-xs text-muted-foreground">Guests aujourd&apos;hui</div>
+              <div className="text-xs text-muted-foreground">Guests Today</div>
               <div
                 className="num text-2xl font-bold text-foreground mt-0.5"
                 data-testid="stat-visits-today"
@@ -206,15 +206,15 @@ export function SavedPlansTab({ onLoadPlan }: SavedPlansTabProps) {
                 {stats.visitsToday}
               </div>
               <div className="text-[11px] text-muted-foreground mt-0.5">
-                Heure de Montréal / Toronto
+                Toronto / Montreal time
               </div>
             </div>
           </div>
 
           <p className="text-[11px] text-muted-foreground">
-            Astuce : vous pouvez aussi mettre en favori{" "}
+            Tip: Bookmark{" "}
             <span className="font-mono text-foreground">papabinz-tsx.pplx.app/?owner=1</span>{" "}
-            sur votre téléphone et votre ordinateur pour exclure automatiquement vos visites dès l&apos;ouverture.
+            on your phone and computer to automatically enable Owner Mode whenever you open the app.
           </p>
         </CardContent>
       </Card>
@@ -225,7 +225,7 @@ export function SavedPlansTab({ onLoadPlan }: SavedPlansTabProps) {
       >
         <Lock className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
         <span>
-          <strong>Stockage privé sur cet appareil uniquement :</strong> vos plans sauvegardés restent dans le navigateur de votre téléphone ou ordinateur. Aucun autre visiteur en ligne ne peut les voir ni les modifier.
+          <strong>Private storage on this device only:</strong> Your saved plans stay in your browser on your phone or computer. No other online visitor can see or edit them.
         </span>
       </div>
 
@@ -233,9 +233,9 @@ export function SavedPlansTab({ onLoadPlan }: SavedPlansTabProps) {
         <Card data-testid="empty-saved-plans">
           <CardContent className="py-16 text-center space-y-2">
             <BookmarkCheck className="w-8 h-8 mx-auto text-muted-foreground" />
-            <div className="text-sm font-medium">Aucun plan sauvegardé sur cet appareil</div>
+            <div className="text-sm font-medium">No saved plans on this device yet</div>
             <p className="text-xs text-muted-foreground max-w-md mx-auto">
-              Configurez votre panier TSX et votre cotisation mensuelle dans l&apos;onglet Simulator, puis cliquez sur Save Plan pour enregistrer vos stratégies en privé ici.
+              Build your TSX basket and monthly contribution in the Simulator tab, then click Save Plan to store your strategies privately here.
             </p>
           </CardContent>
         </Card>

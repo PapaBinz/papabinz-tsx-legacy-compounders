@@ -80,14 +80,14 @@ export function CanadaSearchPanel({ onClose }: CanadaSearchPanelProps) {
       );
       if (!res.ok) {
         setSelectedQuote(null);
-        setQuoteError(`Cours en direct introuvable sur TMX Money pour ${symbolOrTmx}.`);
+        setQuoteError(`Live quote not found on TMX Money for ${symbolOrTmx}.`);
       } else {
         const data = (await res.json()) as CanadianLiveQuote;
         setSelectedQuote(data);
       }
     } catch {
       setSelectedQuote(null);
-      setQuoteError("Erreur de connexion lors de la récupération du cours.");
+      setQuoteError("Connection error while loading live quote.");
     } finally {
       setLoadingQuote(false);
     }
@@ -144,10 +144,10 @@ export function CanadaSearchPanel({ onClose }: CanadaSearchPanelProps) {
             >
               <path d="M32 3l4.6 12.6 8.3-4.3-2.5 11.7 11.9-2.8-5.4 9.7 9.1 4.1-13.2 6.8 2.4 7.7-12.7-2.7.5 15.2h-6l.5-15.2-12.7 2.7 2.4-7.7L6 34l9.1-4.1-5.4-9.7 11.9 2.8-2.5-11.7 8.3 4.3L32 3z" />
             </svg>
-            <span>Recherche universelle — Toutes les actions &amp; FNB canadiens (TSX, TSXV, NEO, CSE)</span>
+            <span>Universal Search — All Canadian Stocks &amp; ETFs (TSX, TSXV, NEO, CSE)</span>
           </h3>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Tapez le symbole ou le nom de n&apos;importe quelle action canadienne existante, ancienne ou récente, pour consulter son cours en direct et sa fiche TMX Money. À titre informatif seulement.
+            Type the ticker or name of any Canadian stock or ETF, legacy or recent, to view its live quote and TMX Money page. For informational purposes only.
           </p>
         </div>
         <Button
@@ -157,7 +157,7 @@ export function CanadaSearchPanel({ onClose }: CanadaSearchPanelProps) {
           data-testid="btn-close-canada-search"
         >
           <X className="w-3.5 h-3.5" />
-          <span>Fermer</span>
+          <span>Close</span>
         </Button>
       </div>
 
@@ -168,7 +168,7 @@ export function CanadaSearchPanel({ onClose }: CanadaSearchPanelProps) {
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Écrivez le titre ou le symbole d'une action canadienne (ex: SHOP, RY, Bombardier, Air Canada, HHIC...)"
+              placeholder="Enter any Canadian stock or ETF ticker/name (e.g. SHOP, RY, Bombardier, Air Canada, HHIC...)"
               className="pl-9 h-10 text-sm"
               data-testid="input-canada-search"
             />
@@ -184,13 +184,13 @@ export function CanadaSearchPanel({ onClose }: CanadaSearchPanelProps) {
             ) : (
               <Search className="w-4 h-4" />
             )}
-            <span>Rechercher</span>
+            <span>Search</span>
           </Button>
         </form>
 
         {/* Quick-click Canadian stock & ETF examples */}
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs text-muted-foreground mr-1">Exemples rapides :</span>
+          <span className="text-xs text-muted-foreground mr-1">Quick examples:</span>
           {QUICK_EXAMPLES.map((sym) => (
             <button
               key={sym}
@@ -208,7 +208,7 @@ export function CanadaSearchPanel({ onClose }: CanadaSearchPanelProps) {
         {loadingQuote && (
           <div className="rounded-xl border p-4 flex items-center gap-2 text-xs text-muted-foreground">
             <Loader2 className="w-4 h-4 animate-spin text-red-600" />
-            <span>Chargement du cours en direct sur TMX Money...</span>
+            <span>Loading live quote from TMX Money...</span>
           </div>
         )}
 
@@ -232,12 +232,12 @@ export function CanadaSearchPanel({ onClose }: CanadaSearchPanelProps) {
                   <span className="font-bold text-base sm:text-lg">{selectedQuote.name}</span>
                 </div>
                 <div className="text-xs text-muted-foreground mt-1">
-                  Cours en direct via TMX Money ·{" "}
+                  Live quote via TMX Money ·{" "}
                   {selectedQuote.exDividendDate
-                    ? `Ex-dividende : ${formatShortDate(selectedQuote.exDividendDate)}`
-                    : "Données en temps réel"}
+                    ? `Ex-Dividend: ${formatShortDate(selectedQuote.exDividendDate)}`
+                    : "Real-time data"}
                   {selectedQuote.dividendPayDate
-                    ? ` · Paiement : ${formatShortDate(selectedQuote.dividendPayDate)}`
+                    ? ` · Pay Date: ${formatShortDate(selectedQuote.dividendPayDate)}`
                     : ""}
                 </div>
               </div>
@@ -262,7 +262,7 @@ export function CanadaSearchPanel({ onClose }: CanadaSearchPanelProps) {
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
               <div className="rounded-lg bg-card border px-2.5 py-2">
-                <div className="text-muted-foreground">Dividende</div>
+                <div className="text-muted-foreground">Dividend Yield</div>
                 <div className="num font-bold mt-0.5 text-emerald-700 dark:text-emerald-400">
                   {selectedQuote.dividendYield !== null
                     ? `${selectedQuote.dividendYield.toFixed(2)}%`
@@ -270,7 +270,7 @@ export function CanadaSearchPanel({ onClose }: CanadaSearchPanelProps) {
                 </div>
               </div>
               <div className="rounded-lg bg-card border px-2.5 py-2">
-                <div className="text-muted-foreground">Fourchette 52 sem.</div>
+                <div className="text-muted-foreground">52-Week Range</div>
                 <div className="num font-bold mt-0.5">
                   {selectedQuote.yearLow !== null && selectedQuote.yearHigh !== null
                     ? `${formatCAD(selectedQuote.yearLow, 2)} – ${formatCAD(selectedQuote.yearHigh, 2)}`
@@ -278,13 +278,13 @@ export function CanadaSearchPanel({ onClose }: CanadaSearchPanelProps) {
                 </div>
               </div>
               <div className="rounded-lg bg-card border px-2.5 py-2">
-                <div className="text-muted-foreground">Ratio C/B (P/E)</div>
+                <div className="text-muted-foreground">P/E Ratio</div>
                 <div className="num font-bold mt-0.5">
                   {selectedQuote.peRatio !== null ? selectedQuote.peRatio.toFixed(1) : "—"}
                 </div>
               </div>
               <div className="rounded-lg bg-card border px-2.5 py-2">
-                <div className="text-muted-foreground">Capitalisation</div>
+                <div className="text-muted-foreground">Market Cap</div>
                 <div className="num font-bold mt-0.5">
                   {formatCompactCap(selectedQuote.marketCap)}
                 </div>
@@ -299,7 +299,7 @@ export function CanadaSearchPanel({ onClose }: CanadaSearchPanelProps) {
                 className="inline-flex items-center gap-1.5 h-9 px-4 rounded-md bg-red-600 hover:bg-red-700 text-white text-xs font-semibold shadow-sm transition-colors"
                 data-testid="btn-open-tmx-live-quote"
               >
-                <span>Ouvrir {selectedQuote.tmxSymbol} sur TMX Money</span>
+                <span>Open {selectedQuote.tmxSymbol} on TMX Money</span>
                 <ExternalLink className="w-3.5 h-3.5" />
               </a>
             </div>
@@ -309,7 +309,7 @@ export function CanadaSearchPanel({ onClose }: CanadaSearchPanelProps) {
         {/* Search Results Table */}
         {hasSearched && !searching && results.length === 0 && (
           <div className="rounded-lg border p-4 text-center text-xs text-muted-foreground">
-            Aucun titre canadien trouvé pour « {query} ». Essayez un symbole TSX (ex. SHOP, RY, AC, BBD.B, CSU, XEQT) ou le nom de la société.
+            No Canadian securities found for &ldquo;{query}&rdquo;. Try a TSX symbol (e.g. SHOP, RY, AC, BBD.B, CSU, XEQT) or company name.
           </div>
         )}
 
@@ -318,9 +318,9 @@ export function CanadaSearchPanel({ onClose }: CanadaSearchPanelProps) {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b bg-muted/40 text-xs text-muted-foreground">
-                  <th className="text-left py-2 px-3 font-medium">Symbole</th>
-                  <th className="text-left py-2 px-3 font-medium">Entreprise / FNB canadien</th>
-                  <th className="text-left py-2 px-3 font-medium">Bourse</th>
+                  <th className="text-left py-2 px-3 font-medium">Ticker</th>
+                  <th className="text-left py-2 px-3 font-medium">Canadian Company / ETF</th>
+                  <th className="text-left py-2 px-3 font-medium">Exchange</th>
                   <th className="text-right py-2 px-3 font-medium">Actions</th>
                 </tr>
               </thead>
@@ -368,7 +368,7 @@ export function CanadaSearchPanel({ onClose }: CanadaSearchPanelProps) {
                           onClick={() => void fetchLiveQuote(item.tmxSymbol)}
                         >
                           <TrendingUp className="w-3.5 h-3.5" />
-                          <span>Cours en direct</span>
+                          <span>Live Quote</span>
                         </Button>
                         <a
                           href={item.tmxUrl}

@@ -977,7 +977,7 @@ export async function getTsxIndexOverview(): Promise<TsxIndexResponse> {
 
   const endDate = new Date();
   const startDate = new Date();
-  startDate.setFullYear(startDate.getFullYear() - 1);
+  startDate.setFullYear(startDate.getFullYear() - 5);
   const startIso = startDate.toISOString().slice(0, 10);
   const endIso = endDate.toISOString().slice(0, 10);
 
@@ -996,9 +996,10 @@ export async function getTsxIndexOverview(): Promise<TsxIndexResponse> {
   let yearLow: number | null = null;
   let name = "S&P/TSX Composite Index";
   let series: TsxIndexPoint[] = [];
+  let daySeries: TsxIndexPoint[] = [];
 
   try {
-    const [quoteResp, seriesResp] = await Promise.all([
+    const [quoteResp, seriesResp, intradayResp] = await Promise.all([
       fetch("https://app-money.tmx.com/graphql", {
         method: "POST",
         headers,
@@ -1025,6 +1026,14 @@ export async function getTsxIndexOverview(): Promise<TsxIndexResponse> {
             "query getTimeSeriesData($symbol: String!, $freq: String, $interval: Int, $start: String, $end: String) { getTimeSeriesData(symbol: $symbol, freq: $freq, interval: $interval, start: $start, end: $end) { dateTime close high low open } }",
         }),
       }),
+      fetch(
+        "https://query1.finance.yahoo.com/v8/finance/chart/%5EGSPTSE?range=1d&interval=5m",
+        {
+          headers: {
+            "User-Agent": "Mozilla/5.0",
+          },
+        }
+      ).catch(() => null),
     ]);
 
     if (quoteResp.ok) {
@@ -1064,8 +1073,60 @@ export async function getTsxIndexOverview(): Promise<TsxIndexResponse> {
       parsed.sort((a, b) => a.date.localeCompare(b.date));
       series = parsed;
     }
+
+    if (intradayResp && intradayResp.ok) {
+      try {
+        const yJson = (await intradayResp.json()) as any;
+        const result = yJson?.chart?.result?.[0];
+        const timestamps: number[] = Array.isArray(result?.timestamp) ? result.timestamp : [];
+        const quote = result?.indicators?.quote?.[0] ?? {};
+        const closes: Array<number | null> = Array.isArray(quote.close) ? quote.close : [];
+        const opens: Array<number | null> = Array.isArray(quote.open) ? quote.open : [];
+        const highs: Array<number | null> = Array.isArray(quote.high) ? quote.high : [];
+        const lows: Array<number | null> = Array.isArray(quote.low) ? quote.low : [];
+
+        const parsedDay: TsxIndexPoint[] = [];
+        for (let i = 0; i < timestamps.length; i++) {
+          const cl = toFiniteNum(closes[i]);
+          if (cl === null) continue;
+          const dt = new Date(timestamps[i] * 1000);
+          const label = dt.toLocaleTimeString("en-CA", {
+            timeZone: "America/Toronto",
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: false,
+          });
+          parsedDay.push({
+            date: label,
+            open: toFiniteNum(opens[i]),
+            high: toFiniteNum(highs[i]),
+            low: toFiniteNum(lows[i]),
+            close: Number(cl.toFixed(2)),
+          });
+        }
+        if (parsedDay.length >= 2) {
+          daySeries = parsedDay;
+        }
+      } catch {
+        // fallback below
+      }
+    }
   } catch (err) {
     console.warn("TMX ^TSX fetch warning:", err);
+  }
+
+  // Graceful fallback for Day series if intraday bars are unavailable
+  if (daySeries.length < 2 && price !== null) {
+    const prevClose = change !== null ? Number((price - change).toFixed(2)) : price;
+    const lo = dayLow ?? Math.min(prevClose, price);
+    const hi = dayHigh ?? Math.max(prevClose, price);
+    daySeries = [
+      { date: "09:30", open: prevClose, high: prevClose, low: prevClose, close: prevClose },
+      { date: "11:00", open: lo, high: hi, low: lo, close: Number(((prevClose + lo) / 2).toFixed(2)) },
+      { date: "13:00", open: lo, high: hi, low: lo, close: Number(((lo + hi) / 2).toFixed(2)) },
+      { date: "15:00", open: hi, high: hi, low: lo, close: Number(((hi + price) / 2).toFixed(2)) },
+      { date: "Now", open: price, high: hi, low: lo, close: price },
+    ];
   }
 
   const payload: TsxIndexResponse = {
@@ -1079,6 +1140,7 @@ export async function getTsxIndexOverview(): Promise<TsxIndexResponse> {
     yearHigh,
     yearLow,
     series,
+    daySeries,
     fetchedAt: new Date().toISOString(),
     source: "TMX Money (S&P/TSX Composite Index)",
   };

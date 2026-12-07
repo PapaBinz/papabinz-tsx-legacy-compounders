@@ -27,10 +27,10 @@ export function LiveUsersButton() {
         setIsOnline(true);
         if (showToast) {
           toast({
-            title: `Owner Live : ${data.ownerLive ?? 0} · Guest : ${data.guestLive ?? 0}`,
+            title: `Owner Live: ${data.ownerLive ?? 0} · Guest: ${data.guestLive ?? 0}`,
             description: excluded
-              ? "Votre appareil est compté dans Owner Live (exclu des Guests)."
-              : "Votre appareil est compté dans Guest. Activez le Mode Propriétaire dans Plans pour passer en Owner Live.",
+              ? "Your device is counted in Owner Live (excluded from Guest stats)."
+              : "Your device is counted in Guest. Enable Owner Mode in Plans to switch to Owner Live.",
           });
         }
       } else {
@@ -85,8 +85,8 @@ export function LiveUsersButton() {
         data-testid="btn-owner-live"
         title={
           ownerMode
-            ? "Owner Live : votre appareil est actif en Mode Propriétaire"
-            : "Owner Live : sessions Propriétaire actives en temps réel"
+            ? "Owner Live: your device is active in Owner Mode"
+            : "Owner Live: active Owner sessions in real time"
         }
         className={`inline-flex items-center gap-1.5 h-8 px-2.5 sm:px-3 rounded-full text-xs font-bold text-white shadow-sm cursor-pointer shrink-0 transition-transform hover:scale-105 active:scale-95 ${
           isOnline
@@ -118,7 +118,7 @@ export function LiveUsersButton() {
         type="button"
         onClick={() => void syncPresence(true)}
         data-testid="btn-guest-live"
-        title="Guest : visiteurs externes actifs en temps réel sur PapaBinZ"
+        title="Guest: external visitors active on PapaBinZ in real time"
         className={`inline-flex items-center gap-1.5 h-8 px-2.5 sm:px-3 rounded-full text-xs font-bold text-white shadow-sm cursor-pointer shrink-0 transition-transform hover:scale-105 active:scale-95 ${
           isOnline
             ? "bg-emerald-600 hover:bg-emerald-700 animate-pulse ring-2 ring-emerald-400/70 ring-offset-1 ring-offset-card"
