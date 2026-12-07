@@ -23,6 +23,7 @@ import {
   Landmark,
   Crown,
   Award,
+  Coins,
   Eye,
   Play,
   Plus,
@@ -38,6 +39,7 @@ export type QuickPanelType =
   | "defensive"
   | "top10-etfs"
   | "best-all-around-etf"
+  | "low-cost-long-run"
   | "oldest-profitable"
   | "oldest-etf"
   | "canada-search";
@@ -76,6 +78,35 @@ function computeDefensiveScore(stock: StockScreenerRow): number {
   const qualityPts = Math.min(15, ((stock.buffettScore ?? 50) / 100) * 15);
 
   return Math.round(Math.min(100, Math.max(0, sectorPts + drawdownPts + streakPts + qualityPts)));
+}
+
+function computeLowCostLongRunScore(stock: StockScreenerRow): number {
+  // 1. Accessible low share price (0-35 pts): rewards affordable CAD share prices
+  const price = stock.price ?? 120;
+  let pricePts = 8;
+  if (price <= 35) pricePts = 35;
+  else if (price <= 50) pricePts = 31;
+  else if (price <= 65) pricePts = 26;
+  else if (price <= 80) pricePts = 20;
+  else if (price <= 100) pricePts = 14;
+  else if (price <= 130) pricePts = 10;
+
+  // 2. Long-run history & compounding (0-35 pts): 20Y return + dividend streak + company heritage
+  const ret20 = stock.estTotalReturn20Y ?? stock.priceCagr20Y ?? 8;
+  const retPts = Math.max(0, Math.min(15, (ret20 / 15) * 15));
+  const streakPts = Math.min(12, (stock.consecutiveIncreaseYears / 30) * 12);
+  const ageYears = Math.max(0, new Date().getFullYear() - stock.foundedYear);
+  const heritagePts = Math.min(8, (ageYears / 100) * 8);
+
+  // 3. Valuation & income value (0-30 pts): fair/low P/E + yield + PapaBinZ Quality/Value score
+  const pe = stock.pe ?? 20;
+  const pePts = pe <= 14 ? 12 : pe <= 18 ? 9 : pe <= 22 ? 6 : 3;
+  const yieldPts = Math.min(8, ((stock.dividendYieldTTM ?? 0) / 5) * 8);
+  const qualityPts = Math.min(10, ((stock.buffettScore ?? 60) / 100) * 10);
+
+  return Math.round(
+    Math.min(100, Math.max(0, pricePts + retPts + streakPts + heritagePts + pePts + yieldPts + qualityPts))
+  );
 }
 
 function computeAllAroundEtfScore(etf: CanadianEtfRow): {
@@ -201,10 +232,243 @@ export function QuickPanelsDrawer({
       .sort((a, b) => b.score - a.score);
   }, [etfsData]);
 
+  // Best Low-Cost TSX Stocks with Good Long-Run History
+  const bestLowCostLongRun = useMemo(() => {
+    return [...stocks]
+      .filter((s) => s.price !== null)
+      .map((stock) => ({
+        stock,
+        score: computeLowCostLongRunScore(stock),
+        risk: computeStockRisk(stock),
+      }))
+      .sort((a, b) => {
+        if (b.score !== a.score) return b.score - a.score;
+        return (a.stock.price ?? 999) - (b.stock.price ?? 999);
+      })
+      .slice(0, 10);
+  }, [stocks]);
+
   if (activePanel === "none") return null;
 
   if (activePanel === "canada-search") {
     return <CanadaSearchPanel onClose={onClose} />;
+  }
+
+  if (activePanel === "low-cost-long-run") {
+    const champion = bestLowCostLongRun[0] ?? null;
+
+    return (
+      <Card
+        className="border-indigo-500/40 bg-gradient-to-br from-indigo-500/[0.06] via-card to-emerald-500/[0.04] shadow-md"
+        data-testid="panel-low-cost-long-run"
+      >
+        <CardContent className="p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-400">
+                <Coins className="w-4 h-4" />
+                <span>Best Low Cost Stocks with Good History Long Run (TSX)</span>
+              </div>
+              <p className="text-xs text-muted-foreground mt-1">
+                Affordable Canadian TSX shares combining lower per-share entry cost, fair P/E valuation, multi-decade heritage, and proven 20-year compounding history.
+              </p>
+              <RiskScaleLegend className="mt-2" />
+            </div>
+            <Button
+              size="icon"
+              variant="ghost"
+              className="h-8 w-8 shrink-0"
+              onClick={onClose}
+              aria-label="Close panel"
+              data-testid="btn-close-low-cost-long-run"
+            >
+              <X className="w-4 h-4" />
+            </Button>
+          </div>
+
+          {champion && (
+            <div
+              className="rounded-xl border border-indigo-500/35 bg-card p-4 shadow-sm space-y-3"
+              data-testid={`low-cost-champion-${champion.stock.shortTicker}`}
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge className="bg-indigo-600 text-white border-0 text-[11px] font-bold">
+                      #1 BEST LOW-COST LONG-RUN PICK
+                    </Badge>
+                    <RiskBadge risk={champion.risk} />
+                    <Badge variant="outline" className="num text-[11px] font-semibold">
+                      Low-Cost Long-Run Score {champion.score}/100
+                    </Badge>
+                  </div>
+                  <a
+                    href={getStockQuoteUrl(champion.stock.shortTicker)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="group inline-flex items-center gap-2 text-lg sm:text-xl font-bold hover:text-primary hover:underline pt-0.5"
+                  >
+                    <span className="num text-indigo-700 dark:text-indigo-400">
+                      {champion.stock.shortTicker}
+                    </span>
+                    <span>{champion.stock.name}</span>
+                    <ExternalLink className="w-4 h-4 text-muted-foreground group-hover:text-primary shrink-0" />
+                  </a>
+                  <div className="text-xs text-muted-foreground">
+                    {champion.stock.sector} · Est. {champion.stock.foundedYear} ·{" "}
+                    {champion.stock.consecutiveIncreaseYears} yrs dividend raises ·{" "}
+                    {champion.stock.dividendFrequency} ({champion.stock.dividendPayMonths})
+                  </div>
+                </div>
+                <div className="text-right">
+                  <div className="text-[11px] text-muted-foreground">Share Price (CAD)</div>
+                  <div className="num text-2xl font-bold text-indigo-700 dark:text-indigo-400">
+                    {formatCAD(champion.stock.price, 2)}
+                  </div>
+                  <div className="num text-xs text-muted-foreground">
+                    P/E {champion.stock.pe !== null ? `${champion.stock.pe.toFixed(1)}x` : "—"} · Yield{" "}
+                    {formatPct(champion.stock.dividendYieldTTM)}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t">
+                <div className="flex flex-wrap items-center gap-4 text-xs">
+                  <span>
+                    20Y Return Proxy:{" "}
+                    <strong className="num text-emerald-600 dark:text-emerald-400">
+                      {formatPct(champion.stock.estTotalReturn20Y, true)}/yr
+                    </strong>
+                  </span>
+                  <span>
+                    5Y Div Growth:{" "}
+                    <strong className="num">{formatPct(champion.stock.dpsCagr5Y, true)}</strong>
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 text-xs gap-1"
+                    onClick={() => onInspectStock(champion.stock.symbol)}
+                  >
+                    <Eye className="w-3.5 h-3.5" /> Inspect
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 text-xs gap-1"
+                    onClick={() => onSimulateSingleStock(champion.stock.symbol)}
+                  >
+                    <Play className="w-3.5 h-3.5" /> 25Y Sim
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={basketSymbols.includes(champion.stock.symbol) ? "default" : "secondary"}
+                    className="h-7 text-xs gap-1"
+                    onClick={() => onToggleBasket(champion.stock.symbol)}
+                  >
+                    {basketSymbols.includes(champion.stock.symbol) ? (
+                      <>
+                        <Check className="w-3.5 h-3.5" /> In Basket
+                      </>
+                    ) : (
+                      <>
+                        <Plus className="w-3.5 h-3.5" /> Basket
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Top 10 Low-Cost Long-Run Table */}
+          <div className="overflow-x-auto rounded-lg border bg-card">
+            <table className="w-full text-sm">
+              <thead className="bg-muted/50 text-xs text-muted-foreground border-b">
+                <tr>
+                  <th className="text-left py-2 px-3 font-medium">Rank</th>
+                  <th className="text-left py-2 px-3 font-medium">TSX Stock &amp; Risk</th>
+                  <th className="text-right py-2 px-3 font-medium">Price</th>
+                  <th className="text-right py-2 px-3 font-medium">P/E</th>
+                  <th className="text-right py-2 px-3 font-medium">Yield</th>
+                  <th className="text-right py-2 px-3 font-medium">20Y Return</th>
+                  <th className="text-right py-2 px-3 font-medium">History</th>
+                  <th className="text-right py-2 px-3 font-medium">Score</th>
+                  <th className="text-right py-2 px-3 font-medium">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {bestLowCostLongRun.map(({ stock, score, risk }, idx) => {
+                  const inBasket = basketSymbols.includes(stock.symbol);
+                  return (
+                    <tr
+                      key={stock.symbol}
+                      className="hover:bg-muted/30 transition-colors"
+                      data-testid={`row-low-cost-${stock.shortTicker}`}
+                    >
+                      <td className="py-2.5 px-3 font-mono font-bold text-xs text-indigo-700 dark:text-indigo-400">
+                        #{idx + 1}
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <a
+                            href={getStockQuoteUrl(stock.shortTicker)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="group inline-flex items-center gap-1.5 hover:underline"
+                          >
+                            <span className="font-mono font-bold text-xs px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 group-hover:bg-indigo-600 group-hover:text-white transition-colors">
+                              {stock.shortTicker}
+                            </span>
+                            <span className="font-medium truncate max-w-[180px] group-hover:text-primary">
+                              {stock.name}
+                            </span>
+                            <ExternalLink className="w-3 h-3 text-muted-foreground shrink-0" />
+                          </a>
+                          <RiskBadge risk={risk} compact />
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3 text-right num font-bold text-indigo-700 dark:text-indigo-400">
+                        {formatCAD(stock.price, 2)}
+                      </td>
+                      <td className="py-2.5 px-3 text-right num text-xs">
+                        {stock.pe !== null ? `${stock.pe.toFixed(1)}x` : "—"}
+                      </td>
+                      <td className="py-2.5 px-3 text-right num text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                        {formatPct(stock.dividendYieldTTM)}
+                      </td>
+                      <td className="py-2.5 px-3 text-right num text-xs font-semibold">
+                        {formatPct(stock.estTotalReturn20Y, true)}
+                      </td>
+                      <td className="py-2.5 px-3 text-right num text-xs text-muted-foreground whitespace-nowrap">
+                        Est. {stock.foundedYear} · {stock.consecutiveIncreaseYears}y
+                      </td>
+                      <td className="py-2.5 px-3 text-right">
+                        <Badge className="num text-xs bg-indigo-600 text-white border-0">
+                          {score}/100
+                        </Badge>
+                      </td>
+                      <td className="py-2.5 px-3 text-right">
+                        <Button
+                          size="sm"
+                          variant={inBasket ? "default" : "outline"}
+                          className="h-7 px-2 text-xs"
+                          onClick={() => onToggleBasket(stock.symbol)}
+                        >
+                          {inBasket ? "In Basket" : "+ Basket"}
+                        </Button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </CardContent>
+      </Card>
+    );
   }
 
   if (activePanel === "best-all-around-etf") {

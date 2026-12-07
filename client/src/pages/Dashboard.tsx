@@ -67,6 +67,7 @@ import {
   Calendar,
   ChevronDown,
   ChevronUp,
+  Coins,
   Plus,
   Loader2,
   X,
@@ -657,6 +658,24 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                 <Award className="w-3.5 h-3.5" />
                 <span>Best All-Around ETF</span>
                 {quickPanel === "best-all-around-etf" ? (
+                  <ChevronUp className="w-3.5 h-3.5" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5" />
+                )}
+              </Button>
+              <Button
+                size="sm"
+                className={`h-8 px-2.5 text-xs font-semibold gap-1 bg-indigo-600 hover:bg-indigo-700 text-white border-0 shadow-sm ${
+                  quickPanel === "low-cost-long-run"
+                    ? "ring-2 ring-offset-2 ring-indigo-500"
+                    : ""
+                }`}
+                onClick={() => handleToggleQuickPanel("low-cost-long-run")}
+                data-testid="btn-toggle-low-cost-long-run"
+              >
+                <Coins className="w-3.5 h-3.5" />
+                <span>Best Low Cost Stocks with good history long run</span>
+                {quickPanel === "low-cost-long-run" ? (
                   <ChevronUp className="w-3.5 h-3.5" />
                 ) : (
                   <ChevronDown className="w-3.5 h-3.5" />
