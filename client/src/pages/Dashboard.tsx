@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type {
   UniverseResponse,
@@ -7,6 +7,11 @@ import type {
   SavedPlan,
 } from "@shared/schema";
 import { apiRequest } from "@/lib/queryClient";
+import {
+  searchCanadianTickers,
+  fetchCustomCanadianStock,
+  type CanadianSearchSuggestion,
+} from "@/lib/customTicker";
 import {
   formatCAD,
   formatPct,
@@ -61,6 +66,9 @@ import {
   Calendar,
   ChevronDown,
   ChevronUp,
+  Plus,
+  Loader2,
+  X,
 } from "lucide-react";
 
 const SECTORS = [
@@ -71,6 +79,7 @@ const SECTORS = [
   "Industrials & Rail",
   "Consumer Staples",
   "Information Services",
+  "Custom Canadian",
 ] as const;
 
 type SortKey =
@@ -120,6 +129,12 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [inspectSymbol, setInspectSymbol] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
+
+  // Screener custom Canadian stock/ETF lookup state
+  const [screenerTickerInput, setScreenerTickerInput] = useState("");
+  const [addingScreenerTicker, setAddingScreenerTicker] = useState(false);
+  const [screenerSuggestions, setScreenerSuggestions] = useState<CanadianSearchSuggestion[]>([]);
+  const [showScreenerSuggestions, setShowScreenerSuggestions] = useState(false);
 
   // Shared active basket & simulator state
   const [allocations, setAllocations] = useState<BasketAllocation[]>(INITIAL_BASKET);
@@ -181,7 +196,7 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
     setActiveTab("simulator");
     const stock = (data?.stocks ?? []).find((s) => s.symbol === symbol);
     toast({
-      title: `Single-stock 25Y CELI simulation`,
+      title: `Single-stock 25Y TFSA simulation`,
       description: `Loaded ${stock?.name ?? symbol} at 100% weight with tax-free DRIP.`,
     });
   };
@@ -212,16 +227,90 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
 
   const allSimulatorStocks = useMemo(() => {
     const map = new Map<string, StockScreenerRow>();
-    for (const s of stocks) map.set(s.symbol, s);
-    for (const c of customStocks) {
-      if (!map.has(c.symbol)) map.set(c.symbol, c);
+    for (const c of customStocks) map.set(c.symbol, c);
+    for (const s of stocks) {
+      if (!map.has(s.symbol)) map.set(s.symbol, s);
     }
     return Array.from(map.values());
   }, [stocks, customStocks]);
 
+  useEffect(() => {
+    const q = screenerTickerInput.trim();
+    if (!q) {
+      setScreenerSuggestions([]);
+      return;
+    }
+    const timer = window.setTimeout(async () => {
+      const results = await searchCanadianTickers(q, allSimulatorStocks);
+      setScreenerSuggestions(results);
+    }, 200);
+    return () => window.clearTimeout(timer);
+  }, [screenerTickerInput, allSimulatorStocks]);
+
+  const handleAddScreenerTicker = async (rawSymbol?: string) => {
+    const cleaned = (rawSymbol ?? screenerTickerInput).trim().toUpperCase();
+    if (!cleaned) return;
+
+    const bare = cleaned.replace(/\.(TO|V|NE|CN)$/i, "");
+    const existing = allSimulatorStocks.find(
+      (s) =>
+        s.symbol.toUpperCase() === cleaned ||
+        s.shortTicker.toUpperCase() === bare ||
+        s.symbol.toUpperCase() === `${bare}.TO`
+    );
+
+    if (existing) {
+      setSectorFilter("All");
+      setMinYield("0");
+      setSearchQuery(existing.shortTicker);
+      setCurrentPage(1);
+      setScreenerTickerInput("");
+      setShowScreenerSuggestions(false);
+      toast({
+        title: `${existing.shortTicker} is already in the Screener`,
+        description: `Filtered Screener to ${existing.name}. Check its box to add it to your Simulator Basket.`,
+      });
+      return;
+    }
+
+    setAddingScreenerTicker(true);
+    try {
+      const customRow = await fetchCustomCanadianStock(bare);
+      setCustomStocks((prev) =>
+        prev.some((s) => s.symbol === customRow.symbol) ? prev : [customRow, ...prev]
+      );
+      setSectorFilter("All");
+      setMinYield("0");
+      setSearchQuery("");
+      setCurrentPage(1);
+      setScreenerTickerInput("");
+      setShowScreenerSuggestions(false);
+      toast({
+        title: `${customRow.shortTicker} added to Screener`,
+        description: `${customRow.name}${
+          customRow.price !== null ? ` · ${formatCAD(customRow.price)}` : ""
+        }. Check its box to include it in the Simulator.`,
+      });
+    } catch {
+      toast({
+        title: `Ticker "${cleaned}" not found`,
+        description:
+          "Enter any valid Canadian TSX, TSXV, or Cboe ticker (e.g. SHOP, ZEB, XEQT, VDY, HHIC, AC).",
+        variant: "destructive",
+      });
+    } finally {
+      setAddingScreenerTicker(false);
+    }
+  };
+
+  const handleRemoveCustomStock = (symbol: string) => {
+    setCustomStocks((prev) => prev.filter((s) => s.symbol !== symbol));
+    setAllocations((prev) => prev.filter((a) => a.symbol !== symbol));
+  };
+
   const handleAddCustomStock = (customStock: StockScreenerRow) => {
     setCustomStocks((prev) =>
-      prev.some((s) => s.symbol === customStock.symbol) ? prev : [...prev, customStock]
+      prev.some((s) => s.symbol === customStock.symbol) ? prev : [customStock, ...prev]
     );
     setAllocations((prev) => {
       if (prev.some((a) => a.symbol === customStock.symbol)) return prev;
@@ -241,7 +330,7 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
     const minY = Number(minYield) || 0;
     const q = searchQuery.trim().toLowerCase();
 
-    return stocks
+    return allSimulatorStocks
       .filter((s) => {
         if (sectorFilter !== "All" && s.sector !== sectorFilter) return false;
         if (minY > 0 && (s.dividendYieldTTM ?? 0) < minY) return false;
@@ -256,6 +345,12 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
         return true;
       })
       .sort((a, b) => {
+        // Keep user-added custom Canadian stocks/ETFs visible at the top when on default sort
+        if (sortKey === "buffettScore" && !sortAsc) {
+          const aCustom = a.dividendKingOrAristocrat === "Custom TSX / ETF" ? 1 : 0;
+          const bCustom = b.dividendKingOrAristocrat === "Custom TSX / ETF" ? 1 : 0;
+          if (aCustom !== bCustom) return bCustom - aCustom;
+        }
         if (sortKey === "exDividendDate") {
           if (!sortAsc) {
             const aUp = a.exDividendIsUpcoming ? 0 : 1;
@@ -278,7 +373,7 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
         const bv = b[sortKey] ?? -999;
         return sortAsc ? Number(av) - Number(bv) : Number(bv) - Number(av);
       });
-  }, [stocks, sectorFilter, searchQuery, minYield, sortKey, sortAsc]);
+  }, [allSimulatorStocks, sectorFilter, searchQuery, minYield, sortKey, sortAsc]);
 
   const totalPages = Math.max(1, Math.ceil(filteredStocks.length / pageSize));
   const safePage = Math.min(currentPage, totalPages);
@@ -572,9 +667,9 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                 title="Search all Canadian stocks and ETFs (legacy and recent)"
                 aria-label="Search all Canadian stocks and ETFs"
                 data-testid="btn-maple-canada-search"
-                className={`relative w-[58px] h-[58px] flex items-center justify-center cursor-pointer shrink-0 transition-transform hover:scale-110 active:scale-95 focus:outline-none ${
+                className={`relative z-10 mx-4 sm:mx-6 w-[58px] h-[58px] flex items-center justify-center cursor-pointer shrink-0 transition-transform hover:scale-105 active:scale-95 focus:outline-none ${
                   quickPanel === "canada-search"
-                    ? "scale-110 drop-shadow-[0_0_12px_rgba(220,38,38,0.85)]"
+                    ? "scale-105 drop-shadow-[0_0_12px_rgba(220,38,38,0.85)]"
                     : "drop-shadow-[0_3px_6px_rgba(220,38,38,0.45)]"
                 }`}
               >
@@ -602,7 +697,7 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                 title="Oldest Canadian Equity ETF and best Dividend Yield / MER (TSX)"
                 aria-label="Oldest Canadian Equity ETF and best Dividend Yield / MER"
                 data-testid="btn-oldest-etf-round"
-                className={`xl:ml-auto w-[58px] h-[58px] rounded-full btn-multicolor-flash text-white font-extrabold flex flex-col items-center justify-center leading-tight border-2 border-white/85 cursor-pointer shrink-0 transition-transform hover:scale-105 active:scale-95 ${
+                className={`ml-2 xl:ml-auto w-[58px] h-[58px] rounded-full btn-multicolor-flash text-white font-extrabold flex flex-col items-center justify-center leading-tight border-2 border-white/85 cursor-pointer shrink-0 transition-transform hover:scale-105 active:scale-95 ${
                   quickPanel === "oldest-etf"
                     ? "ring-4 ring-offset-2 ring-teal-400 scale-105"
                     : ""
@@ -737,14 +832,94 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
               </div>
             )}
 
-            {/* Filters Bar */}
+            {/* Filters Bar + Add Any Canadian Stock / ETF */}
             <Card>
               <CardContent className="p-4 space-y-3">
+                {/* Add Any Canadian Stock or ETF to Screener & Simulator */}
+                <div className="pb-3 border-b space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-foreground">
+                      Add Any Canadian Stock or ETF (TSX · TSXV · Cboe)
+                    </span>
+                    <span className="text-[11px] text-muted-foreground">
+                      Screen any Canadian security live and check its box to send it to the Simulator
+                    </span>
+                  </div>
+                  <div className="relative">
+                    <div className="flex gap-2">
+                      <div className="relative flex-1">
+                        <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                          value={screenerTickerInput}
+                          onChange={(e) => {
+                            setScreenerTickerInput(e.target.value);
+                            setShowScreenerSuggestions(true);
+                          }}
+                          onFocus={() => setShowScreenerSuggestions(true)}
+                          onBlur={() => {
+                            window.setTimeout(() => setShowScreenerSuggestions(false), 180);
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              handleAddScreenerTicker();
+                            }
+                          }}
+                          placeholder="Add any Canadian stock or ETF (e.g. SHOP, ZEB, XEQT, VDY, HHIC, AC, CASH)..."
+                          className="pl-9 h-9 text-sm"
+                          data-testid="input-screener-any-canadian"
+                        />
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="h-9 px-3 gap-1.5 shrink-0"
+                        onClick={() => handleAddScreenerTicker()}
+                        disabled={addingScreenerTicker || !screenerTickerInput.trim()}
+                        data-testid="btn-screener-add-canadian"
+                      >
+                        {addingScreenerTicker ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Plus className="w-3.5 h-3.5" />
+                        )}
+                        Add to Screener
+                      </Button>
+                    </div>
+
+                    {showScreenerSuggestions && screenerSuggestions.length > 0 && (
+                      <div className="absolute left-0 right-0 top-full mt-1 z-30 rounded-md border bg-popover shadow-lg max-h-60 overflow-y-auto divide-y">
+                        {screenerSuggestions.map((m) => (
+                          <button
+                            key={`${m.symbol}-${m.exchange}`}
+                            type="button"
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              handleAddScreenerTicker(m.shortTicker);
+                            }}
+                            className="w-full px-3 py-2 text-left hover:bg-accent/60 flex items-center justify-between gap-2 text-xs"
+                          >
+                            <div className="min-w-0 flex items-center gap-2">
+                              <span className="num font-bold text-primary shrink-0">
+                                {m.shortTicker}
+                              </span>
+                              <span className="truncate text-foreground">{m.name}</span>
+                            </div>
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground shrink-0">
+                              {m.exchange}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
                 <div className="flex flex-wrap items-center gap-3">
                   <div className="relative flex-1 min-w-[200px]">
                     <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                     <Input
-                      placeholder="Filter by ticker, company, or sector..."
+                      placeholder="Filter Screener table by ticker, company, or sector..."
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       className="pl-9 h-9 text-sm"
@@ -981,11 +1156,22 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                                 <ExternalLink className="w-3 h-3 text-muted-foreground group-hover:text-primary shrink-0" />
                               </a>
                               <div className="text-xs text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2">
-                                <span>{stock.sector}</span>
-                                <span>·</span>
-                                <span>Est. {stock.foundedYear}</span>
-                                <span>·</span>
-                                <span>{stock.consecutiveIncreaseYears}y raises</span>
+                                {stock.dividendKingOrAristocrat === "Custom TSX / ETF" ? (
+                                  <Badge
+                                    variant="secondary"
+                                    className="text-[10px] px-1.5 py-0 h-4 bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300"
+                                  >
+                                    Custom TSX / ETF
+                                  </Badge>
+                                ) : (
+                                  <>
+                                    <span>{stock.sector}</span>
+                                    <span>·</span>
+                                    <span>Est. {stock.foundedYear}</span>
+                                    <span>·</span>
+                                    <span>{stock.consecutiveIncreaseYears}y raises</span>
+                                  </>
+                                )}
                               </div>
                             </td>
                             <td className="px-3 py-3 text-right whitespace-nowrap">
@@ -1063,16 +1249,40 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                               </div>
                             </td>
                             <td className="px-3 py-3 text-right">
-                              <Button
-                                size="icon"
-                                variant="ghost"
-                                className="h-8 w-8"
-                                onClick={() => setInspectSymbol(stock.symbol)}
-                                aria-label={`Inspect ${stock.name}`}
-                                data-testid={`button-inspect-${stock.shortTicker}`}
-                              >
-                                <Eye className="w-4 h-4" />
-                              </Button>
+                              {stock.dividendKingOrAristocrat === "Custom TSX / ETF" ? (
+                                <div className="inline-flex items-center gap-1">
+                                  <a
+                                    href={getStockQuoteUrl(stock.shortTicker)}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    title={`Open ${stock.shortTicker} on TMX Money`}
+                                    className="inline-flex items-center justify-center h-8 w-8 rounded-md hover:bg-accent text-muted-foreground hover:text-primary"
+                                  >
+                                    <ExternalLink className="w-4 h-4" />
+                                  </a>
+                                  <Button
+                                    size="icon"
+                                    variant="ghost"
+                                    className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                                    onClick={() => handleRemoveCustomStock(stock.symbol)}
+                                    aria-label={`Remove ${stock.name}`}
+                                    data-testid={`button-remove-custom-${stock.shortTicker}`}
+                                  >
+                                    <X className="w-4 h-4" />
+                                  </Button>
+                                </div>
+                              ) : (
+                                <Button
+                                  size="icon"
+                                  variant="ghost"
+                                  className="h-8 w-8"
+                                  onClick={() => setInspectSymbol(stock.symbol)}
+                                  aria-label={`Inspect ${stock.name}`}
+                                  data-testid={`button-inspect-${stock.shortTicker}`}
+                                >
+                                  <Eye className="w-4 h-4" />
+                                </Button>
+                              )}
                             </td>
                           </tr>
                         );

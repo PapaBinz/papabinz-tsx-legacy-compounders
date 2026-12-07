@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { StockScreenerRow, BasketAllocation } from "@shared/schema";
 import { API_BASE } from "@/lib/presence";
+import { fetchCustomCanadianStock } from "@/lib/customTicker";
 import { getStockQuoteUrl } from "@/lib/quoteLinks";
 import {
   computePortfolioAssumptions,
@@ -210,19 +211,11 @@ export function SimulatorTab({
     // Fetch live quote for any Canadian stock or ETF
     setAddingTicker(true);
     try {
-      const res = await fetch(
-        `${API_BASE}/api/canadian-quote/${encodeURIComponent(bare)}`
-      );
-      if (!res.ok) {
-        throw new Error("Ticker not found");
-      }
-      const q = await res.json();
-      const shortTicker = (q.tmxSymbol || bare).toUpperCase();
-      const symbol = shortTicker.includes(".") && /\.(TO|V|NE|CN)$/i.test(shortTicker)
-        ? shortTicker
-        : `${shortTicker}.TO`;
+      const customRow = await fetchCustomCanadianStock(bare);
+      const { symbol, shortTicker, price } = customRow;
+      const yieldPct = customRow.dividendYieldTTM ?? 0;
 
-      if (allocations.some((a) => a.symbol.toUpperCase() === symbol)) {
+      if (allocations.some((a) => a.symbol.toUpperCase() === symbol.toUpperCase())) {
         toast({
           title: `${shortTicker} is already in your Basket`,
         });
@@ -230,65 +223,6 @@ export function SimulatorTab({
         setShowSuggestions(false);
         return;
       }
-
-      const yieldPct =
-        typeof q.dividendYield === "number" && Number.isFinite(q.dividendYield)
-          ? q.dividendYield
-          : 0;
-      const price = typeof q.price === "number" ? q.price : null;
-      const estAnnualDiv =
-        price !== null && yieldPct > 0 ? Number(((price * yieldPct) / 100).toFixed(2)) : null;
-
-      const customRow: StockScreenerRow = {
-        symbol,
-        shortTicker,
-        name: q.name || shortTicker,
-        sector: "Financials",
-        foundedYear: new Date().getFullYear(),
-        dividendPaidSince: new Date().getFullYear(),
-        consecutiveIncreaseYears: 0,
-        dividendKingOrAristocrat: "Modern Compounder",
-        dividendFrequency: "Quarterly",
-        dividendPayMonths: "Variable",
-        moatSummary: "Canadian security added manually by user.",
-        fiftyYearThesis: "Custom ticker added to the simulation basket.",
-        price,
-        currency: q.dividendCurrency || "CAD",
-        change: q.change ?? null,
-        changesPercentage: q.changesPercentage ?? null,
-        marketCap: q.marketCap ?? null,
-        pe: q.peRatio ?? null,
-        eps: null,
-        dividendYieldTTM: yieldPct,
-        estDividendPerPayout: q.dividendAmount ?? null,
-        estAnnualDividend: estAnnualDiv,
-        declaredDividendAmount: q.dividendAmount ?? null,
-        declaredDividendCurrency: q.dividendCurrency ?? "CAD",
-        exDividendDate: q.exDividendDate ?? null,
-        exDividendIsUpcoming: false,
-        dividendPayDate: q.dividendPayDate ?? null,
-        yearLow: q.yearLow ?? null,
-        yearHigh: q.yearHigh ?? null,
-        priceCagr5Y: 6.0,
-        priceCagr10Y: 6.0,
-        priceCagr20Y: 6.0,
-        estTotalReturn20Y: Number((6.0 + yieldPct).toFixed(2)),
-        dpsCagr5Y: yieldPct > 0 ? 4.0 : 0,
-        epsCagr5Y: null,
-        payoutRatio: null,
-        maxDrawdown20Y: null,
-        compoundingScore: 70,
-        qualityScore: 42,
-        valueScore: 28,
-        buffettScore: 70,
-        discountFromHighPct: null,
-        buffettVerdict: "Fair Value",
-        whyBuyNow: [],
-        sparkline: [],
-        day7Behavior: null,
-        dataTimestamp: q.fetchedAt ?? new Date().toISOString(),
-        status: "verified",
-      };
 
       if (onAddCustomStock) {
         onAddCustomStock(customRow);

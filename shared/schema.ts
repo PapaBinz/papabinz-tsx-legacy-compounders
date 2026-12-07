@@ -39,7 +39,8 @@ export interface LegacyMetadata {
     | "Energy & Pipelines"
     | "Industrials & Rail"
     | "Consumer Staples"
-    | "Information Services";
+    | "Information Services"
+    | "Custom Canadian";
   foundedYear: number;
   dividendPaidSince: number;
   consecutiveIncreaseYears: number;
@@ -47,7 +48,8 @@ export interface LegacyMetadata {
     | "Dividend King (50+ yrs)"
     | "Dividend Aristocrat"
     | "Century Payer"
-    | "Modern Compounder";
+    | "Modern Compounder"
+    | "Custom TSX / ETF";
   dividendFrequency: "Quarterly" | "Monthly" | "Semi-Annual";
   dividendPayMonths: string; // e.g. "Jan · Apr · Jul · Oct"
   moatSummary: string;
