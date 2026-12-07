@@ -183,6 +183,8 @@ interface TopPickTabProps {
   monthlyContribution: number;
   startingAmount: number;
   basketSymbols: string[];
+  quickPanel?: "none" | "top5" | "defensive";
+  onChangeQuickPanel?: (panel: "none" | "top5" | "defensive") => void;
   onInspectStock: (symbol: string) => void;
   onSimulateSingleStock: (symbol: string) => void;
   onToggleBasket: (symbol: string) => void;
@@ -193,12 +195,22 @@ export function TopPickTab({
   monthlyContribution,
   startingAmount,
   basketSymbols,
+  quickPanel,
+  onChangeQuickPanel,
   onInspectStock,
   onSimulateSingleStock,
   onToggleBasket,
 }: TopPickTabProps) {
-  const [showTop5, setShowTop5] = useState(false);
-  const [showTop10Defensive, setShowTop10Defensive] = useState(false);
+  const [internalPanel, setInternalPanel] = useState<"none" | "top5" | "defensive">("none");
+  const activePanel = quickPanel ?? internalPanel;
+  const setActivePanel = (next: "none" | "top5" | "defensive") => {
+    if (onChangeQuickPanel) onChangeQuickPanel(next);
+    else setInternalPanel(next);
+  };
+  const showTop5 = activePanel === "top5";
+  const showTop10Defensive = activePanel === "defensive";
+  const setShowTop5 = (v: boolean) => setActivePanel(v ? "top5" : "none");
+  const setShowTop10Defensive = (v: boolean) => setActivePanel(v ? "defensive" : "none");
   const [showAllDay7, setShowAllDay7] = useState(false);
   const [day7AlertEnabled, setDay7AlertEnabled] = useState<boolean>(() => {
     try {
@@ -465,72 +477,6 @@ export function TopPickTab({
             <span>PapaBinZ #1 Single-Stock Pick Today (TSX)</span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              size="sm"
-              className={`h-8 px-3 text-xs font-semibold gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white border-0 shadow-sm ${
-                showTop5 ? "ring-2 ring-offset-2 ring-emerald-500" : ""
-              }`}
-              onClick={() => {
-                setShowTop5((v) => !v);
-                setShowTop10Defensive(false);
-              }}
-              data-testid="btn-toggle-top5-today"
-            >
-              <ListOrdered className="w-3.5 h-3.5" />
-              <span>Top 5 TSX Picks Today</span>
-              {showTop5 ? (
-                <ChevronUp className="w-3.5 h-3.5" />
-              ) : (
-                <ChevronDown className="w-3.5 h-3.5" />
-              )}
-            </Button>
-            <Button
-              size="sm"
-              className={`h-8 px-3 text-xs font-semibold gap-1.5 bg-blue-600 hover:bg-blue-700 text-white border-0 shadow-sm ${
-                showTop10Defensive ? "ring-2 ring-offset-2 ring-blue-500" : ""
-              }`}
-              onClick={() => {
-                setShowTop10Defensive((v) => !v);
-                setShowTop5(false);
-              }}
-              data-testid="btn-toggle-top10-defensive"
-            >
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Top 10 Défensives (TSX)</span>
-              {showTop10Defensive ? (
-                <ChevronUp className="w-3.5 h-3.5" />
-              ) : (
-                <ChevronDown className="w-3.5 h-3.5" />
-              )}
-            </Button>
-            {day7Ranked.length > 0 && (
-              <Button
-                size="sm"
-                className="h-8 px-3 text-xs font-semibold gap-1.5 bg-amber-600 hover:bg-amber-700 text-white border-0 shadow-sm"
-                onClick={() => {
-                  document
-                    .getElementById("day7-best6-card")
-                    ?.scrollIntoView({ behavior: "smooth", block: "start" });
-                }}
-                data-testid="btn-jump-day7-best6"
-              >
-                <Calendar className="w-3.5 h-3.5" />
-                <span>7th-of-Month Best 6</span>
-              </Button>
-            )}
-            <Button
-              size="sm"
-              className="h-8 px-3 text-xs font-semibold gap-1.5 bg-violet-600 hover:bg-violet-700 text-white border-0 shadow-sm"
-              onClick={() => {
-                document
-                  .getElementById("stock-payout-calendar")
-                  ?.scrollIntoView({ behavior: "smooth", block: "start" });
-              }}
-              data-testid="btn-jump-payout-calendar"
-            >
-              <Calendar className="w-3.5 h-3.5" />
-              <span>Calendrier Dividendes</span>
-            </Button>
             <Badge className={verdictBadgeClass}>{topPick.buffettVerdict}</Badge>
             <Badge variant="outline" className="text-xs font-mono">
               PapaBinZ Score: {topPick.buffettScore}/100

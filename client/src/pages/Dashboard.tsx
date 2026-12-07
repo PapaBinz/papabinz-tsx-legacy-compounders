@@ -51,6 +51,11 @@ import {
   BarChart3,
   Briefcase,
   Eye,
+  ListOrdered,
+  ShieldCheck,
+  Calendar,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 
 const SECTORS = [
@@ -95,6 +100,19 @@ interface DashboardProps {
 export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState("top-pick");
+  const [quickPanel, setQuickPanel] = useState<"none" | "top5" | "defensive">("none");
+
+  const handleToggleQuickPanel = (panel: "top5" | "defensive") => {
+    setActiveTab("top-pick");
+    setQuickPanel((prev) => (prev === panel ? "none" : panel));
+  };
+
+  const handleJumpToSection = (elementId: string) => {
+    setActiveTab("top-pick");
+    setTimeout(() => {
+      document.getElementById(elementId)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 60);
+  };
   const [sectorFilter, setSectorFilter] = useState<string>("All");
   const [searchQuery, setSearchQuery] = useState("");
   const [minYield, setMinYield] = useState<string>("0");
@@ -352,39 +370,129 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
         <TsxMarketBanner stocks={stocks} />
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <TabsList className="grid grid-cols-3 sm:grid-cols-6 w-full sm:w-auto h-auto p-1" data-testid="tabs-main-nav">
-              <TabsTrigger value="top-pick" className="px-2 py-1.5 text-xs sm:px-3 sm:text-sm" data-testid="tab-top-pick">
-                Top Pick
-              </TabsTrigger>
-              <TabsTrigger value="screener" className="px-2 py-1.5 text-xs sm:px-3 sm:text-sm" data-testid="tab-screener">
-                Screener
-              </TabsTrigger>
-              <TabsTrigger value="canadian-etfs" className="px-2 py-1.5 text-xs sm:px-3 sm:text-sm" data-testid="tab-canadian-etfs">
-                Canadian ETFs
-              </TabsTrigger>
-              <TabsTrigger value="simulator" className="px-2 py-1.5 text-xs sm:px-3 sm:text-sm" data-testid="tab-simulator">
-                Simulator
-              </TabsTrigger>
-              <TabsTrigger value="backtest" className="px-2 py-1.5 text-xs sm:px-3 sm:text-sm" data-testid="tab-backtest">
-                Backtest
-              </TabsTrigger>
-              <TabsTrigger value="saved" className="px-2 py-1.5 text-xs sm:px-3 sm:text-sm" data-testid="tab-saved">
-                Plans
-              </TabsTrigger>
-            </TabsList>
+          {/* Unified Colored Navigation & Quick-Action Bar */}
+          <div
+            className="rounded-xl border bg-card/95 p-3 shadow-sm space-y-2.5"
+            data-testid="unified-action-bar"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <TabsList
+                className="flex flex-wrap items-center gap-2 bg-transparent p-0 h-auto justify-start"
+                data-testid="tabs-main-nav"
+              >
+                <TabsTrigger
+                  value="top-pick"
+                  className="h-8 px-3 text-xs sm:text-sm font-semibold rounded-md bg-emerald-600 hover:bg-emerald-700 text-white data-[state=active]:bg-emerald-700 data-[state=active]:text-white data-[state=active]:ring-2 data-[state=active]:ring-offset-2 data-[state=active]:ring-emerald-500 shadow-sm transition-all"
+                  data-testid="tab-top-pick"
+                >
+                  Top Pick
+                </TabsTrigger>
+                <TabsTrigger
+                  value="screener"
+                  className="h-8 px-3 text-xs sm:text-sm font-semibold rounded-md bg-blue-600 hover:bg-blue-700 text-white data-[state=active]:bg-blue-700 data-[state=active]:text-white data-[state=active]:ring-2 data-[state=active]:ring-offset-2 data-[state=active]:ring-blue-500 shadow-sm transition-all"
+                  data-testid="tab-screener"
+                >
+                  Screener
+                </TabsTrigger>
+                <TabsTrigger
+                  value="canadian-etfs"
+                  className="h-8 px-3 text-xs sm:text-sm font-semibold rounded-md bg-teal-600 hover:bg-teal-700 text-white data-[state=active]:bg-teal-700 data-[state=active]:text-white data-[state=active]:ring-2 data-[state=active]:ring-offset-2 data-[state=active]:ring-teal-500 shadow-sm transition-all"
+                  data-testid="tab-canadian-etfs"
+                >
+                  Canadian ETFs
+                </TabsTrigger>
+                <TabsTrigger
+                  value="simulator"
+                  className="h-8 px-3 text-xs sm:text-sm font-semibold rounded-md bg-indigo-600 hover:bg-indigo-700 text-white data-[state=active]:bg-indigo-700 data-[state=active]:text-white data-[state=active]:ring-2 data-[state=active]:ring-offset-2 data-[state=active]:ring-indigo-500 shadow-sm transition-all"
+                  data-testid="tab-simulator"
+                >
+                  Simulator
+                </TabsTrigger>
+                <TabsTrigger
+                  value="backtest"
+                  className="h-8 px-3 text-xs sm:text-sm font-semibold rounded-md bg-purple-600 hover:bg-purple-700 text-white data-[state=active]:bg-purple-700 data-[state=active]:text-white data-[state=active]:ring-2 data-[state=active]:ring-offset-2 data-[state=active]:ring-purple-500 shadow-sm transition-all"
+                  data-testid="tab-backtest"
+                >
+                  Backtest
+                </TabsTrigger>
+                <TabsTrigger
+                  value="saved"
+                  className="h-8 px-3 text-xs sm:text-sm font-semibold rounded-md bg-slate-700 hover:bg-slate-800 text-white data-[state=active]:bg-slate-800 data-[state=active]:text-white data-[state=active]:ring-2 data-[state=active]:ring-offset-2 data-[state=active]:ring-slate-500 shadow-sm transition-all"
+                  data-testid="tab-saved"
+                >
+                  Plans
+                </TabsTrigger>
+              </TabsList>
 
-            {data?.benchmark && (
-              <div className="text-xs text-muted-foreground flex items-center gap-2">
-                <span>TSX 60 Benchmark (XIU.TO):</span>
-                <span className="num font-semibold text-foreground">
-                  {formatCAD(data.benchmark.price)}
-                </span>
-                <span className="num">
-                  20Y Price CAGR {formatPct(data.benchmark.priceCagr20Y, true)}
-                </span>
-              </div>
-            )}
+              {data?.benchmark && (
+                <div className="text-xs text-muted-foreground flex items-center gap-2 shrink-0">
+                  <span>TSX 60 (XIU.TO):</span>
+                  <span className="num font-semibold text-foreground">
+                    {formatCAD(data.benchmark.price)}
+                  </span>
+                  <span className="num">
+                    20Y {formatPct(data.benchmark.priceCagr20Y, true)}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div className="border-t pt-2.5 flex flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                className={`h-8 px-3 text-xs font-semibold gap-1.5 bg-green-600 hover:bg-green-700 text-white border-0 shadow-sm ${
+                  activeTab === "top-pick" && quickPanel === "top5"
+                    ? "ring-2 ring-offset-2 ring-green-500"
+                    : ""
+                }`}
+                onClick={() => handleToggleQuickPanel("top5")}
+                data-testid="btn-toggle-top5-today"
+              >
+                <ListOrdered className="w-3.5 h-3.5" />
+                <span>Top 5 TSX Picks Today</span>
+                {activeTab === "top-pick" && quickPanel === "top5" ? (
+                  <ChevronUp className="w-3.5 h-3.5" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5" />
+                )}
+              </Button>
+              <Button
+                size="sm"
+                className={`h-8 px-3 text-xs font-semibold gap-1.5 bg-sky-600 hover:bg-sky-700 text-white border-0 shadow-sm ${
+                  activeTab === "top-pick" && quickPanel === "defensive"
+                    ? "ring-2 ring-offset-2 ring-sky-500"
+                    : ""
+                }`}
+                onClick={() => handleToggleQuickPanel("defensive")}
+                data-testid="btn-toggle-top10-defensive"
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>Top 10 Défensives (TSX)</span>
+                {activeTab === "top-pick" && quickPanel === "defensive" ? (
+                  <ChevronUp className="w-3.5 h-3.5" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5" />
+                )}
+              </Button>
+              <Button
+                size="sm"
+                className="h-8 px-3 text-xs font-semibold gap-1.5 bg-amber-600 hover:bg-amber-700 text-white border-0 shadow-sm"
+                onClick={() => handleJumpToSection("day7-best6-card")}
+                data-testid="btn-jump-day7-best6"
+              >
+                <Calendar className="w-3.5 h-3.5" />
+                <span>7th-of-Month Best 6</span>
+              </Button>
+              <Button
+                size="sm"
+                className="h-8 px-3 text-xs font-semibold gap-1.5 bg-violet-600 hover:bg-violet-700 text-white border-0 shadow-sm"
+                onClick={() => handleJumpToSection("stock-payout-calendar")}
+                data-testid="btn-jump-payout-calendar"
+              >
+                <Calendar className="w-3.5 h-3.5" />
+                <span>Calendrier Dividendes</span>
+              </Button>
+            </div>
           </div>
 
           {/* TAB 0: BUFFETT TOP PICK SPOTLIGHT */}
@@ -403,6 +511,8 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                 monthlyContribution={monthlyContribution}
                 startingAmount={startingAmount}
                 basketSymbols={allocations.map((a) => a.symbol)}
+                quickPanel={quickPanel}
+                onChangeQuickPanel={setQuickPanel}
                 onInspectStock={(sym) => setInspectSymbol(sym)}
                 onSimulateSingleStock={handleSimulateSingleStock}
                 onToggleBasket={toggleBasketStock}
