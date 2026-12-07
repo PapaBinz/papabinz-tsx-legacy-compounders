@@ -147,6 +147,37 @@ function downloadDay7Ics(best6: StockScreenerRow[]) {
   URL.revokeObjectURL(url);
 }
 
+function computeDefensiveScore(stock: StockScreenerRow): number {
+  // Sector resilience (0-30): regulated utilities, consumer staples, essential infrastructure/pipelines, P&C insurance/banks
+  let sectorPts = 12;
+  if (stock.sector === "Utilities") sectorPts = 30;
+  else if (stock.sector === "Consumer Staples") sectorPts = 28;
+  else if (
+    stock.shortTicker === "ENB" ||
+    stock.shortTicker === "TRP" ||
+    stock.shortTicker === "WCN" ||
+    stock.shortTicker === "IFC"
+  ) {
+    sectorPts = 24;
+  } else if (stock.sector === "Financials") {
+    sectorPts = 17;
+  } else if (stock.sector === "Information Services") {
+    sectorPts = 18;
+  }
+
+  // 20-year drawdown resilience (0-30): smaller max drawdown = higher score
+  const ddAbs = stock.maxDrawdown20Y !== null ? Math.abs(stock.maxDrawdown20Y) : 40;
+  const drawdownPts = Math.max(0, Math.min(30, 30 - Math.max(0, ddAbs - 15) * 0.7));
+
+  // Consecutive annual dividend increases (0-25): rewards Dividend Kings & Aristocrats
+  const streakPts = Math.min(25, (stock.consecutiveIncreaseYears / 50) * 25);
+
+  // PapaBinZ quality + value anchor (0-15)
+  const qualityPts = Math.min(15, ((stock.buffettScore ?? 50) / 100) * 15);
+
+  return Math.round(Math.min(100, Math.max(0, sectorPts + drawdownPts + streakPts + qualityPts)));
+}
+
 interface TopPickTabProps {
   stocks: StockScreenerRow[];
   monthlyContribution: number;
@@ -167,6 +198,7 @@ export function TopPickTab({
   onToggleBasket,
 }: TopPickTabProps) {
   const [showTop5, setShowTop5] = useState(false);
+  const [showTop10Defensive, setShowTop10Defensive] = useState(false);
   const [showAllDay7, setShowAllDay7] = useState(false);
   const [day7AlertEnabled, setDay7AlertEnabled] = useState<boolean>(() => {
     try {
@@ -226,6 +258,16 @@ export function TopPickTab({
         if (scoreDiff !== 0) return scoreDiff;
         return (b.day7Behavior?.avgFwd30dPct ?? 0) - (a.day7Behavior?.avgFwd30dPct ?? 0);
       });
+  }, [stocks]);
+
+  const top10Defensive = useMemo(() => {
+    return [...stocks]
+      .map((s) => ({ stock: s, defensiveScore: computeDefensiveScore(s) }))
+      .sort((a, b) => {
+        if (b.defensiveScore !== a.defensiveScore) return b.defensiveScore - a.defensiveScore;
+        return (b.stock.consecutiveIncreaseYears ?? 0) - (a.stock.consecutiveIncreaseYears ?? 0);
+      })
+      .slice(0, 10);
   }, [stocks]);
 
   const topPick = ranked[0] ?? null;
@@ -430,12 +472,33 @@ export function TopPickTab({
               size="sm"
               variant={showTop5 ? "default" : "outline"}
               className="h-7 px-2.5 text-xs gap-1.5 font-medium"
-              onClick={() => setShowTop5((v) => !v)}
+              onClick={() => {
+                setShowTop5((v) => !v);
+                setShowTop10Defensive(false);
+              }}
               data-testid="btn-toggle-top5-today"
             >
               <ListOrdered className="w-3.5 h-3.5" />
               <span>Top 5 TSX Picks Today</span>
               {showTop5 ? (
+                <ChevronUp className="w-3.5 h-3.5" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5" />
+              )}
+            </Button>
+            <Button
+              size="sm"
+              variant={showTop10Defensive ? "default" : "outline"}
+              className="h-7 px-2.5 text-xs gap-1.5 font-medium"
+              onClick={() => {
+                setShowTop10Defensive((v) => !v);
+                setShowTop5(false);
+              }}
+              data-testid="btn-toggle-top10-defensive"
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>Top 10 Défensives (TSX)</span>
+              {showTop10Defensive ? (
                 <ChevronUp className="w-3.5 h-3.5" />
               ) : (
                 <ChevronDown className="w-3.5 h-3.5" />
@@ -601,6 +664,151 @@ export function TopPickTab({
                                 <Plus className="w-3 h-3" />
                               )}
                               <span>{isStockInBasket ? "Added" : "Add"}</span>
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {showTop10Defensive && (
+          <div
+            className="border-b bg-muted/20 px-5 py-4 space-y-3"
+            data-testid="panel-top10-defensive"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-semibold flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-primary" />
+                  <span>Top 10 des actions canadiennes défensives (TSX)</span>
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Classées selon la résilience sectorielle (services publics, consommation de base, pipelines et services essentiels), le plus faible repli historique sur 20 ans et les années consécutives de hausse de dividende. À titre informatif seulement — effectuez vos propres recherches.
+                </p>
+              </div>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-7 text-xs"
+                onClick={() => setShowTop10Defensive(false)}
+                data-testid="btn-close-top10-defensive"
+              >
+                Fermer
+              </Button>
+            </div>
+
+            <div className="overflow-x-auto rounded-lg border bg-card">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b bg-muted/40 text-xs text-muted-foreground">
+                    <th className="text-left py-2 px-3 font-medium">Rang</th>
+                    <th className="text-left py-2 px-3 font-medium">Action TSX</th>
+                    <th className="text-right py-2 px-3 font-medium">Cours</th>
+                    <th className="text-right py-2 px-3 font-medium">Jour</th>
+                    <th className="text-right py-2 px-3 font-medium">Dividende / Mois</th>
+                    <th className="text-right py-2 px-3 font-medium">Hausses</th>
+                    <th className="text-right py-2 px-3 font-medium">Repli max 20A</th>
+                    <th className="text-right py-2 px-3 font-medium">Score Défensif</th>
+                    <th className="text-right py-2 px-3 font-medium">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {top10Defensive.map(({ stock, defensiveScore }, idx) => {
+                    const isStockInBasket = basketSymbols.includes(stock.symbol);
+                    return (
+                      <tr
+                        key={stock.symbol}
+                        className="hover:bg-muted/30 transition-colors"
+                        data-testid={`row-defensive-${stock.shortTicker}`}
+                      >
+                        <td className="py-2.5 px-3 font-mono font-bold text-xs text-primary">
+                          #{idx + 1}
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono font-semibold text-xs px-1.5 py-0.5 rounded bg-primary/10 text-primary">
+                              {stock.shortTicker}
+                            </span>
+                            <div className="min-w-0">
+                              <div className="font-medium truncate max-w-[200px]">
+                                {stock.name}
+                              </div>
+                              <div className="text-xs text-muted-foreground truncate">
+                                {stock.sector}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-3 text-right num font-semibold">
+                          {formatCAD(stock.price, 2)}
+                        </td>
+                        <td
+                          className={`py-2.5 px-3 text-right num text-xs font-medium ${
+                            (stock.changesPercentage ?? 0) >= 0
+                              ? "text-emerald-700 dark:text-emerald-400"
+                              : "text-rose-600 dark:text-rose-400"
+                          }`}
+                        >
+                          {formatPct(stock.changesPercentage, true)}
+                        </td>
+                        <td className="py-2.5 px-3 text-right">
+                          <div className="num text-xs font-semibold">
+                            {formatPct(stock.dividendYieldTTM)}
+                          </div>
+                          <div className="text-[11px] text-muted-foreground">
+                            {stock.dividendPayMonths}
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-3 text-right num text-xs font-medium">
+                          {stock.consecutiveIncreaseYears} ans
+                        </td>
+                        <td className="py-2.5 px-3 text-right num text-xs text-muted-foreground">
+                          {stock.maxDrawdown20Y !== null
+                            ? `${stock.maxDrawdown20Y.toFixed(1)}%`
+                            : "—"}
+                        </td>
+                        <td className="py-2.5 px-3 text-right">
+                          <Badge variant="default" className="font-mono text-xs">
+                            {defensiveScore}/100
+                          </Badge>
+                        </td>
+                        <td className="py-2.5 px-3 text-right">
+                          <div className="inline-flex items-center gap-1">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 px-2 text-xs"
+                              onClick={() => onInspectStock(stock.symbol)}
+                              title="Rapport 20 ans"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 px-2 text-xs"
+                              onClick={() => onSimulateSingleStock(stock.symbol)}
+                              title="Simuler 25 ans CELI DRIP"
+                            >
+                              <Play className="w-3.5 h-3.5" />
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant={isStockInBasket ? "secondary" : "outline"}
+                              className="h-7 px-2 text-xs gap-1"
+                              onClick={() => onToggleBasket(stock.symbol)}
+                            >
+                              {isStockInBasket ? (
+                                <Check className="w-3 h-3" />
+                              ) : (
+                                <Plus className="w-3 h-3" />
+                              )}
+                              <span>{isStockInBasket ? "Ajouté" : "Ajouter"}</span>
                             </Button>
                           </div>
                         </td>
