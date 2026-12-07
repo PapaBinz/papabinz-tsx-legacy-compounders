@@ -539,6 +539,26 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                 <Calendar className="w-3.5 h-3.5" />
                 <span>Calendrier Dividendes</span>
               </Button>
+              <button
+                type="button"
+                onClick={() => handleToggleQuickPanel("oldest-etf")}
+                title="Plus ancien FNB canadien et meilleurs dividendes / RFG (TSX)"
+                aria-label="Plus ancien FNB canadien et meilleurs dividendes et RFG (TSX)"
+                data-testid="btn-oldest-etf-round"
+                className={`lg:ml-auto w-16 h-16 rounded-full btn-multicolor-flash text-white font-extrabold flex flex-col items-center justify-center leading-tight border-2 border-white/85 cursor-pointer shrink-0 transition-transform hover:scale-105 active:scale-95 ${
+                  quickPanel === "oldest-etf"
+                    ? "ring-4 ring-offset-2 ring-teal-400 scale-105"
+                    : ""
+                }`}
+              >
+                <Landmark className="w-3.5 h-3.5 mb-0.5 drop-shadow" />
+                <span className="text-[10px] font-mono font-extrabold tracking-tight">
+                  1999+
+                </span>
+                <span className="text-[8.5px] font-extrabold uppercase tracking-tight">
+                  ETF · MER
+                </span>
+              </button>
             </div>
           </div>
 

@@ -22,7 +22,13 @@ import {
   ArrowRight,
 } from "lucide-react";
 
-export type QuickPanelType = "none" | "top5" | "defensive" | "top10-etfs" | "oldest-profitable";
+export type QuickPanelType =
+  | "none"
+  | "top5"
+  | "defensive"
+  | "top10-etfs"
+  | "oldest-profitable"
+  | "oldest-etf";
 
 interface QuickPanelsDrawerProps {
   activePanel: QuickPanelType;
@@ -72,7 +78,7 @@ export function QuickPanelsDrawer({
 }: QuickPanelsDrawerProps) {
   const { data: etfsData, isLoading: etfsLoading } = useQuery<CanadianEtfsResponse>({
     queryKey: ["/api/canadian-etfs"],
-    enabled: activePanel === "top10-etfs",
+    enabled: activePanel === "top10-etfs" || activePanel === "oldest-etf",
     staleTime: 60_000,
   });
 
@@ -114,7 +120,277 @@ export function QuickPanelsDrawer({
     };
   }, [stocks]);
 
+  // Oldest Canadian-only ETFs & best dividend net of MER
+  const oldestBestEtf = useMemo(() => {
+    const list = etfsData?.etfs ?? [];
+    const byInception = [...list].sort((a, b) =>
+      (a.inceptionDate ?? "9999").localeCompare(b.inceptionDate ?? "9999")
+    );
+    const byNetDividend = [...list].sort((a, b) => {
+      const aNet = (a.effectiveYieldPct ?? 0) - (a.merPct ?? 0);
+      const bNet = (b.effectiveYieldPct ?? 0) - (b.merPct ?? 0);
+      return bNet - aNet;
+    });
+    return {
+      oldestEtf: byInception[0] ?? null,
+      bestNetDivEtf: byNetDividend[0] ?? null,
+      list: byNetDividend,
+    };
+  }, [etfsData]);
+
   if (activePanel === "none") return null;
+
+  if (activePanel === "oldest-etf") {
+    const { oldestEtf, bestNetDivEtf, list } = oldestBestEtf;
+    const currentYear = new Date().getFullYear();
+    const getInceptionYear = (dateStr?: string | null) =>
+      dateStr ? Number(dateStr.slice(0, 4)) : null;
+
+    return (
+      <Card
+        className="border-2 border-teal-500/60 bg-card shadow-md overflow-hidden"
+        data-testid="panel-oldest-etf"
+      >
+        <div className="bg-gradient-to-r from-teal-500/15 via-blue-500/15 to-rose-500/15 border-b px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-bold flex items-center gap-1.5 text-foreground">
+              <Landmark className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+              <span>Plus ancien FNB canadien &amp; Meilleurs Dividendes / RFG (100 % Canada)</span>
+            </h3>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Comparatif des FNB d&apos;actions canadiennes uniquement, classés par rendement en dividende net après frais (Dividende − RFG). À titre informatif seulement.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              className="h-7 px-2.5 text-xs font-semibold bg-teal-600 hover:bg-teal-700 text-white border-0 gap-1"
+              onClick={() => {
+                onClose();
+                onOpenEtfsTab();
+              }}
+            >
+              <span>Onglet Canadian ETFs</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Button>
+            <Button
+              size="sm"
+              className="h-7 px-2.5 text-xs font-semibold bg-slate-700 hover:bg-slate-800 text-white border-0 gap-1"
+              onClick={onClose}
+              data-testid="btn-close-oldest-etf"
+            >
+              <X className="w-3.5 h-3.5" />
+              <span>Fermer</span>
+            </Button>
+          </div>
+        </div>
+
+        <CardContent className="p-4 space-y-4">
+          {etfsLoading ? (
+            <div className="p-6 text-center text-sm text-muted-foreground">
+              Chargement des FNB canadiens en direct...
+            </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {oldestEtf && (
+                  <div
+                    className="rounded-xl border-2 border-amber-500/40 bg-amber-50/50 dark:bg-amber-950/25 p-3.5 space-y-2"
+                    data-testid="spotlight-oldest-etf"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge className="bg-amber-600 text-white border-0 text-[11px] font-semibold">
+                        Doyen absolu des FNB au Canada
+                      </Badge>
+                      <span className="font-mono text-xs font-bold text-amber-700 dark:text-amber-400">
+                        Lancé en {getInceptionYear(oldestEtf.inceptionDate)} (
+                        {getInceptionYear(oldestEtf.inceptionDate)
+                          ? currentYear - (getInceptionYear(oldestEtf.inceptionDate) as number)
+                          : "—"}{" "}
+                        ans)
+                      </span>
+                    </div>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <div className="min-w-0">
+                        <span className="font-mono font-bold text-base text-primary mr-2">
+                          {oldestEtf.shortTicker}
+                        </span>
+                        <span className="font-bold text-sm sm:text-base">{oldestEtf.name}</span>
+                      </div>
+                      <span className="num font-bold text-base shrink-0">
+                        {formatCAD(oldestEtf.price, 2)}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                      <span>
+                        RFG (MER):{" "}
+                        <strong className="text-foreground num">
+                          {oldestEtf.merPct !== null ? `${oldestEtf.merPct.toFixed(2)}%` : "—"}
+                        </strong>
+                      </span>
+                      <span>
+                        Dividende:{" "}
+                        <strong className="text-emerald-700 dark:text-emerald-400 num">
+                          {formatPct(oldestEtf.effectiveYieldPct)}
+                        </strong>
+                      </span>
+                      <span>
+                        Rendement 10A:{" "}
+                        <strong className="text-foreground num">
+                          {oldestEtf.return10Y !== null ? `${formatPct(oldestEtf.return10Y, true)}/an` : "—"}
+                        </strong>
+                      </span>
+                      <span>
+                        Fréquence:{" "}
+                        <strong className="text-foreground">{oldestEtf.distributionFrequency}</strong>
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {bestNetDivEtf && (
+                  <div
+                    className="rounded-xl border-2 border-emerald-500/40 bg-emerald-50/50 dark:bg-emerald-950/25 p-3.5 space-y-2"
+                    data-testid="spotlight-best-div-mer-etf"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge className="bg-emerald-600 text-white border-0 text-[11px] font-semibold">
+                        #1 Meilleur Dividende net après RFG
+                      </Badge>
+                      <span className="font-mono text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                        Lancé en {getInceptionYear(bestNetDivEtf.inceptionDate)} (
+                        {getInceptionYear(bestNetDivEtf.inceptionDate)
+                          ? currentYear - (getInceptionYear(bestNetDivEtf.inceptionDate) as number)
+                          : "—"}{" "}
+                        ans)
+                      </span>
+                    </div>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <div className="min-w-0">
+                        <span className="font-mono font-bold text-base text-primary mr-2">
+                          {bestNetDivEtf.shortTicker}
+                        </span>
+                        <span className="font-bold text-sm sm:text-base">{bestNetDivEtf.name}</span>
+                      </div>
+                      <span className="num font-bold text-base shrink-0">
+                        {formatCAD(bestNetDivEtf.price, 2)}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                      <span>
+                        Dividende:{" "}
+                        <strong className="text-emerald-700 dark:text-emerald-400 num">
+                          {formatPct(bestNetDivEtf.effectiveYieldPct)}
+                        </strong>
+                      </span>
+                      <span>
+                        RFG (MER):{" "}
+                        <strong className="text-foreground num">
+                          {bestNetDivEtf.merPct !== null ? `${bestNetDivEtf.merPct.toFixed(2)}%` : "—"}
+                        </strong>
+                      </span>
+                      <span>
+                        Net (Div. − RFG):{" "}
+                        <strong className="text-emerald-700 dark:text-emerald-400 num">
+                          {(
+                            (bestNetDivEtf.effectiveYieldPct ?? 0) -
+                            (bestNetDivEtf.merPct ?? 0)
+                          ).toFixed(2)}
+                          %
+                        </strong>
+                      </span>
+                      <span>
+                        Fréquence:{" "}
+                        <strong className="text-foreground">
+                          {bestNetDivEtf.distributionFrequency}
+                        </strong>
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="overflow-x-auto rounded-lg border">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b bg-muted/40 text-xs text-muted-foreground">
+                      <th className="text-left py-2 px-3 font-medium">Rang</th>
+                      <th className="text-left py-2 px-3 font-medium">FNB Canadien (TSX)</th>
+                      <th className="text-right py-2 px-3 font-medium">Lancement</th>
+                      <th className="text-right py-2 px-3 font-medium">Cours</th>
+                      <th className="text-right py-2 px-3 font-medium">Dividende</th>
+                      <th className="text-right py-2 px-3 font-medium">RFG (MER)</th>
+                      <th className="text-right py-2 px-3 font-medium">Div. net (−RFG)</th>
+                      <th className="text-right py-2 px-3 font-medium">10 ans</th>
+                      <th className="text-left py-2 px-3 font-medium">Fréquence</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {list.map((etf, idx) => {
+                      const yr = getInceptionYear(etf.inceptionDate);
+                      const netDiv = (etf.effectiveYieldPct ?? 0) - (etf.merPct ?? 0);
+                      return (
+                        <tr
+                          key={etf.symbol}
+                          className="hover:bg-muted/30 transition-colors"
+                          data-testid={`row-oldest-etf-${etf.shortTicker}`}
+                        >
+                          <td className="py-2 px-3 font-mono font-bold text-xs text-primary">
+                            #{idx + 1}
+                          </td>
+                          <td className="py-2 px-3">
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono font-semibold text-xs px-1.5 py-0.5 rounded bg-teal-500/15 text-teal-700 dark:text-teal-300">
+                                {etf.shortTicker}
+                              </span>
+                              <div className="min-w-0">
+                                <div className="font-medium truncate max-w-[230px]">{etf.name}</div>
+                                <div className="text-xs text-muted-foreground">{etf.category}</div>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="py-2 px-3 text-right num text-xs font-semibold">
+                            {yr ?? "—"}{" "}
+                            {yr ? (
+                              <span className="text-muted-foreground font-normal">
+                                ({currentYear - yr}a)
+                              </span>
+                            ) : null}
+                          </td>
+                          <td className="py-2 px-3 text-right num font-semibold">
+                            {formatCAD(etf.price, 2)}
+                          </td>
+                          <td className="py-2 px-3 text-right num font-semibold text-emerald-700 dark:text-emerald-400">
+                            {formatPct(etf.effectiveYieldPct)}
+                          </td>
+                          <td className="py-2 px-3 text-right num text-xs font-semibold">
+                            {etf.merPct !== null ? `${etf.merPct.toFixed(2)}%` : "—"}
+                          </td>
+                          <td className="py-2 px-3 text-right">
+                            <Badge className="font-mono text-xs bg-emerald-600 text-white border-0">
+                              {netDiv.toFixed(2)}%
+                            </Badge>
+                          </td>
+                          <td className="py-2 px-3 text-right num text-xs text-muted-foreground">
+                            {etf.return10Y !== null ? `${formatPct(etf.return10Y, true)}` : "—"}
+                          </td>
+                          <td className="py-2 px-3 text-xs">
+                            <Badge variant="outline" className="text-[11px]">
+                              {etf.distributionFrequency}
+                            </Badge>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </CardContent>
+      </Card>
+    );
+  }
 
   if (activePanel === "oldest-profitable") {
     const { champion, oldestEver, list } = oldestProfitable;
