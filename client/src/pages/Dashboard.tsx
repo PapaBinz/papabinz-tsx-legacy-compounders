@@ -543,6 +543,36 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
               </Button>
               <button
                 type="button"
+                onClick={() => handleToggleQuickPanel("canada-search")}
+                title="Rechercher toutes les actions canadiennes existantes (anciennes ou récentes)"
+                aria-label="Rechercher toutes les actions canadiennes existantes"
+                data-testid="btn-maple-canada-search"
+                className={`relative w-16 h-16 flex items-center justify-center cursor-pointer shrink-0 transition-transform hover:scale-110 active:scale-95 focus:outline-none ${
+                  quickPanel === "canada-search"
+                    ? "scale-110 drop-shadow-[0_0_12px_rgba(220,38,38,0.85)]"
+                    : "drop-shadow-[0_3px_6px_rgba(220,38,38,0.45)]"
+                }`}
+              >
+                <svg
+                  viewBox="0 0 100 100"
+                  className="w-16 h-16"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M50 4 L57 25 L71 17 L66 36 L86 31 L77 47 L93 54 L71 65 L75 77 L54 73 L55 96 L45 96 L46 73 L25 77 L29 65 L7 54 L23 47 L14 31 L34 36 L29 17 L43 25 Z"
+                    fill="#dc2626"
+                    stroke="#991b1b"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                <span className="absolute inset-0 flex flex-col items-center justify-center pb-1.5 text-white font-extrabold leading-none pointer-events-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.7)]">
+                  <span className="text-[10px] tracking-tight">TOUT</span>
+                  <span className="text-[9px] tracking-tight mt-0.5">CANADA</span>
+                </span>
+              </button>
+              <button
+                type="button"
                 onClick={() => handleToggleQuickPanel("oldest-etf")}
                 title="Plus ancien FNB canadien et meilleurs dividendes / RFG (TSX)"
                 aria-label="Plus ancien FNB canadien et meilleurs dividendes et RFG (TSX)"

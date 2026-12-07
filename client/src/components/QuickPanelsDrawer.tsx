@@ -10,6 +10,7 @@ import {
   formatShortDate,
 } from "@/lib/compounding";
 import { getStockQuoteUrl, getEtfQuoteUrl } from "@/lib/quoteLinks";
+import { CanadaSearchPanel } from "@/components/CanadaSearchPanel";
 import {
   ListOrdered,
   ShieldCheck,
@@ -30,7 +31,8 @@ export type QuickPanelType =
   | "defensive"
   | "top10-etfs"
   | "oldest-profitable"
-  | "oldest-etf";
+  | "oldest-etf"
+  | "canada-search";
 
 interface QuickPanelsDrawerProps {
   activePanel: QuickPanelType;
@@ -141,6 +143,10 @@ export function QuickPanelsDrawer({
   }, [etfsData]);
 
   if (activePanel === "none") return null;
+
+  if (activePanel === "canada-search") {
+    return <CanadaSearchPanel onClose={onClose} />;
+  }
 
   if (activePanel === "oldest-etf") {
     const { oldestEtf, bestNetDivEtf, list } = oldestBestEtf;

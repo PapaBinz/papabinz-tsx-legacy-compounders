@@ -9,6 +9,8 @@ import {
   runHistoricalBacktest,
   getCanadianEtfsData,
   getTsxIndexOverview,
+  searchAllCanadianStocks,
+  getCanadianLiveQuote,
 } from "./financeService";
 
 const backtestRequestSchema = z.object({
@@ -53,6 +55,42 @@ export async function registerRoutes(
       console.error("Error fetching /api/tsx-index:", err);
       res.status(500).json({
         message: "Failed to fetch live S&P/TSX Composite Index data",
+        detail: err?.message || String(err),
+      });
+    }
+  });
+
+  // Search ALL Canadian-listed stocks & ETFs (TSX, TSXV, NEO, CSE - old or recent)
+  app.get("/api/canadian-search", async (req, res) => {
+    try {
+      const q = String(req.query.q ?? "").trim();
+      if (!q) {
+        return res.json({ query: "", results: [] });
+      }
+      const results = await searchAllCanadianStocks(q);
+      res.json({ query: q, results });
+    } catch (err: any) {
+      console.error("Error fetching /api/canadian-search:", err);
+      res.status(500).json({
+        message: "Failed to search Canadian stocks",
+        detail: err?.message || String(err),
+      });
+    }
+  });
+
+  // Live TMX Money quote for ANY Canadian ticker
+  app.get("/api/canadian-quote/:symbol", async (req, res) => {
+    try {
+      const sym = decodeURIComponent(req.params.symbol || "").trim();
+      const quote = await getCanadianLiveQuote(sym);
+      if (!quote) {
+        return res.status(404).json({ message: "Canadian quote not found" });
+      }
+      res.json(quote);
+    } catch (err: any) {
+      console.error("Error fetching /api/canadian-quote:", err);
+      res.status(500).json({
+        message: "Failed to fetch live Canadian quote",
         detail: err?.message || String(err),
       });
     }

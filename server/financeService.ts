@@ -1086,3 +1086,186 @@ export async function getTsxIndexOverview(): Promise<TsxIndexResponse> {
   tsxIndexCache = { data: payload, expiresAt: Date.now() + QUOTES_TTL_MS };
   return payload;
 }
+
+export interface CanadianSearchResult {
+  symbol: string;       // e.g. SHOP.TO or BBD-B.TO
+  tmxSymbol: string;    // e.g. SHOP or BBD.B
+  name: string;
+  exchange: string;     // Toronto (TSX), TSX Venture, NEO, CSE
+  quoteType: string;    // EQUITY or ETF
+  sector?: string;
+  tmxUrl: string;
+}
+
+export interface CanadianLiveQuote {
+  symbol: string;
+  tmxSymbol: string;
+  name: string;
+  price: number | null;
+  change: number | null;
+  changesPercentage: number | null;
+  marketCap: number | null;
+  peRatio: number | null;
+  dividendYield: number | null;
+  dividendAmount: number | null;
+  dividendCurrency: string | null;
+  exDividendDate: string | null;
+  dividendPayDate: string | null;
+  yearHigh: number | null;
+  yearLow: number | null;
+  tmxUrl: string;
+  fetchedAt: string;
+}
+
+function toTmxSymbol(raw: string): string {
+  const clean = raw.trim().toUpperCase().replace(/\.(TO|V|CN|NE)$/i, "");
+  // Yahoo uses BBD-B / CTC-A / GIB-A while TMX uses BBD.B / CTC.A / GIB.A
+  return clean.replace(/-([A-Z]{1,2})$/, ".$1");
+}
+
+export async function searchAllCanadianStocks(rawQuery: string): Promise<CanadianSearchResult[]> {
+  const q = rawQuery.trim();
+  if (!q) return [];
+
+  const results: CanadianSearchResult[] = [];
+  const seen = new Set<string>();
+
+  try {
+    const url = `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(
+      q
+    )}&quotesCount=20&newsCount=0&region=CA`;
+    const res = await fetch(url, {
+      headers: { "User-Agent": "Mozilla/5.0" },
+    });
+    if (res.ok) {
+      const json = (await res.json()) as {
+        quotes?: Array<{
+          symbol?: string;
+          shortname?: string;
+          longname?: string;
+          exchange?: string;
+          exchDisp?: string;
+          quoteType?: string;
+          sector?: string;
+        }>;
+      };
+      for (const item of json.quotes ?? []) {
+        const sym = item.symbol ?? "";
+        const exch = (item.exchange ?? "").toUpperCase();
+        const isCanadian =
+          ["TOR", "VAN", "CNQ", "NEO", "TSX", "TSXV"].includes(exch) ||
+          /\.(TO|V|CN|NE)$/i.test(sym);
+        if (!isCanadian || !sym) continue;
+        const tmxSymbol = toTmxSymbol(sym);
+        const key = `${tmxSymbol}:${exch}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+
+        let exchLabel = item.exchDisp || exch;
+        if (exch === "TOR" || sym.endsWith(".TO")) exchLabel = "TSX (Toronto)";
+        else if (exch === "VAN" || sym.endsWith(".V")) exchLabel = "TSXV (Venture)";
+        else if (exch === "NEO" || sym.endsWith(".NE")) exchLabel = "Cboe / NEO";
+        else if (exch === "CNQ" || sym.endsWith(".CN")) exchLabel = "CSE";
+
+        results.push({
+          symbol: sym,
+          tmxSymbol,
+          name: item.longname || item.shortname || tmxSymbol,
+          exchange: exchLabel,
+          quoteType: item.quoteType || "EQUITY",
+          sector: item.sector,
+          tmxUrl: `https://money.tmx.com/en/quote/${encodeURIComponent(tmxSymbol)}`,
+        });
+      }
+    }
+  } catch (err) {
+    console.warn("Canadian stock search warning:", err);
+  }
+
+  // If user typed a short ticker directly and nothing came back, try TMX Money direct quote lookup
+  if (results.length === 0 && /^[A-Za-z0-9.-]{1,10}$/.test(q)) {
+    const direct = await getCanadianLiveQuote(q);
+    if (direct && direct.price !== null) {
+      results.push({
+        symbol: `${direct.tmxSymbol}.TO`,
+        tmxSymbol: direct.tmxSymbol,
+        name: direct.name,
+        exchange: "TSX (TMX Money)",
+        quoteType: "EQUITY",
+        tmxUrl: direct.tmxUrl,
+      });
+    }
+  }
+
+  return results.slice(0, 15);
+}
+
+export async function getCanadianLiveQuote(rawSymbol: string): Promise<CanadianLiveQuote | null> {
+  const tmxSymbol = toTmxSymbol(rawSymbol);
+  if (!tmxSymbol) return null;
+
+  try {
+    const res = await fetch("https://app-money.tmx.com/graphql", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "https://money.tmx.com",
+        Referer: "https://money.tmx.com/",
+        "User-Agent": "Mozilla/5.0",
+      },
+      body: JSON.stringify({
+        operationName: "getQuoteBySymbol",
+        variables: { symbol: tmxSymbol, locale: "en" },
+        query:
+          "query getQuoteBySymbol($symbol: String, $locale: String) { getQuoteBySymbol(symbol: $symbol, locale: $locale) { symbol name price priceChange percentChange MarketCap peRatio dividendYield dividendAmount dividendCurrency exDividendDate dividendPayDate weeks52high weeks52low } }",
+      }),
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as {
+      data?: {
+        getQuoteBySymbol?: {
+          symbol?: string;
+          name?: string;
+          price?: number;
+          priceChange?: number;
+          percentChange?: number;
+          MarketCap?: number;
+          peRatio?: number;
+          dividendYield?: number;
+          dividendAmount?: number;
+          dividendCurrency?: string;
+          exDividendDate?: string;
+          dividendPayDate?: string;
+          weeks52high?: number;
+          weeks52low?: number;
+        };
+      };
+    };
+    const q = json?.data?.getQuoteBySymbol;
+    if (!q || q.price === undefined || q.price === null) return null;
+
+    return {
+      symbol: rawSymbol.toUpperCase(),
+      tmxSymbol: q.symbol || tmxSymbol,
+      name: q.name || tmxSymbol,
+      price: typeof q.price === "number" ? q.price : null,
+      change: typeof q.priceChange === "number" ? q.priceChange : null,
+      changesPercentage: typeof q.percentChange === "number" ? q.percentChange : null,
+      marketCap: typeof q.MarketCap === "number" ? q.MarketCap : null,
+      peRatio: typeof q.peRatio === "number" ? q.peRatio : null,
+      dividendYield: typeof q.dividendYield === "number" ? q.dividendYield : null,
+      dividendAmount: typeof q.dividendAmount === "number" ? q.dividendAmount : null,
+      dividendCurrency: q.dividendCurrency || "CAD",
+      exDividendDate: q.exDividendDate || null,
+      dividendPayDate: q.dividendPayDate || null,
+      yearHigh: typeof q.weeks52high === "number" ? q.weeks52high : null,
+      yearLow: typeof q.weeks52low === "number" ? q.weeks52low : null,
+      tmxUrl: `https://money.tmx.com/en/quote/${encodeURIComponent(q.symbol || tmxSymbol)}`,
+      fetchedAt: new Date().toISOString(),
+    };
+  } catch (err) {
+    console.warn("Canadian live quote fetch warning:", err);
+    return null;
+  }
+}
+
