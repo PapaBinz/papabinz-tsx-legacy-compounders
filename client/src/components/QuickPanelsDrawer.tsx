@@ -1,0 +1,536 @@
+import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
+import type { StockScreenerRow, CanadianEtfsResponse } from "@shared/schema";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  formatCAD,
+  formatPct,
+  formatShortDate,
+} from "@/lib/compounding";
+import {
+  ListOrdered,
+  ShieldCheck,
+  Landmark,
+  Eye,
+  Play,
+  Plus,
+  Check,
+  X,
+  ArrowRight,
+} from "lucide-react";
+
+export type QuickPanelType = "none" | "top5" | "defensive" | "top10-etfs";
+
+interface QuickPanelsDrawerProps {
+  activePanel: QuickPanelType;
+  onClose: () => void;
+  stocks: StockScreenerRow[];
+  basketSymbols: string[];
+  onInspectStock: (symbol: string) => void;
+  onSimulateSingleStock: (symbol: string) => void;
+  onToggleBasket: (symbol: string) => void;
+  onOpenEtfsTab: () => void;
+}
+
+function computeDefensiveScore(stock: StockScreenerRow): number {
+  let sectorPts = 12;
+  if (stock.sector === "Utilities") sectorPts = 30;
+  else if (stock.sector === "Consumer Staples") sectorPts = 28;
+  else if (
+    stock.shortTicker === "ENB" ||
+    stock.shortTicker === "TRP" ||
+    stock.shortTicker === "WCN" ||
+    stock.shortTicker === "IFC"
+  ) {
+    sectorPts = 24;
+  } else if (stock.sector === "Financials") {
+    sectorPts = 17;
+  } else if (stock.sector === "Information Services") {
+    sectorPts = 18;
+  }
+
+  const ddAbs = stock.maxDrawdown20Y !== null ? Math.abs(stock.maxDrawdown20Y) : 40;
+  const drawdownPts = Math.max(0, Math.min(30, 30 - Math.max(0, ddAbs - 15) * 0.7));
+  const streakPts = Math.min(25, (stock.consecutiveIncreaseYears / 50) * 25);
+  const qualityPts = Math.min(15, ((stock.buffettScore ?? 50) / 100) * 15);
+
+  return Math.round(Math.min(100, Math.max(0, sectorPts + drawdownPts + streakPts + qualityPts)));
+}
+
+export function QuickPanelsDrawer({
+  activePanel,
+  onClose,
+  stocks,
+  basketSymbols,
+  onInspectStock,
+  onSimulateSingleStock,
+  onToggleBasket,
+  onOpenEtfsTab,
+}: QuickPanelsDrawerProps) {
+  const { data: etfsData, isLoading: etfsLoading } = useQuery<CanadianEtfsResponse>({
+    queryKey: ["/api/canadian-etfs"],
+    enabled: activePanel === "top10-etfs",
+    staleTime: 60_000,
+  });
+
+  const top5Picks = useMemo(() => {
+    return [...stocks]
+      .filter((s) => s.buffettScore !== null)
+      .sort((a, b) => (b.buffettScore ?? 0) - (a.buffettScore ?? 0))
+      .slice(0, 5);
+  }, [stocks]);
+
+  const top10Defensive = useMemo(() => {
+    return [...stocks]
+      .map((s) => ({ stock: s, defensiveScore: computeDefensiveScore(s) }))
+      .sort((a, b) => {
+        if (b.defensiveScore !== a.defensiveScore) return b.defensiveScore - a.defensiveScore;
+        return (b.stock.consecutiveIncreaseYears ?? 0) - (a.stock.consecutiveIncreaseYears ?? 0);
+      })
+      .slice(0, 10);
+  }, [stocks]);
+
+  const top10DividendEtfs = useMemo(() => {
+    const list = etfsData?.etfs ?? [];
+    return [...list]
+      .sort((a, b) => (b.effectiveYieldPct ?? 0) - (a.effectiveYieldPct ?? 0))
+      .slice(0, 10);
+  }, [etfsData]);
+
+  if (activePanel === "none") return null;
+
+  if (activePanel === "top5") {
+    return (
+      <Card
+        className="border-2 border-green-500/50 bg-card shadow-md overflow-hidden"
+        data-testid="panel-top5-today"
+      >
+        <div className="bg-green-600/10 border-b px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-bold flex items-center gap-1.5 text-foreground">
+              <ListOrdered className="w-4 h-4 text-green-600 dark:text-green-400" />
+              <span>Today&apos;s Top 5 Canadian TSX Purchase Ideas</span>
+            </h3>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Top 5 TSX compounders ranked live by PapaBinZ 60/40 Quality &amp; Value Score. Informational research only — verify before investing.
+            </p>
+          </div>
+          <Button
+            size="sm"
+            className="h-7 px-2.5 text-xs font-semibold bg-slate-700 hover:bg-slate-800 text-white border-0 gap-1"
+            onClick={onClose}
+            data-testid="btn-close-top5-today"
+          >
+            <X className="w-3.5 h-3.5" />
+            <span>Close</span>
+          </Button>
+        </div>
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b bg-muted/40 text-xs text-muted-foreground">
+                  <th className="text-left py-2 px-3 font-medium">Rank</th>
+                  <th className="text-left py-2 px-3 font-medium">TSX Stock</th>
+                  <th className="text-right py-2 px-3 font-medium">Price</th>
+                  <th className="text-right py-2 px-3 font-medium">Today</th>
+                  <th className="text-right py-2 px-3 font-medium">52W Pullback</th>
+                  <th className="text-right py-2 px-3 font-medium">Yield / Schedule</th>
+                  <th className="text-right py-2 px-3 font-medium">PapaBinZ Score</th>
+                  <th className="text-right py-2 px-3 font-medium">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {top5Picks.map((stock, idx) => {
+                  const isStockInBasket = basketSymbols.includes(stock.symbol);
+                  return (
+                    <tr
+                      key={stock.symbol}
+                      className="hover:bg-muted/30 transition-colors"
+                      data-testid={`row-top5-${stock.shortTicker}`}
+                    >
+                      <td className="py-2.5 px-3 font-mono font-bold text-xs text-primary">
+                        #{idx + 1}
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-semibold text-xs px-1.5 py-0.5 rounded bg-primary/10 text-primary">
+                            {stock.shortTicker}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="font-medium truncate max-w-[190px]">
+                              {stock.name}
+                            </div>
+                            <div className="text-xs text-muted-foreground truncate">
+                              {stock.sector}
+                              {stock.exDividendDate
+                                ? ` · ${stock.exDividendIsUpcoming ? "Ex-Div" : "Last Ex-Div"} ${formatShortDate(stock.exDividendDate)}`
+                                : ""}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3 text-right num font-semibold">
+                        {formatCAD(stock.price, 2)}
+                      </td>
+                      <td
+                        className={`py-2.5 px-3 text-right num text-xs font-medium ${
+                          (stock.changesPercentage ?? 0) >= 0
+                            ? "text-emerald-700 dark:text-emerald-400"
+                            : "text-rose-600 dark:text-rose-400"
+                        }`}
+                      >
+                        {formatPct(stock.changesPercentage, true)}
+                      </td>
+                      <td className="py-2.5 px-3 text-right num text-xs text-muted-foreground">
+                        {stock.discountFromHighPct !== null
+                          ? `${stock.discountFromHighPct.toFixed(1)}%`
+                          : "—"}
+                      </td>
+                      <td className="py-2.5 px-3 text-right">
+                        <div className="num text-xs font-semibold">
+                          {formatPct(stock.dividendYieldTTM)}
+                        </div>
+                        <div className="text-[11px] text-muted-foreground">
+                          {stock.dividendFrequency} · {stock.dividendPayMonths}
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3 text-right">
+                        <div className="flex flex-col items-end gap-0.5">
+                          <span className="font-mono font-bold text-xs text-primary">
+                            {stock.buffettScore}/100
+                          </span>
+                          <Badge variant="outline" className="text-[10px] py-0 px-1.5">
+                            {stock.buffettVerdict}
+                          </Badge>
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3 text-right">
+                        <div className="inline-flex items-center gap-1">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 px-2 text-xs"
+                            onClick={() => onInspectStock(stock.symbol)}
+                            title="Open 20Y Report"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 px-2 text-xs"
+                            onClick={() => onSimulateSingleStock(stock.symbol)}
+                            title="Simulate 25Y CELI DRIP"
+                          >
+                            <Play className="w-3.5 h-3.5" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant={isStockInBasket ? "secondary" : "outline"}
+                            className="h-7 px-2 text-xs gap-1"
+                            onClick={() => onToggleBasket(stock.symbol)}
+                          >
+                            {isStockInBasket ? (
+                              <Check className="w-3 h-3" />
+                            ) : (
+                              <Plus className="w-3 h-3" />
+                            )}
+                            <span>{isStockInBasket ? "Added" : "Add"}</span>
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (activePanel === "defensive") {
+    return (
+      <Card
+        className="border-2 border-sky-500/50 bg-card shadow-md overflow-hidden"
+        data-testid="panel-top10-defensive"
+      >
+        <div className="bg-sky-600/10 border-b px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-bold flex items-center gap-1.5 text-foreground">
+              <ShieldCheck className="w-4 h-4 text-sky-600 dark:text-sky-400" />
+              <span>Top 10 des actions canadiennes défensives (TSX)</span>
+            </h3>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Classées selon la résilience sectorielle (services publics, consommation de base, pipelines), le plus faible repli sur 20 ans et les années consécutives de hausse de dividende. À titre informatif seulement.
+            </p>
+          </div>
+          <Button
+            size="sm"
+            className="h-7 px-2.5 text-xs font-semibold bg-slate-700 hover:bg-slate-800 text-white border-0 gap-1"
+            onClick={onClose}
+            data-testid="btn-close-top10-defensive"
+          >
+            <X className="w-3.5 h-3.5" />
+            <span>Fermer</span>
+          </Button>
+        </div>
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b bg-muted/40 text-xs text-muted-foreground">
+                  <th className="text-left py-2 px-3 font-medium">Rang</th>
+                  <th className="text-left py-2 px-3 font-medium">Action TSX</th>
+                  <th className="text-right py-2 px-3 font-medium">Cours</th>
+                  <th className="text-right py-2 px-3 font-medium">Jour</th>
+                  <th className="text-right py-2 px-3 font-medium">Dividende / Mois</th>
+                  <th className="text-right py-2 px-3 font-medium">Hausses</th>
+                  <th className="text-right py-2 px-3 font-medium">Repli max 20A</th>
+                  <th className="text-right py-2 px-3 font-medium">Score Défensif</th>
+                  <th className="text-right py-2 px-3 font-medium">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {top10Defensive.map(({ stock, defensiveScore }, idx) => {
+                  const isStockInBasket = basketSymbols.includes(stock.symbol);
+                  return (
+                    <tr
+                      key={stock.symbol}
+                      className="hover:bg-muted/30 transition-colors"
+                      data-testid={`row-defensive-${stock.shortTicker}`}
+                    >
+                      <td className="py-2.5 px-3 font-mono font-bold text-xs text-primary">
+                        #{idx + 1}
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-semibold text-xs px-1.5 py-0.5 rounded bg-primary/10 text-primary">
+                            {stock.shortTicker}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="font-medium truncate max-w-[190px]">
+                              {stock.name}
+                            </div>
+                            <div className="text-xs text-muted-foreground truncate">
+                              {stock.sector}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3 text-right num font-semibold">
+                        {formatCAD(stock.price, 2)}
+                      </td>
+                      <td
+                        className={`py-2.5 px-3 text-right num text-xs font-medium ${
+                          (stock.changesPercentage ?? 0) >= 0
+                            ? "text-emerald-700 dark:text-emerald-400"
+                            : "text-rose-600 dark:text-rose-400"
+                        }`}
+                      >
+                        {formatPct(stock.changesPercentage, true)}
+                      </td>
+                      <td className="py-2.5 px-3 text-right">
+                        <div className="num text-xs font-semibold">
+                          {formatPct(stock.dividendYieldTTM)}
+                        </div>
+                        <div className="text-[11px] text-muted-foreground">
+                          {stock.dividendPayMonths}
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3 text-right num text-xs font-medium">
+                        {stock.consecutiveIncreaseYears} ans
+                      </td>
+                      <td className="py-2.5 px-3 text-right num text-xs text-muted-foreground">
+                        {stock.maxDrawdown20Y !== null
+                          ? `${stock.maxDrawdown20Y.toFixed(1)}%`
+                          : "—"}
+                      </td>
+                      <td className="py-2.5 px-3 text-right">
+                        <Badge variant="default" className="font-mono text-xs">
+                          {defensiveScore}/100
+                        </Badge>
+                      </td>
+                      <td className="py-2.5 px-3 text-right">
+                        <div className="inline-flex items-center gap-1">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 px-2 text-xs"
+                            onClick={() => onInspectStock(stock.symbol)}
+                            title="Rapport 20 ans"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 px-2 text-xs"
+                            onClick={() => onSimulateSingleStock(stock.symbol)}
+                            title="Simuler 25 ans CELI DRIP"
+                          >
+                            <Play className="w-3.5 h-3.5" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant={isStockInBasket ? "secondary" : "outline"}
+                            className="h-7 px-2 text-xs gap-1"
+                            onClick={() => onToggleBasket(stock.symbol)}
+                          >
+                            {isStockInBasket ? (
+                              <Check className="w-3 h-3" />
+                            ) : (
+                              <Plus className="w-3 h-3" />
+                            )}
+                            <span>{isStockInBasket ? "Ajouté" : "Ajouter"}</span>
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  // activePanel === "top10-etfs"
+  return (
+    <Card
+      className="border-2 border-rose-500/50 bg-card shadow-md overflow-hidden"
+      data-testid="panel-top10-dividend-etfs"
+    >
+      <div className="bg-rose-600/10 border-b px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 className="text-sm font-bold flex items-center gap-1.5 text-foreground">
+            <Landmark className="w-4 h-4 text-rose-600 dark:text-rose-400" />
+            <span>Top 10 Canadian Dividend ETFs (100% Canadian TSX Stocks)</span>
+          </h3>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Ranked by highest live distribution yield among pure Canadian equity ETFs (live TMX prices &amp; provider MERs). Informational research only.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            className="h-7 px-2.5 text-xs font-semibold bg-teal-600 hover:bg-teal-700 text-white border-0 gap-1"
+            onClick={() => {
+              onClose();
+              onOpenEtfsTab();
+            }}
+            data-testid="btn-open-full-etfs-tab"
+          >
+            <span>Full ETF Tab &amp; Calendar</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Button>
+          <Button
+            size="sm"
+            className="h-7 px-2.5 text-xs font-semibold bg-slate-700 hover:bg-slate-800 text-white border-0 gap-1"
+            onClick={onClose}
+            data-testid="btn-close-top10-etfs"
+          >
+            <X className="w-3.5 h-3.5" />
+            <span>Close</span>
+          </Button>
+        </div>
+      </div>
+      <CardContent className="p-0">
+        {etfsLoading ? (
+          <div className="py-8 text-center text-xs text-muted-foreground">
+            Loading Top 10 Canadian Dividend ETFs...
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b bg-muted/40 text-xs text-muted-foreground">
+                  <th className="text-left py-2 px-3 font-medium">Rank</th>
+                  <th className="text-left py-2 px-3 font-medium">Canadian ETF</th>
+                  <th className="text-right py-2 px-3 font-medium">Price</th>
+                  <th className="text-right py-2 px-3 font-medium">Today</th>
+                  <th className="text-right py-2 px-3 font-medium">Yield</th>
+                  <th className="text-right py-2 px-3 font-medium">MER</th>
+                  <th className="text-right py-2 px-3 font-medium">Payout Schedule</th>
+                  <th className="text-right py-2 px-3 font-medium">5Y Return</th>
+                  <th className="text-right py-2 px-3 font-medium">Inception</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {top10DividendEtfs.map((etf, idx) => (
+                  <tr
+                    key={etf.symbol}
+                    className="hover:bg-muted/30 transition-colors"
+                    data-testid={`row-top10-etf-${etf.shortTicker}`}
+                  >
+                    <td className="py-2.5 px-3 font-mono font-bold text-xs text-rose-600 dark:text-rose-400">
+                      #{idx + 1}
+                    </td>
+                    <td className="py-2.5 px-3">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-semibold text-xs px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-700 dark:text-rose-300">
+                          {etf.shortTicker}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="font-medium truncate max-w-[220px]">
+                            {etf.name}
+                          </div>
+                          <div className="text-xs text-muted-foreground truncate">
+                            {etf.provider} · {etf.category}
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-3 text-right num font-semibold">
+                      {formatCAD(etf.price, 2)}
+                    </td>
+                    <td
+                      className={`py-2.5 px-3 text-right num text-xs font-medium ${
+                        (etf.changesPercentage ?? 0) >= 0
+                          ? "text-emerald-700 dark:text-emerald-400"
+                          : "text-rose-600 dark:text-rose-400"
+                      }`}
+                    >
+                      {formatPct(etf.changesPercentage, true)}
+                    </td>
+                    <td className="py-2.5 px-3 text-right">
+                      <Badge className="font-mono text-xs bg-emerald-600 text-white border-0">
+                        {etf.effectiveYieldPct !== null
+                          ? `${etf.effectiveYieldPct.toFixed(2)}%`
+                          : "—"}
+                      </Badge>
+                    </td>
+                    <td className="py-2.5 px-3 text-right num text-xs font-medium">
+                      {etf.merPct !== null ? `${etf.merPct.toFixed(2)}%` : "—"}
+                    </td>
+                    <td className="py-2.5 px-3 text-right">
+                      <div className="text-xs font-semibold">
+                        {etf.distributionFrequency ?? "—"}
+                      </div>
+                      <div className="text-[11px] text-muted-foreground">
+                        {etf.payoutMonthsLabel}
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-3 text-right num text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                      {etf.return5Y !== null ? `${etf.return5Y.toFixed(1)}%` : "—"}
+                    </td>
+                    <td className="py-2.5 px-3 text-right num text-xs text-muted-foreground">
+                      {etf.inceptionDate ? etf.inceptionDate.slice(0, 4) : "—"}
+                      {etf.ageYears !== null ? ` (${etf.ageYears}y)` : ""}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

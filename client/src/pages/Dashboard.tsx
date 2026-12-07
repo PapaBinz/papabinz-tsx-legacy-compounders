@@ -18,6 +18,7 @@ import {
 import { Sparkline } from "@/components/Sparkline";
 import { PapaBinzLogo } from "@/components/PapaBinzLogo";
 import { TsxMarketBanner } from "@/components/TsxMarketBanner";
+import { QuickPanelsDrawer, type QuickPanelType } from "@/components/QuickPanelsDrawer";
 import { StockDetailModal } from "@/components/StockDetailModal";
 import { TopPickTab } from "@/components/TopPickTab";
 import { CanadianEtfsTab } from "@/components/CanadianEtfsTab";
@@ -100,14 +101,14 @@ interface DashboardProps {
 export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState("top-pick");
-  const [quickPanel, setQuickPanel] = useState<"none" | "top5" | "defensive">("none");
+  const [quickPanel, setQuickPanel] = useState<QuickPanelType>("none");
 
-  const handleToggleQuickPanel = (panel: "top5" | "defensive") => {
-    setActiveTab("top-pick");
+  const handleToggleQuickPanel = (panel: Exclude<QuickPanelType, "none">) => {
     setQuickPanel((prev) => (prev === panel ? "none" : panel));
   };
 
   const handleJumpToSection = (elementId: string) => {
+    setQuickPanel("none");
     setActiveTab("top-pick");
     setTimeout(() => {
       document.getElementById(elementId)?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -369,7 +370,14 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
       {/* Main Content */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
         <TsxMarketBanner stocks={stocks} />
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+        <Tabs
+          value={activeTab}
+          onValueChange={(val) => {
+            setActiveTab(val);
+            setQuickPanel("none");
+          }}
+          className="space-y-5"
+        >
           {/* Unified Colored Navigation & Quick-Action Bar */}
           <div
             className="rounded-xl border bg-card/95 p-3 shadow-sm space-y-2.5"
@@ -441,7 +449,7 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
               <Button
                 size="sm"
                 className={`h-8 px-3 text-xs font-semibold gap-1.5 bg-green-600 hover:bg-green-700 text-white border-0 shadow-sm ${
-                  activeTab === "top-pick" && quickPanel === "top5"
+                  quickPanel === "top5"
                     ? "ring-2 ring-offset-2 ring-green-500"
                     : ""
                 }`}
@@ -450,7 +458,7 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
               >
                 <ListOrdered className="w-3.5 h-3.5" />
                 <span>Top 5 TSX Picks Today</span>
-                {activeTab === "top-pick" && quickPanel === "top5" ? (
+                {quickPanel === "top5" ? (
                   <ChevronUp className="w-3.5 h-3.5" />
                 ) : (
                   <ChevronDown className="w-3.5 h-3.5" />
@@ -459,7 +467,7 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
               <Button
                 size="sm"
                 className={`h-8 px-3 text-xs font-semibold gap-1.5 bg-sky-600 hover:bg-sky-700 text-white border-0 shadow-sm ${
-                  activeTab === "top-pick" && quickPanel === "defensive"
+                  quickPanel === "defensive"
                     ? "ring-2 ring-offset-2 ring-sky-500"
                     : ""
                 }`}
@@ -468,7 +476,25 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
               >
                 <ShieldCheck className="w-3.5 h-3.5" />
                 <span>Top 10 Défensives (TSX)</span>
-                {activeTab === "top-pick" && quickPanel === "defensive" ? (
+                {quickPanel === "defensive" ? (
+                  <ChevronUp className="w-3.5 h-3.5" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5" />
+                )}
+              </Button>
+              <Button
+                size="sm"
+                className={`h-8 px-3 text-xs font-semibold gap-1.5 bg-rose-600 hover:bg-rose-700 text-white border-0 shadow-sm ${
+                  quickPanel === "top10-etfs"
+                    ? "ring-2 ring-offset-2 ring-rose-500"
+                    : ""
+                }`}
+                onClick={() => handleToggleQuickPanel("top10-etfs")}
+                data-testid="btn-toggle-top10-etfs"
+              >
+                <Landmark className="w-3.5 h-3.5" />
+                <span>Top 10 Canadian Dividend ETF</span>
+                {quickPanel === "top10-etfs" ? (
                   <ChevronUp className="w-3.5 h-3.5" />
                 ) : (
                   <ChevronDown className="w-3.5 h-3.5" />
@@ -495,6 +521,18 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
             </div>
           </div>
 
+          {/* Instant Panel Output Right Below Colored Buttons */}
+          <QuickPanelsDrawer
+            activePanel={quickPanel}
+            onClose={() => setQuickPanel("none")}
+            stocks={stocks}
+            basketSymbols={allocations.map((a) => a.symbol)}
+            onInspectStock={(sym) => setInspectSymbol(sym)}
+            onSimulateSingleStock={handleSimulateSingleStock}
+            onToggleBasket={toggleBasketStock}
+            onOpenEtfsTab={() => setActiveTab("canadian-etfs")}
+          />
+
           {/* TAB 0: BUFFETT TOP PICK SPOTLIGHT */}
           <TabsContent value="top-pick" className="space-y-5 mt-0">
             {isLoading ? (
@@ -511,8 +549,6 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                 monthlyContribution={monthlyContribution}
                 startingAmount={startingAmount}
                 basketSymbols={allocations.map((a) => a.symbol)}
-                quickPanel={quickPanel}
-                onChangeQuickPanel={setQuickPanel}
                 onInspectStock={(sym) => setInspectSymbol(sym)}
                 onSimulateSingleStock={handleSimulateSingleStock}
                 onToggleBasket={toggleBasketStock}
