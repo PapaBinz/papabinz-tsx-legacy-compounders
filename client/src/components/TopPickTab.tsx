@@ -13,6 +13,7 @@ import {
   computePortfolioAssumptions,
 } from "@/lib/compounding";
 import {
+  ArrowUpDown,
   Award,
   Calendar,
   CheckCircle2,
@@ -80,6 +81,8 @@ export function TopPickTab({
   onToggleBasket,
 }: TopPickTabProps) {
   const [showAllCalendar, setShowAllCalendar] = useState(false);
+  const [calendarSort, setCalendarSort] = useState<"rank" | "exDiv">("rank");
+  const [exDivAsc, setExDivAsc] = useState(true);
 
   const ranked = useMemo(() => {
     return [...stocks]
@@ -528,6 +531,34 @@ export function TopPickTab({
               <div className="inline-flex rounded-md border bg-muted/30 p-0.5">
                 <Button
                   size="sm"
+                  variant={calendarSort === "rank" ? "default" : "ghost"}
+                  className="h-6 text-[11px] px-2.5"
+                  onClick={() => setCalendarSort("rank")}
+                  data-testid="button-stock-cal-sort-rank"
+                >
+                  Rank
+                </Button>
+                <Button
+                  size="sm"
+                  variant={calendarSort === "exDiv" ? "default" : "ghost"}
+                  className="h-6 text-[11px] px-2.5 gap-1"
+                  onClick={() => {
+                    if (calendarSort === "exDiv") {
+                      setExDivAsc(!exDivAsc);
+                    } else {
+                      setCalendarSort("exDiv");
+                      setExDivAsc(true);
+                    }
+                  }}
+                  data-testid="button-stock-cal-sort-exdiv"
+                >
+                  <ArrowUpDown className="w-3 h-3" />
+                  {calendarSort === "exDiv" && !exDivAsc ? "Latest Ex-Div" : "Next Ex-Div"}
+                </Button>
+              </div>
+              <div className="inline-flex rounded-md border bg-muted/30 p-0.5">
+                <Button
+                  size="sm"
                   variant={!showAllCalendar ? "default" : "ghost"}
                   className="h-6 text-[11px] px-2.5"
                   onClick={() => setShowAllCalendar(false)}
@@ -552,7 +583,26 @@ export function TopPickTab({
           <div className="overflow-x-auto">
             {(() => {
               const currentMonthIdx = new Date().getMonth() + 1; // 1..12
-              const visibleRows = showAllCalendar ? ranked : ranked.slice(0, 10);
+              const rankMap = new Map(ranked.map((s, i) => [s.symbol, i + 1]));
+              const baseRows = showAllCalendar ? ranked : ranked.slice(0, 10);
+              const visibleRows =
+                calendarSort === "rank"
+                  ? baseRows
+                  : [...baseRows].sort((a, b) => {
+                      if (exDivAsc) {
+                        // Upcoming ex-div dates first (soonest to farthest), then past dates (most recent first)
+                        const aUp = a.exDividendIsUpcoming ? 0 : 1;
+                        const bUp = b.exDividendIsUpcoming ? 0 : 1;
+                        if (aUp !== bUp) return aUp - bUp;
+                        const ad = a.exDividendDate ?? "9999-99-99";
+                        const bd = b.exDividendDate ?? "9999-99-99";
+                        return aUp === 0 ? ad.localeCompare(bd) : bd.localeCompare(ad);
+                      } else {
+                        const ad = a.exDividendDate ?? "0000-00-00";
+                        const bd = b.exDividendDate ?? "0000-00-00";
+                        return bd.localeCompare(ad);
+                      }
+                    });
               const monthCounts = STOCK_CALENDAR_MONTHS.map((_, idx) => {
                 const m = idx + 1;
                 return visibleRows.filter((s) => parsePayMonths(s.dividendPayMonths).has(m)).length;
@@ -563,10 +613,32 @@ export function TopPickTab({
                   <thead>
                     <tr className="border-y bg-muted/40 text-muted-foreground">
                       <th className="text-left font-medium py-2.5 px-4 min-w-[185px]">
-                        PapaBinZ Ranked Stock
+                        <button
+                          type="button"
+                          onClick={() => setCalendarSort("rank")}
+                          className="inline-flex items-center gap-1 hover:text-foreground"
+                        >
+                          PapaBinZ Ranked Stock
+                          <ArrowUpDown className="w-3 h-3" />
+                        </button>
                       </th>
                       <th className="text-left font-medium py-2.5 px-2 whitespace-nowrap">
-                        Payout Cycle
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (calendarSort === "exDiv") {
+                              setExDivAsc(!exDivAsc);
+                            } else {
+                              setCalendarSort("exDiv");
+                              setExDivAsc(true);
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 hover:text-foreground"
+                          data-testid="header-stock-cal-sort-exdiv"
+                        >
+                          Payout / Ex-Div
+                          <ArrowUpDown className="w-3 h-3" />
+                        </button>
                       </th>
                       <th className="text-right font-medium py-2.5 px-2 whitespace-nowrap">
                         Latest Qtr
@@ -587,7 +659,8 @@ export function TopPickTab({
                     </tr>
                   </thead>
                   <tbody className="divide-y">
-                    {visibleRows.map((stock, idx) => {
+                    {visibleRows.map((stock) => {
+                      const trueRank = rankMap.get(stock.symbol) ?? 0;
                       const paySet = parsePayMonths(stock.dividendPayMonths);
                       const dotColor = getCycleDotColor(stock.dividendPayMonths);
                       const divAmt = formatDeclaredDividend(
@@ -596,7 +669,7 @@ export function TopPickTab({
                         stock.estDividendPerPayout,
                         stock.dividendFrequency
                       );
-                      const isTopOne = idx === 0;
+                      const isTopOne = trueRank === 1;
                       return (
                         <tr
                           key={`stock-cal-${stock.symbol}`}
@@ -612,7 +685,7 @@ export function TopPickTab({
                                 variant={isTopOne ? "default" : "outline"}
                                 className="num text-[10px] px-1.5 py-0 h-4"
                               >
-                                #{idx + 1}
+                                #{trueRank}
                               </Badge>
                               <span className="font-semibold text-foreground">{stock.symbol}</span>
                               <span className="text-[11px] text-emerald-600 dark:text-emerald-400 num font-medium">
