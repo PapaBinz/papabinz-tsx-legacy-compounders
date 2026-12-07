@@ -36,6 +36,7 @@ import {
 } from "recharts";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { saveLocalPlan } from "@/lib/localPlans";
 import { useToast } from "@/hooks/use-toast";
 import {
   Save,
@@ -121,7 +122,7 @@ export function SimulatorTab({
 
   const savePlanMutation = useMutation({
     mutationFn: async () => {
-      const res = await apiRequest("POST", "/api/plans", {
+      return saveLocalPlan({
         name: planName.trim() || `TSX Compounder Plan (${allocations.length} stocks)`,
         description: planDesc.trim(),
         tickersJson: JSON.stringify(allocations),
@@ -132,22 +133,21 @@ export function SimulatorTab({
         accountType,
         scenario,
       });
-      return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/plans"] });
       setSaveOpen(false);
       setPlanName("");
       setPlanDesc("");
       toast({
-        title: "Plan saved",
-        description: "Your 20-year TSX compounding plan is saved in Saved Plans.",
+        title: "Plan saved privately",
+        description:
+          "Saved only in your browser on this device. No other online visitor can see it.",
       });
     },
     onError: () => {
       toast({
         title: "Save failed",
-        description: "Could not save your plan. Try again.",
+        description: "Could not save your plan locally. Check browser storage settings.",
         variant: "destructive",
       });
     },
