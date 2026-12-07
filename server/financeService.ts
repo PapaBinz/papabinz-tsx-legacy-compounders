@@ -14,6 +14,24 @@ import type {
 import { TSX_LEGACY_UNIVERSE, BENCHMARK_SYMBOL } from "./tsxUniverse";
 import tsxSnapshot from "./data/tsxSnapshot.json";
 import canadianEtfsSnapshot from "./data/canadianEtfsSnapshot.json";
+import day7BehaviorSnapshot from "./data/day7BehaviorSnapshot.json";
+
+const DAY7_BY_SYMBOL = new Map(
+  ((day7BehaviorSnapshot as any)?.items ?? []).map((item: any) => [
+    String(item.symbol).toUpperCase(),
+    {
+      monthsAnalyzed: item.monthsAnalyzed,
+      avgDipVsMonthAvgPct: item.avgDipVsMonthAvgPct,
+      avgRestOfMonthPct: item.avgRestOfMonthPct,
+      avgFwd30dPct: item.avgFwd30dPct,
+      winRate30dPct: item.winRate30dPct,
+      dipMonthsPct: item.dipMonthsPct,
+      day7Score: item.day7Score,
+      periodStart: item.periodStart ?? null,
+      periodEnd: item.periodEnd ?? null,
+    },
+  ])
+);
 
 interface CacheEntry<T> {
   data: T;
@@ -626,6 +644,7 @@ export async function getUniverseData(forceRefresh = false): Promise<UniverseRes
       buffettVerdict: buffett.buffettVerdict,
       whyBuyNow: buffett.whyBuyNow,
       sparkline: pm.sparkline,
+      day7Behavior: DAY7_BY_SYMBOL.get(meta.symbol.toUpperCase()) ?? null,
       dataTimestamp: q?.timestamp ?? null,
       status: q?.price !== null && prices.length > 0 ? "verified" : "partial",
     };

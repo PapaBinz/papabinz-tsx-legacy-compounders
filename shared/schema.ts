@@ -71,6 +71,18 @@ export interface PricePoint {
   close: number;
 }
 
+export interface Day7MonthlyBehavior {
+  monthsAnalyzed: number;
+  avgDipVsMonthAvgPct: number;
+  avgRestOfMonthPct: number;
+  avgFwd30dPct: number;
+  winRate30dPct: number;
+  dipMonthsPct: number;
+  day7Score: number;
+  periodStart: string | null;
+  periodEnd: string | null;
+}
+
 export interface StockScreenerRow extends LegacyMetadata {
   price: number | null;
   currency: string;
@@ -105,6 +117,7 @@ export interface StockScreenerRow extends LegacyMetadata {
   buffettVerdict: "Strong Value" | "Fair Value" | "Hold / Watch";
   whyBuyNow: string[]; // live data-backed Buffett rationale bullets
   sparkline: number[]; // sampled 20Y monthly prices for inline sparkline
+  day7Behavior?: Day7MonthlyBehavior | null; // 5-year 7th-of-month entry behavior
   dataTimestamp: string | null;
   status: "verified" | "partial";
 }

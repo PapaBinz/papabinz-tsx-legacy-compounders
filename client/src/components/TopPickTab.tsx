@@ -84,6 +84,7 @@ export function TopPickTab({
   onToggleBasket,
 }: TopPickTabProps) {
   const [showTop5, setShowTop5] = useState(false);
+  const [showAllDay7, setShowAllDay7] = useState(false);
   const [showAllCalendar, setShowAllCalendar] = useState(false);
   const [calendarSort, setCalendarSort] = useState<"rank" | "exDiv">("rank");
   const [exDivAsc, setExDivAsc] = useState(true);
@@ -92,6 +93,16 @@ export function TopPickTab({
     return [...stocks]
       .filter((s) => s.buffettScore !== null)
       .sort((a, b) => (b.buffettScore ?? 0) - (a.buffettScore ?? 0));
+  }, [stocks]);
+
+  const day7Ranked = useMemo(() => {
+    return [...stocks]
+      .filter((s) => s.day7Behavior != null)
+      .sort((a, b) => {
+        const scoreDiff = (b.day7Behavior?.day7Score ?? 0) - (a.day7Behavior?.day7Score ?? 0);
+        if (scoreDiff !== 0) return scoreDiff;
+        return (b.day7Behavior?.avgFwd30dPct ?? 0) - (a.day7Behavior?.avgFwd30dPct ?? 0);
+      });
   }, [stocks]);
 
   const topPick = ranked[0] ?? null;
@@ -175,6 +186,22 @@ export function TopPickTab({
                 <ChevronDown className="w-3.5 h-3.5" />
               )}
             </Button>
+            {day7Ranked.length > 0 && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 px-2.5 text-xs gap-1.5 font-medium"
+                onClick={() => {
+                  document
+                    .getElementById("day7-best6-card")
+                    ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                }}
+                data-testid="btn-jump-day7-best6"
+              >
+                <Calendar className="w-3.5 h-3.5 text-primary" />
+                <span>7th-of-Month Best 6</span>
+              </Button>
+            )}
             <Badge className={verdictBadgeClass}>{topPick.buffettVerdict}</Badge>
             <Badge variant="outline" className="text-xs font-mono">
               PapaBinZ Score: {topPick.buffettScore}/100
@@ -668,6 +695,183 @@ export function TopPickTab({
           ))}
         </div>
       </div>
+
+      {/* Best 6 TSX Stocks for 7th-of-Month Purchase (5-Year Prior Monthly Behavior) */}
+      {day7Ranked.length > 0 && (
+        <Card id="day7-best6-card" data-testid="card-day7-best6">
+          <CardHeader className="pb-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <CardTitle className="text-base font-semibold flex flex-wrap items-center gap-2">
+                  <Calendar className="w-4 h-4 text-primary" />
+                  <span>Best 6 TSX Stocks for 7th-of-Month Purchase</span>
+                  <Badge variant="secondary" className="text-[11px] font-mono">
+                    60 Months Analyzed (2021–2026)
+                  </Badge>
+                </CardTitle>
+                <CardDescription className="text-xs mt-1">
+                  Ranked from 5 years of real TMX Money daily closes: evaluates each stock&apos;s entry price on the first trading day on or after the 7th of every month against its monthly average, rest-of-month rebound, and 30-day forward return. Historical pattern for informational research only — not a guarantee of future returns.
+                </CardDescription>
+              </div>
+              <div className="inline-flex rounded-md border bg-muted/30 p-0.5 shrink-0">
+                <Button
+                  size="sm"
+                  variant={!showAllDay7 ? "default" : "ghost"}
+                  className="h-6 text-[11px] px-2.5"
+                  onClick={() => setShowAllDay7(false)}
+                  data-testid="btn-day7-top6"
+                >
+                  Best 6
+                </Button>
+                <Button
+                  size="sm"
+                  variant={showAllDay7 ? "default" : "ghost"}
+                  className="h-6 text-[11px] px-2.5"
+                  onClick={() => setShowAllDay7(true)}
+                  data-testid="btn-day7-all"
+                >
+                  All {day7Ranked.length}
+                </Button>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="pt-0">
+            <div className="overflow-x-auto rounded-lg border">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b bg-muted/40 text-xs text-muted-foreground">
+                    <th className="text-left py-2.5 px-3 font-medium">Rank</th>
+                    <th className="text-left py-2.5 px-3 font-medium">TSX Stock</th>
+                    <th className="text-right py-2.5 px-3 font-medium">Live Price</th>
+                    <th className="text-right py-2.5 px-3 font-medium">7th vs. Month Avg</th>
+                    <th className="text-right py-2.5 px-3 font-medium">7th → Month-End</th>
+                    <th className="text-right py-2.5 px-3 font-medium">30-Day Fwd Return</th>
+                    <th className="text-right py-2.5 px-3 font-medium">30D Win Rate</th>
+                    <th className="text-right py-2.5 px-3 font-medium">7th-Day Score</th>
+                    <th className="text-right py-2.5 px-3 font-medium">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {(showAllDay7 ? day7Ranked : day7Ranked.slice(0, 6)).map((stock, idx) => {
+                    const b = stock.day7Behavior!;
+                    const inList = basketSymbols.includes(stock.symbol);
+                    return (
+                      <tr
+                        key={stock.symbol}
+                        className="hover:bg-muted/30 transition-colors"
+                        data-testid={`row-day7-${stock.shortTicker}`}
+                      >
+                        <td className="py-2.5 px-3 font-mono font-bold text-xs text-primary">
+                          #{idx + 1}
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono font-semibold text-xs px-1.5 py-0.5 rounded bg-primary/10 text-primary">
+                              {stock.shortTicker}
+                            </span>
+                            <div className="min-w-0">
+                              <div className="font-medium truncate max-w-[190px]">
+                                {stock.name}
+                              </div>
+                              <div className="text-xs text-muted-foreground truncate">
+                                {stock.sector} · Yield {formatPct(stock.dividendYieldTTM)}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-3 text-right num font-semibold">
+                          {formatCAD(stock.price, 2)}
+                        </td>
+                        <td className="py-2.5 px-3 text-right">
+                          <div
+                            className={`num text-xs font-semibold ${
+                              b.avgDipVsMonthAvgPct <= 0
+                                ? "text-emerald-700 dark:text-emerald-400"
+                                : "text-amber-600 dark:text-amber-400"
+                            }`}
+                          >
+                            {b.avgDipVsMonthAvgPct > 0 ? "+" : ""}
+                            {b.avgDipVsMonthAvgPct.toFixed(2)}%
+                          </div>
+                          <div className="text-[11px] text-muted-foreground num">
+                            {b.dipMonthsPct.toFixed(0)}% dip mos
+                          </div>
+                        </td>
+                        <td
+                          className={`py-2.5 px-3 text-right num text-xs font-semibold ${
+                            b.avgRestOfMonthPct >= 0
+                              ? "text-emerald-700 dark:text-emerald-400"
+                              : "text-rose-600 dark:text-rose-400"
+                          }`}
+                        >
+                          {b.avgRestOfMonthPct >= 0 ? "+" : ""}
+                          {b.avgRestOfMonthPct.toFixed(2)}%
+                        </td>
+                        <td
+                          className={`py-2.5 px-3 text-right num text-xs font-semibold ${
+                            b.avgFwd30dPct >= 0
+                              ? "text-emerald-700 dark:text-emerald-400"
+                              : "text-rose-600 dark:text-rose-400"
+                          }`}
+                        >
+                          {b.avgFwd30dPct >= 0 ? "+" : ""}
+                          {b.avgFwd30dPct.toFixed(2)}%
+                        </td>
+                        <td className="py-2.5 px-3 text-right num text-xs font-medium">
+                          {b.winRate30dPct.toFixed(1)}%
+                        </td>
+                        <td className="py-2.5 px-3 text-right">
+                          <Badge
+                            variant={idx < 6 ? "default" : "outline"}
+                            className="font-mono text-xs"
+                          >
+                            {b.day7Score}/100
+                          </Badge>
+                        </td>
+                        <td className="py-2.5 px-3 text-right">
+                          <div className="inline-flex items-center gap-1">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 px-2 text-xs"
+                              onClick={() => onInspectStock(stock.symbol)}
+                              title="Open 20Y Report"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 px-2 text-xs"
+                              onClick={() => onSimulateSingleStock(stock.symbol)}
+                              title="Simulate 25Y CELI DRIP"
+                            >
+                              <Play className="w-3.5 h-3.5" />
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant={inList ? "secondary" : "outline"}
+                              className="h-7 px-2 text-xs gap-1"
+                              onClick={() => onToggleBasket(stock.symbol)}
+                            >
+                              {inList ? (
+                                <Check className="w-3 h-3" />
+                              ) : (
+                                <Plus className="w-3 h-3" />
+                              )}
+                              <span>{inList ? "Added" : "Add"}</span>
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* 12-Month PapaBinZ Stock Dividend Payout Calendar */}
       <Card data-testid="card-top-pick-payout-calendar">
