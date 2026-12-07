@@ -70,6 +70,8 @@ type SortKey =
   | "estTotalReturn20Y"
   | "dpsCagr5Y"
   | "dividendYieldTTM"
+  | "changesPercentage"
+  | "discountFromHighPct"
   | "exDividendDate"
   | "priceCagr20Y"
   | "pe"
@@ -210,9 +212,22 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
       })
       .sort((a, b) => {
         if (sortKey === "exDividendDate") {
-          const av = a.exDividendDate ?? "9999-99-99";
-          const bv = b.exDividendDate ?? "9999-99-99";
-          return sortAsc ? bv.localeCompare(av) : av.localeCompare(bv);
+          if (!sortAsc) {
+            const aUp = a.exDividendIsUpcoming ? 0 : 1;
+            const bUp = b.exDividendIsUpcoming ? 0 : 1;
+            if (aUp !== bUp) return aUp - bUp;
+            const av = a.exDividendDate ?? "9999-99-99";
+            const bv = b.exDividendDate ?? "9999-99-99";
+            return aUp === 0 ? av.localeCompare(bv) : bv.localeCompare(av);
+          }
+          const av = a.exDividendDate ?? "0000-00-00";
+          const bv = b.exDividendDate ?? "0000-00-00";
+          return bv.localeCompare(av);
+        }
+        if (sortKey === "discountFromHighPct") {
+          const av = a.discountFromHighPct ?? (sortAsc ? 999 : -999);
+          const bv = b.discountFromHighPct ?? (sortAsc ? 999 : -999);
+          return sortAsc ? av - bv : bv - av;
         }
         const av = a[sortKey] ?? -999;
         const bv = b[sortKey] ?? -999;
@@ -256,8 +271,18 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
       setSortAsc((v) => !v);
     } else {
       setSortKey(key);
-      setSortAsc(key === "pe"); // P/E defaults ascending, others descending
+      setSortAsc(key === "pe" || key === "discountFromHighPct");
     }
+  };
+
+  const applyTop10Preset = (key: SortKey, asc = false) => {
+    setSectorFilter("All");
+    setMinYield("0");
+    setSearchQuery("");
+    setSortKey(key);
+    setSortAsc(asc);
+    setPageSize(10);
+    setCurrentPage(1);
   };
 
   const basketSet = useMemo(() => new Set(allocations.map((a) => a.symbol)), [allocations]);
@@ -505,17 +530,75 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="buffettScore">Sort: PapaBinZ Quality + Value</SelectItem>
+                      <SelectItem value="changesPercentage">Sort: Today's Top Movers (%)</SelectItem>
+                      <SelectItem value="discountFromHighPct">Sort: Biggest Pullback (52W Dip)</SelectItem>
                       <SelectItem value="valueScore">Sort: Margin of Safety</SelectItem>
                       <SelectItem value="qualityScore">Sort: Business Quality</SelectItem>
                       <SelectItem value="compoundingScore">Sort: Compounding Score</SelectItem>
                       <SelectItem value="estTotalReturn20Y">Sort: 20Y Return Proxy</SelectItem>
                       <SelectItem value="dpsCagr5Y">Sort: 5Y Div Growth</SelectItem>
                       <SelectItem value="dividendYieldTTM">Sort: Dividend Yield</SelectItem>
+                      <SelectItem value="exDividendDate">Sort: Next Ex-Dividend Date</SelectItem>
                       <SelectItem value="priceCagr20Y">Sort: 20Y Price CAGR</SelectItem>
                       <SelectItem value="consecutiveIncreaseYears">Sort: Div Increase Streak</SelectItem>
                       <SelectItem value="pe">Sort: P/E Valuation</SelectItem>
                     </SelectContent>
                   </Select>
+                </div>
+
+                {/* Today's Top 10 Quick-Sort Presets */}
+                <div
+                  className="flex flex-wrap items-center gap-1.5 pt-1 border-t"
+                  data-testid="bar-todays-top-10"
+                >
+                  <span className="text-xs font-semibold text-foreground mr-1">
+                    Today's Top 10:
+                  </span>
+                  <Button
+                    size="sm"
+                    variant={sortKey === "buffettScore" && pageSize === 10 ? "default" : "outline"}
+                    className="h-7 text-xs px-2.5"
+                    onClick={() => applyTop10Preset("buffettScore", false)}
+                    data-testid="preset-top10-papabinz"
+                  >
+                    Best 10 Overall
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={sortKey === "changesPercentage" && pageSize === 10 ? "default" : "outline"}
+                    className="h-7 text-xs px-2.5"
+                    onClick={() => applyTop10Preset("changesPercentage", false)}
+                    data-testid="preset-top10-movers"
+                  >
+                    Today's Movers (%)
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={sortKey === "discountFromHighPct" && pageSize === 10 ? "default" : "outline"}
+                    className="h-7 text-xs px-2.5"
+                    onClick={() => applyTop10Preset("discountFromHighPct", true)}
+                    data-testid="preset-top10-dip"
+                  >
+                    Biggest 52W Dips
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={sortKey === "dividendYieldTTM" && pageSize === 10 ? "default" : "outline"}
+                    className="h-7 text-xs px-2.5"
+                    onClick={() => applyTop10Preset("dividendYieldTTM", false)}
+                    data-testid="preset-top10-yield"
+                  >
+                    Top 10 Yield
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={sortKey === "exDividendDate" && pageSize === 10 ? "default" : "outline"}
+                    className="h-7 text-xs px-2.5"
+                    onClick={() => applyTop10Preset("exDividendDate", false)}
+                    data-testid="preset-top10-exdiv"
+                  >
+                    Next 10 Ex-Div
+                  </Button>
                 </div>
 
                 {/* Sector Pills */}
