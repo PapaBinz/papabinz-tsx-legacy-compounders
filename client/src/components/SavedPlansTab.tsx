@@ -39,6 +39,8 @@ export function SavedPlansTab({ onLoadPlan }: SavedPlansTabProps) {
     isOwnerExcluded()
   );
   const [stats, setStats] = useState<PresenceStats>({
+    ownerLive: 0,
+    guestLive: 0,
     activeUsers: 0,
     uniqueVisitors: 0,
     totalVisits: 0,
@@ -155,22 +157,35 @@ export function SavedPlansTab({ onLoadPlan }: SavedPlansTabProps) {
         </div>
 
         <CardContent className="p-4 space-y-3">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="rounded-lg border bg-emerald-50/50 dark:bg-emerald-950/20 px-3.5 py-2.5">
-              <div className="text-xs text-muted-foreground">En ligne maintenant</div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="rounded-lg border bg-amber-50/60 dark:bg-amber-950/20 px-3.5 py-2.5">
+              <div className="text-xs text-muted-foreground">Owner Live</div>
+              <div
+                className="num text-2xl font-bold text-amber-700 dark:text-amber-400 mt-0.5"
+                data-testid="stat-owner-live"
+              >
+                {stats.ownerLive}
+              </div>
+              <div className="text-[11px] text-muted-foreground mt-0.5">
+                {ownerExcluded ? "Inclut cet appareil" : "Appareils Propriétaire"}
+              </div>
+            </div>
+
+            <div className="rounded-lg border bg-emerald-50/60 dark:bg-emerald-950/20 px-3.5 py-2.5">
+              <div className="text-xs text-muted-foreground">Guest</div>
               <div
                 className="num text-2xl font-bold text-emerald-700 dark:text-emerald-400 mt-0.5"
                 data-testid="stat-active-users"
               >
-                {stats.activeUsers}
+                {stats.guestLive}
               </div>
               <div className="text-[11px] text-muted-foreground mt-0.5">
-                {ownerExcluded ? "Hors votre appareil" : "Inclut cet appareil"}
+                En ligne maintenant
               </div>
             </div>
 
             <div className="rounded-lg border bg-muted/30 px-3.5 py-2.5">
-              <div className="text-xs text-muted-foreground">Visiteurs uniques (total)</div>
+              <div className="text-xs text-muted-foreground">Visiteurs uniques (Guests)</div>
               <div
                 className="num text-2xl font-bold text-foreground mt-0.5"
                 data-testid="stat-unique-visitors"
@@ -183,7 +198,7 @@ export function SavedPlansTab({ onLoadPlan }: SavedPlansTabProps) {
             </div>
 
             <div className="rounded-lg border bg-muted/30 px-3.5 py-2.5">
-              <div className="text-xs text-muted-foreground">Visiteurs aujourd&apos;hui</div>
+              <div className="text-xs text-muted-foreground">Guests aujourd&apos;hui</div>
               <div
                 className="num text-2xl font-bold text-foreground mt-0.5"
                 data-testid="stat-visits-today"

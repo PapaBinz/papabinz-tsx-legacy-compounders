@@ -1,5 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { StockScreenerRow, BasketAllocation } from "@shared/schema";
+import { API_BASE } from "@/lib/presence";
+import { getStockQuoteUrl } from "@/lib/quoteLinks";
 import {
   computePortfolioAssumptions,
   runCompoundingSimulation,
@@ -48,12 +50,25 @@ import {
   Percent,
   ChevronDown,
   ChevronUp,
+  Plus,
+  Search,
+  Loader2,
+  ExternalLink,
 } from "lucide-react";
+
+interface BasketSearchSuggestion {
+  symbol: string;
+  shortTicker: string;
+  name: string;
+  exchange: string;
+  fromUniverse?: boolean;
+}
 
 interface SimulatorTabProps {
   stocks: StockScreenerRow[];
   allocations: BasketAllocation[];
   onChangeAllocations: (next: BasketAllocation[]) => void;
+  onAddCustomStock?: (stock: StockScreenerRow) => void;
   monthlyContribution: number;
   onChangeMonthlyContribution: (v: number) => void;
   startingAmount: number;
@@ -72,6 +87,7 @@ export function SimulatorTab({
   stocks,
   allocations,
   onChangeAllocations,
+  onAddCustomStock,
   monthlyContribution,
   onChangeMonthlyContribution,
   startingAmount,
@@ -90,6 +106,215 @@ export function SimulatorTab({
   const [saveOpen, setSaveOpen] = useState(false);
   const [planName, setPlanName] = useState("");
   const [planDesc, setPlanDesc] = useState("");
+
+  // Custom ticker picker state for Basket
+  const [tickerInput, setTickerInput] = useState("");
+  const [addingTicker, setAddingTicker] = useState(false);
+  const [searchMatches, setSearchMatches] = useState<BasketSearchSuggestion[]>([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+
+  useEffect(() => {
+    const q = tickerInput.trim();
+    if (!q) {
+      setSearchMatches([]);
+      return;
+    }
+    const lower = q.toLowerCase();
+    const localMatches: BasketSearchSuggestion[] = stocks
+      .filter(
+        (s) =>
+          s.shortTicker.toLowerCase().includes(lower) ||
+          s.symbol.toLowerCase().includes(lower) ||
+          s.name.toLowerCase().includes(lower)
+      )
+      .slice(0, 5)
+      .map((s) => ({
+        symbol: s.symbol,
+        shortTicker: s.shortTicker,
+        name: s.name,
+        exchange: "TSX",
+        fromUniverse: true,
+      }));
+    setSearchMatches(localMatches);
+
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `${API_BASE}/api/canadian-search?q=${encodeURIComponent(q)}`
+        );
+        if (!res.ok) return;
+        const json = await res.json();
+        const remote: BasketSearchSuggestion[] = (json.results ?? []).map(
+          (r: any) => ({
+            symbol: r.symbol,
+            shortTicker: r.tmxSymbol || r.symbol.replace(/\.(TO|V|NE|CN)$/i, ""),
+            name: r.name,
+            exchange: r.exchange || "TSX",
+            fromUniverse: false,
+          })
+        );
+        const seen = new Set(localMatches.map((m) => m.shortTicker.toUpperCase()));
+        const merged = [
+          ...localMatches,
+          ...remote.filter((r) => !seen.has(r.shortTicker.toUpperCase())),
+        ].slice(0, 8);
+        setSearchMatches(merged);
+      } catch {
+        // keep local matches if network fails
+      }
+    }, 220);
+
+    return () => window.clearTimeout(timer);
+  }, [tickerInput, stocks]);
+
+  const handleAddTicker = async (rawSymbol?: string) => {
+    const cleaned = (rawSymbol ?? tickerInput).trim().toUpperCase();
+    if (!cleaned) return;
+
+    const bare = cleaned.replace(/\.(TO|V|NE|CN)$/i, "");
+    const existingStock = stocks.find(
+      (s) =>
+        s.symbol.toUpperCase() === cleaned ||
+        s.shortTicker.toUpperCase() === bare ||
+        s.symbol.toUpperCase() === `${bare}.TO`
+    );
+
+    if (existingStock) {
+      if (allocations.some((a) => a.symbol === existingStock.symbol)) {
+        toast({
+          title: `${existingStock.shortTicker} est déjà dans le Basket`,
+          description: "Vous pouvez ajuster son pourcentage directement dans la liste.",
+        });
+      } else {
+        const nextList = [...allocations, { symbol: existingStock.symbol, weight: 0 }];
+        const eq = Number((100 / nextList.length).toFixed(1));
+        onChangeAllocations(
+          nextList.map((a, idx) => ({
+            ...a,
+            weight:
+              idx === nextList.length - 1
+                ? Number((100 - eq * (nextList.length - 1)).toFixed(1))
+                : eq,
+          }))
+        );
+        toast({
+          title: `${existingStock.shortTicker} ajouté au Basket`,
+          description: `${existingStock.name} a été ajouté avec pondération équilibrée.`,
+        });
+      }
+      setTickerInput("");
+      setShowSuggestions(false);
+      return;
+    }
+
+    // Fetch live quote for any Canadian stock or ETF
+    setAddingTicker(true);
+    try {
+      const res = await fetch(
+        `${API_BASE}/api/canadian-quote/${encodeURIComponent(bare)}`
+      );
+      if (!res.ok) {
+        throw new Error("Ticker introuvable");
+      }
+      const q = await res.json();
+      const shortTicker = (q.tmxSymbol || bare).toUpperCase();
+      const symbol = shortTicker.includes(".") && /\.(TO|V|NE|CN)$/i.test(shortTicker)
+        ? shortTicker
+        : `${shortTicker}.TO`;
+
+      if (allocations.some((a) => a.symbol.toUpperCase() === symbol)) {
+        toast({
+          title: `${shortTicker} est déjà dans le Basket`,
+        });
+        setTickerInput("");
+        setShowSuggestions(false);
+        return;
+      }
+
+      const yieldPct =
+        typeof q.dividendYield === "number" && Number.isFinite(q.dividendYield)
+          ? q.dividendYield
+          : 0;
+      const price = typeof q.price === "number" ? q.price : null;
+      const estAnnualDiv =
+        price !== null && yieldPct > 0 ? Number(((price * yieldPct) / 100).toFixed(2)) : null;
+
+      const customRow: StockScreenerRow = {
+        symbol,
+        shortTicker,
+        name: q.name || shortTicker,
+        sector: "Financials",
+        foundedYear: new Date().getFullYear(),
+        dividendPaidSince: new Date().getFullYear(),
+        consecutiveIncreaseYears: 0,
+        dividendKingOrAristocrat: "Modern Compounder",
+        dividendFrequency: "Quarterly",
+        dividendPayMonths: "Variable",
+        moatSummary: "Titre canadien ajouté manuellement par l'utilisateur.",
+        fiftyYearThesis: "Titre personnalisé ajouté dans le panier de simulation.",
+        price,
+        currency: q.dividendCurrency || "CAD",
+        change: q.change ?? null,
+        changesPercentage: q.changesPercentage ?? null,
+        marketCap: q.marketCap ?? null,
+        pe: q.peRatio ?? null,
+        eps: null,
+        dividendYieldTTM: yieldPct,
+        estDividendPerPayout: q.dividendAmount ?? null,
+        estAnnualDividend: estAnnualDiv,
+        declaredDividendAmount: q.dividendAmount ?? null,
+        declaredDividendCurrency: q.dividendCurrency ?? "CAD",
+        exDividendDate: q.exDividendDate ?? null,
+        exDividendIsUpcoming: false,
+        dividendPayDate: q.dividendPayDate ?? null,
+        yearLow: q.yearLow ?? null,
+        yearHigh: q.yearHigh ?? null,
+        priceCagr5Y: 6.0,
+        priceCagr10Y: 6.0,
+        priceCagr20Y: 6.0,
+        estTotalReturn20Y: Number((6.0 + yieldPct).toFixed(2)),
+        dpsCagr5Y: yieldPct > 0 ? 4.0 : 0,
+        epsCagr5Y: null,
+        payoutRatio: null,
+        maxDrawdown20Y: null,
+        compoundingScore: 70,
+        qualityScore: 42,
+        valueScore: 28,
+        buffettScore: 70,
+        discountFromHighPct: null,
+        buffettVerdict: "Fair Value",
+        whyBuyNow: [],
+        sparkline: [],
+        day7Behavior: null,
+        dataTimestamp: q.fetchedAt ?? new Date().toISOString(),
+        status: "verified",
+      };
+
+      if (onAddCustomStock) {
+        onAddCustomStock(customRow);
+      } else {
+        onChangeAllocations([...allocations, { symbol, weight: 10 }]);
+      }
+
+      toast({
+        title: `${shortTicker} ajouté au Basket`,
+        description: `${customRow.name}${price !== null ? ` · ${formatCAD(price)}` : ""}${
+          yieldPct > 0 ? ` · Rendement ${yieldPct.toFixed(2)}%` : ""
+        }`,
+      });
+      setTickerInput("");
+      setShowSuggestions(false);
+    } catch {
+      toast({
+        title: `Ticker "${cleaned}" introuvable`,
+        description:
+          "Vérifiez le symbole canadien TSX/TSXV (ex: SHOP, ZEB, VDY, HHIC, RY, XEQT).",
+        variant: "destructive",
+      });
+    } finally {
+      setAddingTicker(false);
+    }
+  };
 
   const assumptions = useMemo(
     () => computePortfolioAssumptions(stocks, allocations),
@@ -461,33 +686,110 @@ export function SimulatorTab({
               <Scale className="w-3.5 h-3.5 mr-1.5" /> Equal Weight
             </Button>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-3">
+            {/* Custom Ticker Picker inside Basket */}
+            <div className="relative" data-testid="basket-ticker-picker">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void handleAddTicker();
+                }}
+                className="flex items-center gap-2"
+              >
+                <div className="relative flex-1">
+                  <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Input
+                    type="text"
+                    value={tickerInput}
+                    onChange={(e) => {
+                      setTickerInput(e.target.value);
+                      setShowSuggestions(true);
+                    }}
+                    onFocus={() => setShowSuggestions(true)}
+                    placeholder="Choisir un Ticker (ex: SHOP, ZEB, VDY, HHIC, RY, XEQT...)"
+                    className="pl-8 h-9 text-xs"
+                    data-testid="input-basket-ticker"
+                  />
+                </div>
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={addingTicker || !tickerInput.trim()}
+                  className="h-9 px-3 bg-emerald-600 hover:bg-emerald-700 text-white border-0 gap-1 shrink-0"
+                  data-testid="btn-add-basket-ticker"
+                >
+                  {addingTicker ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Plus className="w-3.5 h-3.5" />
+                  )}
+                  <span>Ajouter</span>
+                </Button>
+              </form>
+
+              {showSuggestions && searchMatches.length > 0 && (
+                <div
+                  className="absolute z-30 left-0 right-0 mt-1 rounded-lg border bg-popover shadow-lg overflow-hidden max-h-60 overflow-y-auto"
+                  data-testid="basket-ticker-suggestions"
+                >
+                  {searchMatches.map((m) => (
+                    <button
+                      key={`${m.symbol}-${m.shortTicker}`}
+                      type="button"
+                      onClick={() => void handleAddTicker(m.shortTicker)}
+                      className="w-full text-left px-3 py-2 text-xs hover:bg-accent flex items-center justify-between gap-2 border-b last:border-b-0"
+                    >
+                      <div className="min-w-0 flex items-center gap-2">
+                        <span className="num font-bold px-1.5 py-0.5 rounded bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 shrink-0">
+                          {m.shortTicker}
+                        </span>
+                        <span className="truncate font-medium text-foreground">
+                          {m.name}
+                        </span>
+                      </div>
+                      <span className="text-[10px] text-muted-foreground shrink-0">
+                        {m.exchange}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
             {allocations.length === 0 ? (
-              <div className="py-12 text-center text-sm text-muted-foreground">
-                Select stocks in the Screener tab to build your TSX compounding basket.
+              <div className="py-10 text-center text-sm text-muted-foreground">
+                Entrez un Ticker ci-dessus ou sélectionnez des titres dans le Screener pour bâtir votre panier TSX.
               </div>
             ) : (
               <div className="space-y-2.5">
                 {allocations.map((alloc) => {
                   const st = stocks.find((s) => s.symbol === alloc.symbol);
-                  if (!st) return null;
+                  const shortTicker = st?.shortTicker ?? alloc.symbol.replace(/\.TO$/i, "");
+                  const displayName = st?.name ?? alloc.symbol;
                   return (
                     <div
                       key={alloc.symbol}
                       className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 rounded-lg border px-3 py-2"
-                      data-testid={`basket-row-${st.shortTicker}`}
+                      data-testid={`basket-row-${shortTicker}`}
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
-                          <span className="num text-xs font-semibold px-1.5 py-0.5 rounded bg-accent text-accent-foreground">
-                            {st.shortTicker}
-                          </span>
-                          <span className="text-sm font-medium truncate">{st.name}</span>
+                          <a
+                            href={getStockQuoteUrl(shortTicker)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title={`Ouvrir ${shortTicker} sur TMX Money`}
+                            className="inline-flex items-center gap-1 num text-xs font-semibold px-1.5 py-0.5 rounded bg-accent text-accent-foreground hover:bg-emerald-600 hover:text-white transition-colors"
+                          >
+                            <span>{shortTicker}</span>
+                            <ExternalLink className="w-2.5 h-2.5" />
+                          </a>
+                          <span className="text-sm font-medium truncate">{displayName}</span>
                         </div>
                         <div className="text-xs text-muted-foreground mt-0.5 flex flex-wrap gap-x-3">
-                          <span>Yield: {formatPct(st.dividendYieldTTM)}</span>
-                          <span>5Y Div Gr: {formatPct(st.dpsCagr5Y, true)}</span>
-                          <span>20Y Price: {formatPct(st.priceCagr20Y, true)}</span>
+                          <span>Yield: {formatPct(st?.dividendYieldTTM ?? null)}</span>
+                          <span>5Y Div Gr: {formatPct(st?.dpsCagr5Y ?? null, true)}</span>
+                          <span>20Y Price: {formatPct(st?.priceCagr20Y ?? null, true)}</span>
                         </div>
                       </div>
 
@@ -502,7 +804,7 @@ export function SimulatorTab({
                             updateWeight(alloc.symbol, Math.max(0, Number(e.target.value) || 0))
                           }
                           className="w-20 h-8 text-right num text-xs"
-                          aria-label={`${st.shortTicker} weight percent`}
+                          aria-label={`${shortTicker} weight percent`}
                         />
                         <span className="text-xs text-muted-foreground">%</span>
                         <Button
@@ -510,7 +812,7 @@ export function SimulatorTab({
                           variant="ghost"
                           className="h-8 w-8 text-muted-foreground hover:text-destructive"
                           onClick={() => removeTicker(alloc.symbol)}
-                          aria-label={`Remove ${st.shortTicker}`}
+                          aria-label={`Remove ${shortTicker}`}
                         >
                           <X className="w-3.5 h-3.5" />
                         </Button>

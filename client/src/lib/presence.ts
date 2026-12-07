@@ -6,6 +6,8 @@ export const PRESENCE_EVENT = "papabinz-presence-updated";
 export const API_BASE = "__PORT_5000__".startsWith("__") ? "" : "__PORT_5000__";
 
 export interface PresenceStats {
+  ownerLive: number;
+  guestLive: number;
   activeUsers: number;
   uniqueVisitors: number;
   totalVisits: number;

@@ -130,6 +130,7 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
 
   // Shared active basket & simulator state
   const [allocations, setAllocations] = useState<BasketAllocation[]>(INITIAL_BASKET);
+  const [customStocks, setCustomStocks] = useState<StockScreenerRow[]>([]);
   const [monthlyContribution, setMonthlyContribution] = useState(1000);
   const [startingAmount, setStartingAmount] = useState(10000);
   const [horizonYears, setHorizonYears] = useState(25);
@@ -215,6 +216,33 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
   };
 
   const stocks = data?.stocks ?? [];
+
+  const allSimulatorStocks = useMemo(() => {
+    const map = new Map<string, StockScreenerRow>();
+    for (const s of stocks) map.set(s.symbol, s);
+    for (const c of customStocks) {
+      if (!map.has(c.symbol)) map.set(c.symbol, c);
+    }
+    return Array.from(map.values());
+  }, [stocks, customStocks]);
+
+  const handleAddCustomStock = (customStock: StockScreenerRow) => {
+    setCustomStocks((prev) =>
+      prev.some((s) => s.symbol === customStock.symbol) ? prev : [...prev, customStock]
+    );
+    setAllocations((prev) => {
+      if (prev.some((a) => a.symbol === customStock.symbol)) return prev;
+      const nextList = [...prev, { symbol: customStock.symbol, weight: 0 }];
+      const eq = Number((100 / nextList.length).toFixed(1));
+      return nextList.map((a, idx) => ({
+        ...a,
+        weight:
+          idx === nextList.length - 1
+            ? Number((100 - eq * (nextList.length - 1)).toFixed(1))
+            : eq,
+      }));
+    });
+  };
 
   const filteredStocks = useMemo(() => {
     const minY = Number(minYield) || 0;
@@ -1161,9 +1189,10 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
           {/* TAB 2: 20-YEAR SIMULATOR */}
           <TabsContent value="simulator" className="mt-0">
             <SimulatorTab
-              stocks={stocks}
+              stocks={allSimulatorStocks}
               allocations={allocations}
               onChangeAllocations={setAllocations}
+              onAddCustomStock={handleAddCustomStock}
               monthlyContribution={monthlyContribution}
               onChangeMonthlyContribution={setMonthlyContribution}
               startingAmount={startingAmount}

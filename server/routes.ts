@@ -36,14 +36,18 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  // Anonymous real-time active visitor presence (in-memory, no personal data stored)
-  const activeSessions = new Map<string, number>();
+  // Anonymous real-time active visitor presence separated into Owner Live vs Guest (45s TTL)
+  const activeOwnerSessions = new Map<string, number>();
+  const activeGuestSessions = new Map<string, number>();
   const PRESENCE_TTL_MS = 45_000;
 
   const prunePresence = () => {
     const cutoff = Date.now() - PRESENCE_TTL_MS;
-    activeSessions.forEach((ts, id) => {
-      if (ts < cutoff) activeSessions.delete(id);
+    activeOwnerSessions.forEach((ts, id) => {
+      if (ts < cutoff) activeOwnerSessions.delete(id);
+    });
+    activeGuestSessions.forEach((ts, id) => {
+      if (ts < cutoff) activeGuestSessions.delete(id);
     });
   };
 
@@ -56,15 +60,23 @@ export async function registerRoutes(
 
     let stats;
     if (isOwner) {
-      if (sessionId) activeSessions.delete(sessionId);
+      if (sessionId) {
+        activeGuestSessions.delete(sessionId);
+        activeOwnerSessions.set(sessionId, Date.now());
+      }
       stats = visitorId ? removeVisitorRecord(visitorId) : getVisitorStats();
     } else {
-      if (sessionId) activeSessions.set(sessionId, Date.now());
+      if (sessionId) {
+        activeOwnerSessions.delete(sessionId);
+        activeGuestSessions.set(sessionId, Date.now());
+      }
       stats = visitorId ? recordVisitorHit(visitorId) : getVisitorStats();
     }
     prunePresence();
     res.json({
-      activeUsers: activeSessions.size,
+      ownerLive: activeOwnerSessions.size,
+      guestLive: activeGuestSessions.size,
+      activeUsers: activeGuestSessions.size,
       ...stats,
       updatedAt: new Date().toISOString(),
     });
@@ -73,11 +85,17 @@ export async function registerRoutes(
   app.post("/api/presence/exclude-self", (req, res) => {
     const rawId = typeof req.body?.sessionId === "string" ? req.body.sessionId.trim() : "";
     const rawVisitorId = typeof req.body?.visitorId === "string" ? req.body.visitorId.trim() : "";
-    if (rawId) activeSessions.delete(rawId.slice(0, 64));
+    if (rawId) {
+      const sid = rawId.slice(0, 64);
+      activeGuestSessions.delete(sid);
+      activeOwnerSessions.set(sid, Date.now());
+    }
     const stats = rawVisitorId ? removeVisitorRecord(rawVisitorId) : getVisitorStats();
     prunePresence();
     res.json({
-      activeUsers: activeSessions.size,
+      ownerLive: activeOwnerSessions.size,
+      guestLive: activeGuestSessions.size,
+      activeUsers: activeGuestSessions.size,
       ...stats,
       updatedAt: new Date().toISOString(),
     });
@@ -85,16 +103,26 @@ export async function registerRoutes(
 
   app.post("/api/presence/leave", (req, res) => {
     const rawId = typeof req.body?.sessionId === "string" ? req.body.sessionId.trim() : "";
-    if (rawId) activeSessions.delete(rawId.slice(0, 64));
+    if (rawId) {
+      const sid = rawId.slice(0, 64);
+      activeOwnerSessions.delete(sid);
+      activeGuestSessions.delete(sid);
+    }
     prunePresence();
-    res.json({ activeUsers: activeSessions.size });
+    res.json({
+      ownerLive: activeOwnerSessions.size,
+      guestLive: activeGuestSessions.size,
+      activeUsers: activeGuestSessions.size,
+    });
   });
 
   app.get("/api/presence", (_req, res) => {
     prunePresence();
     const stats = getVisitorStats();
     res.json({
-      activeUsers: activeSessions.size,
+      ownerLive: activeOwnerSessions.size,
+      guestLive: activeGuestSessions.size,
+      activeUsers: activeGuestSessions.size,
       ...stats,
       updatedAt: new Date().toISOString(),
     });
