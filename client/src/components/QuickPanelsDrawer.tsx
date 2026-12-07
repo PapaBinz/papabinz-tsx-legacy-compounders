@@ -13,6 +13,7 @@ import {
   ListOrdered,
   ShieldCheck,
   Landmark,
+  Crown,
   Eye,
   Play,
   Plus,
@@ -21,7 +22,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 
-export type QuickPanelType = "none" | "top5" | "defensive" | "top10-etfs";
+export type QuickPanelType = "none" | "top5" | "defensive" | "top10-etfs" | "oldest-profitable";
 
 interface QuickPanelsDrawerProps {
   activePanel: QuickPanelType;
@@ -99,7 +100,278 @@ export function QuickPanelsDrawer({
       .slice(0, 10);
   }, [etfsData]);
 
+  // All 19th-century Canadian TSX legends (founded before 1900), ranked by 20-year total return proxy
+  const oldestProfitable = useMemo(() => {
+    const century19 = stocks.filter((s) => s.foundedYear < 1900);
+    const byReturn = [...century19].sort(
+      (a, b) => (b.estTotalReturn20Y ?? b.priceCagr20Y ?? 0) - (a.estTotalReturn20Y ?? a.priceCagr20Y ?? 0)
+    );
+    const oldestEver = [...century19].sort((a, b) => a.foundedYear - b.foundedYear)[0] ?? null;
+    return {
+      champion: byReturn[0] ?? null,
+      oldestEver,
+      list: byReturn,
+    };
+  }, [stocks]);
+
   if (activePanel === "none") return null;
+
+  if (activePanel === "oldest-profitable") {
+    const { champion, oldestEver, list } = oldestProfitable;
+    const currentYear = new Date().getFullYear();
+    return (
+      <Card
+        className="border-2 border-amber-500/60 bg-card shadow-md overflow-hidden"
+        data-testid="panel-oldest-profitable"
+      >
+        <div className="bg-gradient-to-r from-emerald-500/15 via-blue-500/15 to-amber-500/15 border-b px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-bold flex items-center gap-1.5 text-foreground">
+              <Crown className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+              <span>Action canadienne la plus ancienne &amp; la plus rentable (TSX)</span>
+            </h3>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Comparatif en direct des sociétés canadiennes fondées au XIXe siècle (avant 1900), classées selon leur rendement total annualisé sur 20 ans. À titre informatif seulement.
+            </p>
+          </div>
+          <Button
+            size="sm"
+            className="h-7 px-2.5 text-xs font-semibold bg-slate-700 hover:bg-slate-800 text-white border-0 gap-1"
+            onClick={onClose}
+            data-testid="btn-close-oldest-profitable"
+          >
+            <X className="w-3.5 h-3.5" />
+            <span>Fermer</span>
+          </Button>
+        </div>
+
+        <CardContent className="p-4 space-y-4">
+          {/* Two-card spotlight: Champion Rentabilité XIXe + Doyenne absolue */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {champion && (
+              <div
+                className="rounded-xl border-2 border-emerald-500/40 bg-emerald-50/50 dark:bg-emerald-950/25 p-3.5 space-y-2"
+                data-testid="spotlight-oldest-champion"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <Badge className="bg-emerald-600 text-white border-0 text-[11px] font-semibold">
+                    #1 Plus rentable (fondée avant 1900)
+                  </Badge>
+                  <span className="font-mono text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                    Fondée en {champion.foundedYear} ({currentYear - champion.foundedYear} ans)
+                  </span>
+                </div>
+                <div className="flex items-baseline justify-between gap-2">
+                  <div>
+                    <span className="font-mono font-bold text-base text-primary mr-2">
+                      {champion.shortTicker}
+                    </span>
+                    <span className="font-bold text-base">{champion.name}</span>
+                  </div>
+                  <span className="num font-bold text-base">{formatCAD(champion.price, 2)}</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                  <span>
+                    Rendement 20A:{" "}
+                    <strong className="text-emerald-700 dark:text-emerald-400 num">
+                      {formatPct(champion.estTotalReturn20Y, true)}/an
+                    </strong>
+                  </span>
+                  <span>
+                    Dividende depuis:{" "}
+                    <strong className="text-foreground num">{champion.dividendPaidSince}</strong>
+                  </span>
+                  <span>
+                    Rendement div.:{" "}
+                    <strong className="text-foreground num">
+                      {formatPct(champion.dividendYieldTTM)}
+                    </strong>
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  <Button
+                    size="sm"
+                    className="h-7 px-2.5 text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white border-0 gap-1"
+                    onClick={() => onSimulateSingleStock(champion.symbol)}
+                  >
+                    <Play className="w-3 h-3" />
+                    Simuler 25 ans
+                  </Button>
+                  <Button
+                    size="sm"
+                    className="h-7 px-2.5 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white border-0 gap-1"
+                    onClick={() => onInspectStock(champion.symbol)}
+                  >
+                    <Eye className="w-3 h-3" />
+                    Rapport 20 ans
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {oldestEver && (
+              <div
+                className="rounded-xl border-2 border-amber-500/40 bg-amber-50/50 dark:bg-amber-950/25 p-3.5 space-y-2"
+                data-testid="spotlight-oldest-ever"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <Badge className="bg-amber-600 text-white border-0 text-[11px] font-semibold">
+                    Doyenne absolue au Canada
+                  </Badge>
+                  <span className="font-mono text-xs font-bold text-amber-700 dark:text-amber-400">
+                    Fondée en {oldestEver.foundedYear} ({currentYear - oldestEver.foundedYear} ans)
+                  </span>
+                </div>
+                <div className="flex items-baseline justify-between gap-2">
+                  <div>
+                    <span className="font-mono font-bold text-base text-primary mr-2">
+                      {oldestEver.shortTicker}
+                    </span>
+                    <span className="font-bold text-base">{oldestEver.name}</span>
+                  </div>
+                  <span className="num font-bold text-base">{formatCAD(oldestEver.price, 2)}</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                  <span>
+                    Dividende sans interruption depuis:{" "}
+                    <strong className="text-amber-700 dark:text-amber-400 num">
+                      {oldestEver.dividendPaidSince} ({currentYear - oldestEver.dividendPaidSince} ans)
+                    </strong>
+                  </span>
+                  <span>
+                    Rendement 20A:{" "}
+                    <strong className="text-foreground num">
+                      {formatPct(oldestEver.estTotalReturn20Y, true)}/an
+                    </strong>
+                  </span>
+                  <span>
+                    Div.:{" "}
+                    <strong className="text-foreground num">
+                      {formatPct(oldestEver.dividendYieldTTM)}
+                    </strong>
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  <Button
+                    size="sm"
+                    className="h-7 px-2.5 text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white border-0 gap-1"
+                    onClick={() => onSimulateSingleStock(oldestEver.symbol)}
+                  >
+                    <Play className="w-3 h-3" />
+                    Simuler 25 ans
+                  </Button>
+                  <Button
+                    size="sm"
+                    className="h-7 px-2.5 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white border-0 gap-1"
+                    onClick={() => onInspectStock(oldestEver.symbol)}
+                  >
+                    <Eye className="w-3 h-3" />
+                    Rapport 20 ans
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Full table of all 19th-century TSX legends ranked by 20Y total return */}
+          <div className="overflow-x-auto rounded-lg border">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b bg-muted/40 text-xs text-muted-foreground">
+                  <th className="text-left py-2 px-3 font-medium">Rang</th>
+                  <th className="text-left py-2 px-3 font-medium">Action TSX (XIXe siècle)</th>
+                  <th className="text-right py-2 px-3 font-medium">Fondée</th>
+                  <th className="text-right py-2 px-3 font-medium">Div. depuis</th>
+                  <th className="text-right py-2 px-3 font-medium">Cours</th>
+                  <th className="text-right py-2 px-3 font-medium">Dividende</th>
+                  <th className="text-right py-2 px-3 font-medium">Rendement 20A</th>
+                  <th className="text-right py-2 px-3 font-medium">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {list.map((stock, idx) => {
+                  const isStockInBasket = basketSymbols.includes(stock.symbol);
+                  return (
+                    <tr
+                      key={stock.symbol}
+                      className="hover:bg-muted/30 transition-colors"
+                      data-testid={`row-oldest-${stock.shortTicker}`}
+                    >
+                      <td className="py-2 px-3 font-mono font-bold text-xs text-primary">
+                        #{idx + 1}
+                      </td>
+                      <td className="py-2 px-3">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-semibold text-xs px-1.5 py-0.5 rounded bg-primary/10 text-primary">
+                            {stock.shortTicker}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="font-medium truncate max-w-[200px]">{stock.name}</div>
+                            <div className="text-xs text-muted-foreground">{stock.sector}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-2 px-3 text-right num text-xs font-semibold">
+                        {stock.foundedYear}{" "}
+                        <span className="text-muted-foreground font-normal">
+                          ({currentYear - stock.foundedYear}a)
+                        </span>
+                      </td>
+                      <td className="py-2 px-3 text-right num text-xs text-muted-foreground">
+                        {stock.dividendPaidSince}
+                      </td>
+                      <td className="py-2 px-3 text-right num font-semibold">
+                        {formatCAD(stock.price, 2)}
+                      </td>
+                      <td className="py-2 px-3 text-right num text-xs font-semibold">
+                        {formatPct(stock.dividendYieldTTM)}
+                      </td>
+                      <td className="py-2 px-3 text-right">
+                        <Badge className="font-mono text-xs bg-emerald-600 text-white border-0">
+                          {formatPct(stock.estTotalReturn20Y, true)}/an
+                        </Badge>
+                      </td>
+                      <td className="py-2 px-3 text-right">
+                        <div className="inline-flex items-center gap-1">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 px-2 text-xs"
+                            onClick={() => onInspectStock(stock.symbol)}
+                            title="Rapport 20 ans"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 px-2 text-xs"
+                            onClick={() => onSimulateSingleStock(stock.symbol)}
+                            title="Simuler 25 ans"
+                          >
+                            <Play className="w-3.5 h-3.5" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant={isStockInBasket ? "secondary" : "outline"}
+                            className="h-7 px-2 text-xs gap-1"
+                            onClick={() => onToggleBasket(stock.symbol)}
+                          >
+                            {isStockInBasket ? <Check className="w-3 h-3" /> : <Plus className="w-3 h-3" />}
+                            <span>{isStockInBasket ? "Ajouté" : "Ajouter"}</span>
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
 
   if (activePanel === "top5") {
     return (

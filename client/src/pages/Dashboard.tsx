@@ -48,6 +48,7 @@ import {
   ArrowUpDown,
   TrendingUp,
   Award,
+  Crown,
   Landmark,
   BarChart3,
   Briefcase,
@@ -445,7 +446,27 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
               )}
             </div>
 
-            <div className="border-t pt-2.5 flex flex-wrap items-center gap-2">
+            <div className="border-t pt-2.5 flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => handleToggleQuickPanel("oldest-profitable")}
+                title="Action canadienne la plus ancienne et la plus rentable (TSX)"
+                aria-label="Action canadienne la plus ancienne et la plus rentable (TSX)"
+                data-testid="btn-oldest-profitable-round"
+                className={`w-16 h-16 rounded-full btn-multicolor-flash text-white font-extrabold flex flex-col items-center justify-center leading-tight border-2 border-white/85 cursor-pointer shrink-0 transition-transform hover:scale-105 active:scale-95 ${
+                  quickPanel === "oldest-profitable"
+                    ? "ring-4 ring-offset-2 ring-amber-400 scale-105"
+                    : ""
+                }`}
+              >
+                <Crown className="w-3.5 h-3.5 mb-0.5 drop-shadow" />
+                <span className="text-[10px] font-mono font-extrabold tracking-tight">
+                  1817+
+                </span>
+                <span className="text-[8.5px] font-extrabold uppercase tracking-tight">
+                  RENTABLE
+                </span>
+              </button>
               <Button
                 size="sm"
                 className={`h-8 px-3 text-xs font-semibold gap-1.5 bg-green-600 hover:bg-green-700 text-white border-0 shadow-sm ${
