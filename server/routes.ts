@@ -8,6 +8,7 @@ import {
   getStockDetail,
   runHistoricalBacktest,
   getCanadianEtfsData,
+  getTsxIndexOverview,
 } from "./financeService";
 
 const backtestRequestSchema = z.object({
@@ -38,6 +39,20 @@ export async function registerRoutes(
       console.error("Error fetching /api/universe:", err);
       res.status(500).json({
         message: "Failed to fetch live TSX market data",
+        detail: err?.message || String(err),
+      });
+    }
+  });
+
+  // Live S&P/TSX Composite Index (^TSX) quote + daily chart series
+  app.get("/api/tsx-index", async (_req, res) => {
+    try {
+      const data = await getTsxIndexOverview();
+      res.json(data);
+    } catch (err: any) {
+      console.error("Error fetching /api/tsx-index:", err);
+      res.status(500).json({
+        message: "Failed to fetch live S&P/TSX Composite Index data",
         detail: err?.message || String(err),
       });
     }

@@ -204,3 +204,26 @@ export interface CanadianEtfsResponse {
   sourceNote: string;
 }
 
+export interface TsxIndexPoint {
+  date: string;
+  open: number | null;
+  high: number | null;
+  low: number | null;
+  close: number;
+}
+
+export interface TsxIndexResponse {
+  symbol: string;
+  name: string;
+  price: number | null;
+  change: number | null;
+  changesPercentage: number | null;
+  dayHigh: number | null;
+  dayLow: number | null;
+  yearHigh: number | null;
+  yearLow: number | null;
+  series: TsxIndexPoint[];
+  fetchedAt: string;
+  source: string;
+}
+

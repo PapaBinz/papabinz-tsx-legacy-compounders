@@ -8,6 +8,8 @@ import type {
   BasketAllocation,
   CanadianEtfRow,
   CanadianEtfsResponse,
+  TsxIndexPoint,
+  TsxIndexResponse,
 } from "@shared/schema";
 import { TSX_LEGACY_UNIVERSE, BENCHMARK_SYMBOL } from "./tsxUniverse";
 import tsxSnapshot from "./data/tsxSnapshot.json";
@@ -944,5 +946,124 @@ export async function getCanadianEtfsData(forceRefresh = false): Promise<Canadia
       "Live TSX prices from TMX Money; provider MERs, inception dates, AUM, distributions, and total returns from Road To A Million ETF data (100% Canadian-equity TSX ETFs).",
   };
   etfsCache = { data: payload, expiresAt: Date.now() + QUOTES_TTL_MS };
+  return payload;
+}
+
+let tsxIndexCache: CacheEntry<TsxIndexResponse> | null = null;
+
+export async function getTsxIndexOverview(): Promise<TsxIndexResponse> {
+  if (tsxIndexCache && tsxIndexCache.expiresAt > Date.now()) {
+    return tsxIndexCache.data;
+  }
+
+  const endDate = new Date();
+  const startDate = new Date();
+  startDate.setFullYear(startDate.getFullYear() - 1);
+  const startIso = startDate.toISOString().slice(0, 10);
+  const endIso = endDate.toISOString().slice(0, 10);
+
+  const headers = {
+    "Content-Type": "application/json",
+    Origin: "https://money.tmx.com",
+    Referer: "https://money.tmx.com/",
+  };
+
+  let price: number | null = null;
+  let change: number | null = null;
+  let changesPercentage: number | null = null;
+  let dayHigh: number | null = null;
+  let dayLow: number | null = null;
+  let yearHigh: number | null = null;
+  let yearLow: number | null = null;
+  let name = "S&P/TSX Composite Index";
+  let series: TsxIndexPoint[] = [];
+
+  try {
+    const [quoteResp, seriesResp] = await Promise.all([
+      fetch("https://app-money.tmx.com/graphql", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          operationName: "getQuoteBySymbol",
+          variables: { symbol: "^TSX", locale: "en" },
+          query:
+            "query getQuoteBySymbol($symbol: String, $locale: String) { getQuoteBySymbol(symbol: $symbol, locale: $locale) { symbol name price priceChange percentChange dayHigh dayLow weeks52high weeks52low } }",
+        }),
+      }),
+      fetch("https://app-money.tmx.com/graphql", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          operationName: "getTimeSeriesData",
+          variables: {
+            symbol: "^TSX",
+            freq: "day",
+            interval: 1,
+            start: startIso,
+            end: endIso,
+          },
+          query:
+            "query getTimeSeriesData($symbol: String!, $freq: String, $interval: Int, $start: String, $end: String) { getTimeSeriesData(symbol: $symbol, freq: $freq, interval: $interval, start: $start, end: $end) { dateTime close high low open } }",
+        }),
+      }),
+    ]);
+
+    if (quoteResp.ok) {
+      const qJson = (await quoteResp.json()) as any;
+      const q = qJson?.data?.getQuoteBySymbol;
+      if (q) {
+        name = q.name || name;
+        price = toFiniteNum(q.price);
+        change = toFiniteNum(q.priceChange);
+        changesPercentage = toFiniteNum(q.percentChange);
+        dayHigh = toFiniteNum(q.dayHigh);
+        dayLow = toFiniteNum(q.dayLow);
+        yearHigh = toFiniteNum(q.weeks52high);
+        yearLow = toFiniteNum(q.weeks52low);
+      }
+    }
+
+    if (seriesResp.ok) {
+      const sJson = (await seriesResp.json()) as any;
+      const raw = Array.isArray(sJson?.data?.getTimeSeriesData)
+        ? sJson.data.getTimeSeriesData
+        : [];
+      const parsed: TsxIndexPoint[] = [];
+      for (const item of raw) {
+        const dt = normalizeIsoDate(item?.dateTime);
+        const cl = toFiniteNum(item?.close);
+        if (dt && cl !== null) {
+          parsed.push({
+            date: dt,
+            open: toFiniteNum(item?.open),
+            high: toFiniteNum(item?.high),
+            low: toFiniteNum(item?.low),
+            close: Number(cl.toFixed(2)),
+          });
+        }
+      }
+      parsed.sort((a, b) => a.date.localeCompare(b.date));
+      series = parsed;
+    }
+  } catch (err) {
+    console.warn("TMX ^TSX fetch warning:", err);
+  }
+
+  const payload: TsxIndexResponse = {
+    symbol: "^TSX",
+    name,
+    price,
+    change,
+    changesPercentage,
+    dayHigh,
+    dayLow,
+    yearHigh,
+    yearLow,
+    series,
+    fetchedAt: new Date().toISOString(),
+    source: "TMX Money (S&P/TSX Composite Index)",
+  };
+
+  tsxIndexCache = { data: payload, expiresAt: Date.now() + QUOTES_TTL_MS };
   return payload;
 }

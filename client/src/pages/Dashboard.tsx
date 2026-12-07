@@ -17,6 +17,7 @@ import {
 } from "@/lib/compounding";
 import { Sparkline } from "@/components/Sparkline";
 import { PapaBinzLogo } from "@/components/PapaBinzLogo";
+import { TsxMarketBanner } from "@/components/TsxMarketBanner";
 import { StockDetailModal } from "@/components/StockDetailModal";
 import { TopPickTab } from "@/components/TopPickTab";
 import { CanadianEtfsTab } from "@/components/CanadianEtfsTab";
@@ -349,6 +350,7 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
 
       {/* Main Content */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+        <TsxMarketBanner stocks={stocks} />
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <TabsList className="grid grid-cols-3 sm:grid-cols-6 w-full sm:w-auto h-auto p-1" data-testid="tabs-main-nav">
