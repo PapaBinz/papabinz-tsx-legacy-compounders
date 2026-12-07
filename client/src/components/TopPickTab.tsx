@@ -12,6 +12,7 @@ import {
   runCompoundingSimulation,
   computePortfolioAssumptions,
 } from "@/lib/compounding";
+import { getStockQuoteUrl } from "@/lib/quoteLinks";
 import {
   ArrowUpDown,
   Award,
@@ -22,6 +23,7 @@ import {
   ChevronDown,
   ChevronUp,
   Download,
+  ExternalLink,
   Eye,
   ListOrdered,
   Play,
@@ -429,16 +431,19 @@ export function TopPickTab({
                 (stock.changesPercentage ?? 0) <= -0.5 ||
                 (stock.discountFromHighPct !== null && stock.discountFromHighPct <= -10);
               return (
-                <button
+                <a
                   key={stock.symbol}
-                  type="button"
-                  onClick={() => onInspectStock(stock.symbol)}
-                  className="text-left rounded-lg border bg-card/95 hover:border-primary/50 px-2.5 py-2 transition-colors"
+                  href={getStockQuoteUrl(stock.shortTicker)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={`Ouvrir ${stock.shortTicker} sur TMX Money`}
+                  className="block text-left rounded-lg border bg-card/95 hover:border-primary/60 hover:shadow-sm px-2.5 py-2 transition-all cursor-pointer"
                   data-testid={`alert-pill-${stock.shortTicker}`}
                 >
                   <div className="flex items-center justify-between gap-1">
-                    <span className="font-mono font-bold text-xs text-primary">
+                    <span className="font-mono font-bold text-xs text-primary inline-flex items-center gap-1">
                       #{idx + 1} {stock.shortTicker}
+                      <ExternalLink className="w-2.5 h-2.5 text-muted-foreground" />
                     </span>
                     <span
                       className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${
@@ -462,7 +467,7 @@ export function TopPickTab({
                       {dipPct.toFixed(2)}%
                     </span>
                   </div>
-                </button>
+                </a>
               );
             })}
           </div>
@@ -816,7 +821,16 @@ export function TopPickTab({
                 </Badge>
               </div>
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
-                {topPick.name}
+                <a
+                  href={getStockQuoteUrl(topPick.shortTicker)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={`Ouvrir ${topPick.shortTicker} sur TMX Money`}
+                  className="inline-flex items-center gap-2 hover:text-primary hover:underline transition-colors cursor-pointer"
+                >
+                  <span>{topPick.name}</span>
+                  <ExternalLink className="w-5 h-5 text-muted-foreground shrink-0" />
+                </a>
               </h2>
               <p className="text-sm text-muted-foreground">
                 Founded {topPick.foundedYear} · Dividends paid since {topPick.dividendPaidSince} ·{" "}
@@ -1035,7 +1049,18 @@ export function TopPickTab({
                         {stock.buffettVerdict}
                       </Badge>
                     </div>
-                    <CardTitle className="text-base">{stock.name}</CardTitle>
+                    <CardTitle className="text-base">
+                      <a
+                        href={getStockQuoteUrl(stock.shortTicker)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={`Ouvrir ${stock.shortTicker} sur TMX Money`}
+                        className="inline-flex items-center gap-1.5 hover:text-primary hover:underline transition-colors cursor-pointer"
+                      >
+                        <span>{stock.name}</span>
+                        <ExternalLink className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                      </a>
+                    </CardTitle>
                     <CardDescription className="text-xs">
                       {stock.sector} · Est. {stock.foundedYear} · {stock.consecutiveIncreaseYears}y raises
                     </CardDescription>
@@ -1214,19 +1239,26 @@ export function TopPickTab({
                           #{idx + 1}
                         </td>
                         <td className="py-2.5 px-3">
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono font-semibold text-xs px-1.5 py-0.5 rounded bg-primary/10 text-primary">
+                          <a
+                            href={getStockQuoteUrl(stock.shortTicker)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title={`Ouvrir ${stock.shortTicker} sur TMX Money`}
+                            className="group flex items-center gap-2 hover:underline cursor-pointer"
+                          >
+                            <span className="font-mono font-semibold text-xs px-1.5 py-0.5 rounded bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
                               {stock.shortTicker}
                             </span>
                             <div className="min-w-0">
-                              <div className="font-medium truncate max-w-[190px]">
-                                {stock.name}
+                              <div className="font-medium truncate max-w-[190px] flex items-center gap-1 group-hover:text-primary transition-colors">
+                                <span className="truncate">{stock.name}</span>
+                                <ExternalLink className="w-3 h-3 text-muted-foreground group-hover:text-primary shrink-0" />
                               </div>
                               <div className="text-xs text-muted-foreground truncate">
                                 {stock.sector} · Yield {formatPct(stock.dividendYieldTTM)}
                               </div>
                             </div>
-                          </div>
+                          </a>
                         </td>
                         <td className="py-2.5 px-3 text-right num font-semibold">
                           {formatCAD(stock.price, 2)}
@@ -1510,21 +1542,33 @@ export function TopPickTab({
                           data-testid={`stock-cal-row-${stock.shortTicker}`}
                         >
                           <td className="py-2.5 px-4 whitespace-nowrap">
-                            <div className="flex items-center gap-1.5">
-                              <Badge
-                                variant={isTopOne ? "default" : "outline"}
-                                className="num text-[10px] px-1.5 py-0 h-4"
-                              >
-                                #{trueRank}
-                              </Badge>
-                              <span className="font-semibold text-foreground">{stock.symbol}</span>
-                              <span className="text-[11px] text-emerald-600 dark:text-emerald-400 num font-medium">
-                                {formatPct(stock.dividendYieldTTM)}
-                              </span>
-                            </div>
-                            <div className="text-[10px] text-muted-foreground truncate max-w-[180px]">
-                              {stock.name} · Score {stock.buffettScore}
-                            </div>
+                            <a
+                              href={getStockQuoteUrl(stock.shortTicker)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              title={`Ouvrir ${stock.shortTicker} sur TMX Money`}
+                              className="group block hover:underline cursor-pointer"
+                            >
+                              <div className="flex items-center gap-1.5">
+                                <Badge
+                                  variant={isTopOne ? "default" : "outline"}
+                                  className="num text-[10px] px-1.5 py-0 h-4"
+                                >
+                                  #{trueRank}
+                                </Badge>
+                                <span className="font-semibold text-foreground group-hover:text-primary transition-colors">
+                                  {stock.symbol}
+                                </span>
+                                <ExternalLink className="w-3 h-3 text-muted-foreground group-hover:text-primary shrink-0" />
+                                <span className="text-[11px] text-emerald-600 dark:text-emerald-400 num font-medium">
+                                  {formatPct(stock.dividendYieldTTM)}
+                                </span>
+                              </div>
+                              <div className="text-[10px] text-muted-foreground truncate max-w-[180px]">
+                                {stock.name} · Score {stock.buffettScore}
+                              </div>
+                            </a>
                           </td>
                           <td className="py-2.5 px-2 whitespace-nowrap">
                             <div className="text-[11px] font-medium text-foreground/90">

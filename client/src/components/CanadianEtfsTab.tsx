@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { getEtfQuoteUrl } from "@/lib/quoteLinks";
 import {
   ArrowUpDown,
   Award,
@@ -471,28 +472,32 @@ export function CanadianEtfsTab() {
                         <div className="flex items-start gap-2">
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="font-semibold text-foreground">{etf.symbol}</span>
+                              <a
+                                href={getEtfQuoteUrl(etf.shortTicker, etf.sourceUrl)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title={`Ouvrir la fiche officielle de ${etf.shortTicker}`}
+                                className="font-semibold text-foreground hover:text-primary hover:underline inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                <span>{etf.symbol}</span>
+                                <ExternalLink className="w-3 h-3 text-muted-foreground" />
+                              </a>
                               <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4">
                                 {etf.category}
                               </Badge>
                               <span className="text-[10px] text-muted-foreground num">
                                 {etf.canadaWeightPct.toFixed(0)}% CA
                               </span>
-                              {etf.sourceUrl && (
-                                <a
-                                  href={etf.sourceUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="text-muted-foreground hover:text-primary inline-flex items-center"
-                                  title={`Official ${etf.shortTicker} provider page`}
-                                >
-                                  <ExternalLink className="w-3 h-3" />
-                                </a>
-                              )}
                             </div>
-                            <div className="text-xs font-medium text-foreground/85 truncate max-w-[280px] sm:max-w-[340px]">
+                            <a
+                              href={getEtfQuoteUrl(etf.shortTicker, etf.sourceUrl)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title={`Ouvrir la fiche officielle de ${etf.shortTicker}`}
+                              className="block text-xs font-medium text-foreground/85 hover:text-primary hover:underline truncate max-w-[280px] sm:max-w-[340px] cursor-pointer"
+                            >
                               {etf.name}
-                            </div>
+                            </a>
                             <div className="text-[11px] text-muted-foreground truncate max-w-[280px] sm:max-w-[340px]">
                               {etf.highlight}
                             </div>
@@ -688,17 +693,28 @@ export function CanadianEtfsTab() {
                           data-testid={`etf-cal-row-${etf.shortTicker}`}
                         >
                           <td className="py-2.5 px-4 whitespace-nowrap">
-                            <div className="flex items-center gap-1.5">
-                              <span className="font-semibold text-foreground">{etf.symbol}</span>
-                              <span className="text-[11px] text-emerald-600 dark:text-emerald-400 num font-medium">
-                                {etf.effectiveYieldPct !== null
-                                  ? `${etf.effectiveYieldPct.toFixed(2)}%`
-                                  : ""}
-                              </span>
-                            </div>
-                            <div className="text-[10px] text-muted-foreground truncate max-w-[180px]">
-                              {etf.name}
-                            </div>
+                            <a
+                              href={getEtfQuoteUrl(etf.shortTicker, etf.sourceUrl)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title={`Ouvrir la fiche officielle de ${etf.shortTicker}`}
+                              className="group block hover:underline cursor-pointer"
+                            >
+                              <div className="flex items-center gap-1.5">
+                                <span className="font-semibold text-foreground group-hover:text-primary transition-colors">
+                                  {etf.symbol}
+                                </span>
+                                <ExternalLink className="w-3 h-3 text-muted-foreground group-hover:text-primary shrink-0" />
+                                <span className="text-[11px] text-emerald-600 dark:text-emerald-400 num font-medium">
+                                  {etf.effectiveYieldPct !== null
+                                    ? `${etf.effectiveYieldPct.toFixed(2)}%`
+                                    : ""}
+                                </span>
+                              </div>
+                              <div className="text-[10px] text-muted-foreground truncate max-w-[180px]">
+                                {etf.name}
+                              </div>
+                            </a>
                           </td>
                           <td className="py-2.5 px-2 whitespace-nowrap">
                             <Badge
