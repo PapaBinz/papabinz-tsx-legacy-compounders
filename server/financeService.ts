@@ -1512,7 +1512,7 @@ async function fetchSingleTickerHistory(rawSymbol: string): Promise<TickerHistor
     quote,
     dailyMap,
     intradayMap,
-    expiresAt: Date.now() + 5 * 60_000,
+    expiresAt: Date.now() + 55_000,
   };
   portfolioTickerCache.set(yahooSym, entry);
   return entry;

@@ -162,6 +162,26 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
 
   const { data, isLoading, isError, refetch } = useQuery<UniverseResponse>({
     queryKey: ["/api/universe"],
+    refetchInterval: () => {
+      try {
+        const parts = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "America/Toronto",
+          weekday: "short",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false,
+        }).formatToParts(new Date());
+        const wd = parts.find((p) => p.type === "weekday")?.value ?? "";
+        const hr = parseInt(parts.find((p) => p.type === "hour")?.value ?? "0", 10);
+        const min = parseInt(parts.find((p) => p.type === "minute")?.value ?? "0", 10);
+        if (wd === "Sat" || wd === "Sun") return false;
+        const mins = hr * 60 + min;
+        return mins >= 9 * 60 + 30 && mins <= 16 * 60 + 5 ? 60_000 : false;
+      } catch {
+        return false;
+      }
+    },
+    refetchIntervalInBackground: false,
   });
 
   const handleRefresh = async () => {

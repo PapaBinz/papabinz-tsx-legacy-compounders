@@ -198,6 +198,59 @@ export function PersonalPortfolioPanel({
     useState<PersonalPortfolioAnalyticsData | null>(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
   const [refreshNonce, setRefreshNonce] = useState(0);
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<string | null>(null);
+  const [marketOpenNow, setMarketOpenNow] = useState<boolean>(() => {
+    try {
+      const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "America/Toronto",
+        weekday: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      }).formatToParts(new Date());
+      const wd = parts.find((p) => p.type === "weekday")?.value ?? "";
+      const hr = parseInt(parts.find((p) => p.type === "hour")?.value ?? "0", 10);
+      const min = parseInt(parts.find((p) => p.type === "minute")?.value ?? "0", 10);
+      if (wd === "Sat" || wd === "Sun") return false;
+      const mins = hr * 60 + min;
+      return mins >= 9 * 60 + 30 && mins <= 16 * 60 + 5;
+    } catch {
+      return false;
+    }
+  });
+
+  // Automatic 1-minute background refresh during TSX market hours (Mon-Fri, 9:30 AM - 4:05 PM ET)
+  useEffect(() => {
+    const checkMarketOpen = () => {
+      try {
+        const parts = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "America/Toronto",
+          weekday: "short",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false,
+        }).formatToParts(new Date());
+        const wd = parts.find((p) => p.type === "weekday")?.value ?? "";
+        const hr = parseInt(parts.find((p) => p.type === "hour")?.value ?? "0", 10);
+        const min = parseInt(parts.find((p) => p.type === "minute")?.value ?? "0", 10);
+        if (wd === "Sat" || wd === "Sun") return false;
+        const mins = hr * 60 + min;
+        return mins >= 9 * 60 + 30 && mins <= 16 * 60 + 5;
+      } catch {
+        return false;
+      }
+    };
+
+    const interval = window.setInterval(() => {
+      const open = checkMarketOpen();
+      setMarketOpenNow(open);
+      if (open && document.visibilityState === "visible" && items.length > 0) {
+        setRefreshNonce((n) => n + 1);
+      }
+    }, 60_000);
+
+    return () => window.clearInterval(interval);
+  }, [items.length]);
 
   const holdingsSignature = useMemo(
     () =>
@@ -247,6 +300,13 @@ export function PersonalPortfolioPanel({
             setPierreAnalytics(pRes);
             setFloraAnalytics(fRes);
             setAnalytics(null);
+            setLastUpdatedAt(
+              new Date().toLocaleTimeString("en-CA", {
+                hour: "2-digit",
+                minute: "2-digit",
+                second: "2-digit",
+              })
+            );
           }
         } else {
           const combined = await fetchAnalyticsFor(items);
@@ -254,6 +314,13 @@ export function PersonalPortfolioPanel({
             setAnalytics(combined);
             setPierreAnalytics(null);
             setFloraAnalytics(null);
+            setLastUpdatedAt(
+              new Date().toLocaleTimeString("en-CA", {
+                hour: "2-digit",
+                minute: "2-digit",
+                second: "2-digit",
+              })
+            );
           }
         }
       } catch {
@@ -598,6 +665,25 @@ export function PersonalPortfolioPanel({
             >
               <Lock className="w-2.5 h-2.5" />
               Saved privately in your browser memory
+            </Badge>
+            <Badge
+              variant="secondary"
+              className={`text-[10px] gap-1.5 ${
+                marketOpenNow
+                  ? "bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+                  : "bg-muted text-muted-foreground border-border"
+              }`}
+              data-testid="badge-auto-refresh-status"
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  marketOpenNow ? "bg-emerald-500 animate-pulse" : "bg-muted-foreground/60"
+                }`}
+              />
+              {marketOpenNow
+                ? "Auto-refresh: Every 1m (Market Open)"
+                : "Auto-refresh: 1m during TSX Market Hours"}
+              {lastUpdatedAt ? ` · Updated ${lastUpdatedAt}` : ""}
             </Badge>
           </div>
           <p className="text-xs text-muted-foreground mt-1">
