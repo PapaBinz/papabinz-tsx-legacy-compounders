@@ -342,26 +342,47 @@ export async function registerRoutes(
       }
 
       if (universe && Array.isArray(universe.stocks) && universe.stocks.length > 0) {
-        const withMove = universe.stocks.filter((s) => typeof s.changesPercentage === "number");
-        const upCount = withMove.filter((s) => s.changesPercentage > 0.005).length;
-        const downCount = withMove.filter((s) => s.changesPercentage < -0.005).length;
-        const byMove = [...withMove].sort((a, b) => b.changesPercentage - a.changesPercentage);
+        const withMove = universe.stocks.filter(
+          (s) => typeof s.changesPercentage === "number" && typeof s.price === "number"
+        );
+        const upCount = withMove.filter((s) => (s.changesPercentage ?? 0) > 0.005).length;
+        const downCount = withMove.filter((s) => (s.changesPercentage ?? 0) < -0.005).length;
+        const byMove = [...withMove].sort(
+          (a, b) => (b.changesPercentage ?? 0) - (a.changesPercentage ?? 0)
+        );
         const topGainers = byMove
           .slice(0, 4)
-          .map((s) => `${s.shortTicker} (${s.changesPercentage >= 0 ? "+" : ""}${s.changesPercentage.toFixed(2)}%, $${s.price.toFixed(2)})`)
+          .map((s) => {
+            const pct = s.changesPercentage ?? 0;
+            const px = s.price ?? 0;
+            return `${s.shortTicker} (${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%, $${px.toFixed(2)})`;
+          })
           .join(", ");
         const topLosers = byMove
           .slice(-4)
           .reverse()
-          .map((s) => `${s.shortTicker} (${s.changesPercentage >= 0 ? "+" : ""}${s.changesPercentage.toFixed(2)}%, $${s.price.toFixed(2)})`)
+          .map((s) => {
+            const pct = s.changesPercentage ?? 0;
+            const px = s.price ?? 0;
+            return `${s.shortTicker} (${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%, $${px.toFixed(2)})`;
+          })
           .join(", ");
         const topRanked = [...universe.stocks]
-          .sort((a, b) => b.compositeScore - a.compositeScore)
-          .slice(0, 5)
-          .map(
-            (s) =>
-              `${s.shortTicker} (${s.companyName}, $${s.price.toFixed(2)}, yield ${(s.dividendYield * 100).toFixed(2)}%, score ${s.compositeScore.toFixed(0)}/100)`
+          .sort(
+            (a, b) =>
+              (b.buffettScore ?? b.compoundingScore ?? 0) -
+              (a.buffettScore ?? a.compoundingScore ?? 0)
           )
+          .slice(0, 5)
+          .map((s) => {
+            const px = typeof s.price === "number" ? `$${s.price.toFixed(2)}` : "N/A";
+            const yld =
+              typeof s.dividendYieldTTM === "number"
+                ? `${s.dividendYieldTTM.toFixed(2)}%`
+                : "N/A";
+            const score = s.buffettScore ?? s.compoundingScore ?? 0;
+            return `${s.shortTicker} (${s.name}, ${px}, yield ${yld}, PapaBinZ score ${score.toFixed(0)}/100)`;
+          })
           .join("; ");
 
         contextLines.push(
