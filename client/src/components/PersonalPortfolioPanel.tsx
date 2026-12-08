@@ -654,38 +654,201 @@ export function PersonalPortfolioPanel({
         {/* Live Personal Portfolio Overview & Interactive Charts (Split Pierre & Flora when both present) */}
         {items.length > 0 &&
           (isSplitMode ? (
-            <div className="space-y-3" data-testid="split-portfolio-banners">
-              <PersonalPortfolioChartBanner
-                title="Pierre Portfolio"
-                accent="blue"
-                analytics={pierreAnalytics}
-                loading={analyticsLoading}
-                tickerCount={pierreItems.length}
-                ownedCount={pierreStats.ownedCount}
-                fallbackTotalValue={
-                  pierreStats.ownedTotal > 0
-                    ? pierreStats.ownedTotal
-                    : pierreStats.combinedTotal
-                }
-                estAnnualDividends={pierreStats.estAnnualDividends}
-                onRefresh={() => setRefreshNonce((n) => n + 1)}
-              />
-              <PersonalPortfolioChartBanner
-                title="Flora Portfolio"
-                accent="rose"
-                analytics={floraAnalytics}
-                loading={analyticsLoading}
-                tickerCount={floraItems.length}
-                ownedCount={floraStats.ownedCount}
-                fallbackTotalValue={
-                  floraStats.ownedTotal > 0
-                    ? floraStats.ownedTotal
-                    : floraStats.combinedTotal
-                }
-                estAnnualDividends={floraStats.estAnnualDividends}
-                onRefresh={() => setRefreshNonce((n) => n + 1)}
-              />
-            </div>
+            (() => {
+              const pierreVal =
+                pierreAnalytics?.totalValue && pierreAnalytics.totalValue > 0
+                  ? pierreAnalytics.totalValue
+                  : pierreStats.ownedTotal > 0
+                  ? pierreStats.ownedTotal
+                  : pierreStats.combinedTotal;
+              const floraVal =
+                floraAnalytics?.totalValue && floraAnalytics.totalValue > 0
+                  ? floraAnalytics.totalValue
+                  : floraStats.ownedTotal > 0
+                  ? floraStats.ownedTotal
+                  : floraStats.combinedTotal;
+              const combinedVal = pierreVal + floraVal;
+
+              const pierreDayChg = pierreAnalytics?.dayChangeDollar ?? null;
+              const pierreDayPct = pierreAnalytics?.dayChangePct ?? null;
+              const floraDayChg = floraAnalytics?.dayChangeDollar ?? null;
+              const floraDayPct = floraAnalytics?.dayChangePct ?? null;
+
+              const combinedDayChg =
+                pierreDayChg !== null || floraDayChg !== null
+                  ? (pierreDayChg ?? 0) + (floraDayChg ?? 0)
+                  : null;
+              const combinedPrevVal =
+                combinedDayChg !== null ? combinedVal - combinedDayChg : combinedVal;
+              const combinedDayPct =
+                combinedDayChg !== null && combinedPrevVal > 0
+                  ? (combinedDayChg / combinedPrevVal) * 100
+                  : null;
+
+              const combinedAnnualDiv =
+                pierreStats.estAnnualDividends + floraStats.estAnnualDividends;
+              const combinedMonthlyDiv = combinedAnnualDiv / 12;
+
+              return (
+                <div className="space-y-3" data-testid="split-portfolio-banners">
+                  {/* Side-by-Side Pierre + Flora + Combined Totals Summary */}
+                  <div
+                    className="grid grid-cols-1 md:grid-cols-3 gap-3"
+                    data-testid="split-portfolio-totals-bar"
+                  >
+                    {/* Pierre Total */}
+                    <div
+                      className="rounded-xl border border-sky-500/40 bg-sky-500/[0.06] p-3.5 shadow-sm flex flex-col justify-between gap-1.5"
+                      data-testid="summary-card-pierre"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-sky-700 dark:text-sky-300">
+                          <span className="w-2 h-2 rounded-full bg-sky-500" />
+                          Pierre Portfolio
+                        </span>
+                        <span className="text-[11px] font-medium text-muted-foreground">
+                          {pierreItems.length}{" "}
+                          {pierreItems.length === 1 ? "ticker" : "tickers"}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                        <span className="num text-2xl font-extrabold tracking-tight text-foreground">
+                          {formatCAD(pierreVal, 2)}
+                        </span>
+                        {pierreDayChg !== null && pierreDayPct !== null && (
+                          <span
+                            className={`num text-xs font-bold ${
+                              pierreDayChg >= 0
+                                ? "text-emerald-600 dark:text-emerald-400"
+                                : "text-rose-600 dark:text-rose-400"
+                            }`}
+                          >
+                            {pierreDayChg >= 0 ? "+" : "-"}
+                            {formatCAD(Math.abs(pierreDayChg), 2)} (
+                            {pierreDayPct >= 0 ? "+" : ""}
+                            {pierreDayPct.toFixed(2)}%)
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 num">
+                        Est. Div: {formatCAD(pierreStats.estAnnualDividends, 0)}/yr (
+                        {formatCAD(pierreStats.estMonthlyDividends, 0)}/mo)
+                      </div>
+                    </div>
+
+                    {/* Flora Total */}
+                    <div
+                      className="rounded-xl border border-rose-500/40 bg-rose-500/[0.06] p-3.5 shadow-sm flex flex-col justify-between gap-1.5"
+                      data-testid="summary-card-flora"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-rose-700 dark:text-rose-300">
+                          <span className="w-2 h-2 rounded-full bg-rose-500" />
+                          Flora Portfolio
+                        </span>
+                        <span className="text-[11px] font-medium text-muted-foreground">
+                          {floraItems.length}{" "}
+                          {floraItems.length === 1 ? "ticker" : "tickers"}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                        <span className="num text-2xl font-extrabold tracking-tight text-foreground">
+                          {formatCAD(floraVal, 2)}
+                        </span>
+                        {floraDayChg !== null && floraDayPct !== null && (
+                          <span
+                            className={`num text-xs font-bold ${
+                              floraDayChg >= 0
+                                ? "text-emerald-600 dark:text-emerald-400"
+                                : "text-rose-600 dark:text-rose-400"
+                            }`}
+                          >
+                            {floraDayChg >= 0 ? "+" : "-"}
+                            {formatCAD(Math.abs(floraDayChg), 2)} (
+                            {floraDayPct >= 0 ? "+" : ""}
+                            {floraDayPct.toFixed(2)}%)
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 num">
+                        Est. Div: {formatCAD(floraStats.estAnnualDividends, 0)}/yr (
+                        {formatCAD(floraStats.estMonthlyDividends, 0)}/mo)
+                      </div>
+                    </div>
+
+                    {/* Combined Total (Pierre + Flora) */}
+                    <div
+                      className="rounded-xl border-2 border-emerald-500/50 bg-gradient-to-br from-emerald-500/10 via-card to-sky-500/10 p-3.5 shadow-sm flex flex-col justify-between gap-1.5"
+                      data-testid="summary-card-combined"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                          <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                          Pierre + Flora Combined
+                        </span>
+                        <span className="text-[11px] font-medium text-muted-foreground">
+                          {pierreItems.length + floraItems.length} total
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                        <span className="num text-2xl font-extrabold tracking-tight text-foreground">
+                          {formatCAD(combinedVal, 2)}
+                        </span>
+                        {combinedDayChg !== null && combinedDayPct !== null && (
+                          <span
+                            className={`num text-xs font-bold ${
+                              combinedDayChg >= 0
+                                ? "text-emerald-600 dark:text-emerald-400"
+                                : "text-rose-600 dark:text-rose-400"
+                            }`}
+                          >
+                            {combinedDayChg >= 0 ? "+" : "-"}
+                            {formatCAD(Math.abs(combinedDayChg), 2)} (
+                            {combinedDayPct >= 0 ? "+" : ""}
+                            {combinedDayPct.toFixed(2)}%)
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 num">
+                        Est. Div: {formatCAD(combinedAnnualDiv, 0)}/yr (
+                        {formatCAD(combinedMonthlyDiv, 0)}/mo)
+                      </div>
+                    </div>
+                  </div>
+
+                  <PersonalPortfolioChartBanner
+                    title="Pierre Portfolio"
+                    accent="blue"
+                    analytics={pierreAnalytics}
+                    loading={analyticsLoading}
+                    tickerCount={pierreItems.length}
+                    ownedCount={pierreStats.ownedCount}
+                    fallbackTotalValue={
+                      pierreStats.ownedTotal > 0
+                        ? pierreStats.ownedTotal
+                        : pierreStats.combinedTotal
+                    }
+                    estAnnualDividends={pierreStats.estAnnualDividends}
+                    onRefresh={() => setRefreshNonce((n) => n + 1)}
+                  />
+                  <PersonalPortfolioChartBanner
+                    title="Flora Portfolio"
+                    accent="rose"
+                    analytics={floraAnalytics}
+                    loading={analyticsLoading}
+                    tickerCount={floraItems.length}
+                    ownedCount={floraStats.ownedCount}
+                    fallbackTotalValue={
+                      floraStats.ownedTotal > 0
+                        ? floraStats.ownedTotal
+                        : floraStats.combinedTotal
+                    }
+                    estAnnualDividends={floraStats.estAnnualDividends}
+                    onRefresh={() => setRefreshNonce((n) => n + 1)}
+                  />
+                </div>
+              );
+            })()
           ) : (
             <PersonalPortfolioChartBanner
               analytics={analytics}
