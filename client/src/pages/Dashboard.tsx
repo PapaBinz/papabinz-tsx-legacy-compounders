@@ -507,72 +507,101 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
         >
           {/* Unified Colored Navigation & Quick-Action Bar */}
           <div
-            className="rounded-xl border bg-card/95 p-3 shadow-sm space-y-2.5"
+            className="rounded-2xl border border-border/80 bg-gradient-to-b from-card via-card to-muted/20 p-3.5 sm:p-4 shadow-sm space-y-3"
             data-testid="unified-action-bar"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <TabsList
-                className="flex flex-wrap items-center gap-2 bg-transparent p-0 h-auto justify-start"
-                data-testid="tabs-main-nav"
+            {/* Top Row: Personal Investment Portfolio directly above Top Pick + Live TSX 60 Benchmark */}
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <Button
+                size="sm"
+                className={`h-10 px-4 text-xs sm:text-sm font-bold gap-2 rounded-xl bg-gradient-to-r from-fuchsia-600 to-purple-600 hover:from-fuchsia-700 hover:to-purple-700 text-white border-0 shadow-md transition-all hover:-translate-y-0.5 ${
+                  quickPanel === "personal-portfolio"
+                    ? "ring-2 ring-offset-2 ring-fuchsia-500"
+                    : ""
+                }`}
+                onClick={() => handleToggleQuickPanel("personal-portfolio")}
+                data-testid="btn-toggle-personal-portfolio"
               >
-                <TabsTrigger
-                  value="top-pick"
-                  className="h-8 px-3 text-xs sm:text-sm font-semibold rounded-md bg-emerald-600 hover:bg-emerald-700 text-white data-[state=active]:bg-emerald-700 data-[state=active]:text-white data-[state=active]:ring-2 data-[state=active]:ring-offset-2 data-[state=active]:ring-emerald-500 shadow-sm transition-all"
-                  data-testid="tab-top-pick"
-                >
-                  Top Pick
-                </TabsTrigger>
-                <TabsTrigger
-                  value="screener"
-                  className="h-8 px-3 text-xs sm:text-sm font-semibold rounded-md bg-blue-600 hover:bg-blue-700 text-white data-[state=active]:bg-blue-700 data-[state=active]:text-white data-[state=active]:ring-2 data-[state=active]:ring-offset-2 data-[state=active]:ring-blue-500 shadow-sm transition-all"
-                  data-testid="tab-screener"
-                >
-                  Screener
-                </TabsTrigger>
-                <TabsTrigger
-                  value="canadian-etfs"
-                  className="h-8 px-3 text-xs sm:text-sm font-semibold rounded-md bg-teal-600 hover:bg-teal-700 text-white data-[state=active]:bg-teal-700 data-[state=active]:text-white data-[state=active]:ring-2 data-[state=active]:ring-offset-2 data-[state=active]:ring-teal-500 shadow-sm transition-all"
-                  data-testid="tab-canadian-etfs"
-                >
-                  Canadian ETFs
-                </TabsTrigger>
-                <TabsTrigger
-                  value="simulator"
-                  className="h-8 px-3 text-xs sm:text-sm font-semibold rounded-md bg-indigo-600 hover:bg-indigo-700 text-white data-[state=active]:bg-indigo-700 data-[state=active]:text-white data-[state=active]:ring-2 data-[state=active]:ring-offset-2 data-[state=active]:ring-indigo-500 shadow-sm transition-all"
-                  data-testid="tab-simulator"
-                >
-                  Simulator
-                </TabsTrigger>
-                <TabsTrigger
-                  value="backtest"
-                  className="h-8 px-3 text-xs sm:text-sm font-semibold rounded-md bg-purple-600 hover:bg-purple-700 text-white data-[state=active]:bg-purple-700 data-[state=active]:text-white data-[state=active]:ring-2 data-[state=active]:ring-offset-2 data-[state=active]:ring-purple-500 shadow-sm transition-all"
-                  data-testid="tab-backtest"
-                >
-                  Backtest
-                </TabsTrigger>
-                <TabsTrigger
-                  value="saved"
-                  className="h-8 px-3 text-xs sm:text-sm font-semibold rounded-md bg-slate-700 hover:bg-slate-800 text-white data-[state=active]:bg-slate-800 data-[state=active]:text-white data-[state=active]:ring-2 data-[state=active]:ring-offset-2 data-[state=active]:ring-slate-500 shadow-sm transition-all"
-                  data-testid="tab-saved"
-                >
-                  Plans
-                </TabsTrigger>
-              </TabsList>
+                <Briefcase className="w-4 h-4" />
+                <span>Personal Investment Portfolio</span>
+                {personalPortfolioCount > 0 && (
+                  <span className="num text-[11px] font-bold px-2 py-0.5 rounded-full bg-white/25 text-white">
+                    {personalPortfolioCount}
+                  </span>
+                )}
+                {quickPanel === "personal-portfolio" ? (
+                  <ChevronUp className="w-4 h-4" />
+                ) : (
+                  <ChevronDown className="w-4 h-4" />
+                )}
+              </Button>
 
               {data?.benchmark && (
-                <div className="text-xs text-muted-foreground flex items-center gap-2 shrink-0">
-                  <span>TSX 60 (XIU.TO):</span>
-                  <span className="num font-semibold text-foreground">
+                <div className="text-xs text-muted-foreground flex items-center gap-2 shrink-0 rounded-full border bg-muted/40 px-3 py-1.5">
+                  <span className="font-medium">TSX 60 (XIU.TO):</span>
+                  <span className="num font-bold text-foreground">
                     {formatCAD(data.benchmark.price)}
                   </span>
-                  <span className="num">
+                  <span className="num text-emerald-600 dark:text-emerald-400 font-semibold">
                     20Y {formatPct(data.benchmark.priceCagr20Y, true)}
                   </span>
                 </div>
               )}
             </div>
 
-            <div className="border-t pt-2.5 flex flex-wrap items-center gap-1.5 sm:gap-2">
+            {/* Main Navigation Tabs (Top Pick sits directly beneath Personal Investment Portfolio) */}
+            <div className="border-t border-border/60 pt-3">
+              <TabsList
+                className="flex flex-wrap items-center gap-2 bg-transparent p-0 h-auto justify-start"
+                data-testid="tabs-main-nav"
+              >
+                <TabsTrigger
+                  value="top-pick"
+                  className="h-9 px-3.5 text-xs sm:text-sm font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white data-[state=active]:bg-emerald-700 data-[state=active]:text-white data-[state=active]:ring-2 data-[state=active]:ring-offset-2 data-[state=active]:ring-emerald-500 shadow-sm transition-all hover:-translate-y-0.5"
+                  data-testid="tab-top-pick"
+                >
+                  Top Pick
+                </TabsTrigger>
+                <TabsTrigger
+                  value="screener"
+                  className="h-9 px-3.5 text-xs sm:text-sm font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 text-white data-[state=active]:bg-blue-700 data-[state=active]:text-white data-[state=active]:ring-2 data-[state=active]:ring-offset-2 data-[state=active]:ring-blue-500 shadow-sm transition-all hover:-translate-y-0.5"
+                  data-testid="tab-screener"
+                >
+                  Screener
+                </TabsTrigger>
+                <TabsTrigger
+                  value="canadian-etfs"
+                  className="h-9 px-3.5 text-xs sm:text-sm font-semibold rounded-lg bg-teal-600 hover:bg-teal-700 text-white data-[state=active]:bg-teal-700 data-[state=active]:text-white data-[state=active]:ring-2 data-[state=active]:ring-offset-2 data-[state=active]:ring-teal-500 shadow-sm transition-all hover:-translate-y-0.5"
+                  data-testid="tab-canadian-etfs"
+                >
+                  Canadian ETFs
+                </TabsTrigger>
+                <TabsTrigger
+                  value="simulator"
+                  className="h-9 px-3.5 text-xs sm:text-sm font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white data-[state=active]:bg-indigo-700 data-[state=active]:text-white data-[state=active]:ring-2 data-[state=active]:ring-offset-2 data-[state=active]:ring-indigo-500 shadow-sm transition-all hover:-translate-y-0.5"
+                  data-testid="tab-simulator"
+                >
+                  Simulator
+                </TabsTrigger>
+                <TabsTrigger
+                  value="backtest"
+                  className="h-9 px-3.5 text-xs sm:text-sm font-semibold rounded-lg bg-purple-600 hover:bg-purple-700 text-white data-[state=active]:bg-purple-700 data-[state=active]:text-white data-[state=active]:ring-2 data-[state=active]:ring-offset-2 data-[state=active]:ring-purple-500 shadow-sm transition-all hover:-translate-y-0.5"
+                  data-testid="tab-backtest"
+                >
+                  Backtest
+                </TabsTrigger>
+                <TabsTrigger
+                  value="saved"
+                  className="h-9 px-3.5 text-xs sm:text-sm font-semibold rounded-lg bg-slate-700 hover:bg-slate-800 text-white data-[state=active]:bg-slate-800 data-[state=active]:text-white data-[state=active]:ring-2 data-[state=active]:ring-offset-2 data-[state=active]:ring-slate-500 shadow-sm transition-all hover:-translate-y-0.5"
+                  data-testid="tab-saved"
+                >
+                  Plans
+                </TabsTrigger>
+              </TabsList>
+            </div>
+
+            {/* Quick-Access Research & Tools Row */}
+            <div className="border-t border-border/60 pt-3 flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
                 onClick={() => handleToggleQuickPanel("oldest-profitable")}
@@ -593,187 +622,170 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                   TOP GAIN
                 </span>
               </button>
-              <Button
-                size="sm"
-                className={`h-8 px-2.5 text-xs font-semibold gap-1 bg-green-600 hover:bg-green-700 text-white border-0 shadow-sm ${
-                  quickPanel === "top5"
-                    ? "ring-2 ring-offset-2 ring-green-500"
-                    : ""
-                }`}
-                onClick={() => handleToggleQuickPanel("top5")}
-                data-testid="btn-toggle-top5-today"
-              >
-                <ListOrdered className="w-3.5 h-3.5" />
-                <span>Top 5 TSX Picks Today</span>
-                {quickPanel === "top5" ? (
-                  <ChevronUp className="w-3.5 h-3.5" />
-                ) : (
-                  <ChevronDown className="w-3.5 h-3.5" />
-                )}
-              </Button>
-              <Button
-                size="sm"
-                className={`h-8 px-2.5 text-xs font-semibold gap-1 bg-sky-600 hover:bg-sky-700 text-white border-0 shadow-sm ${
-                  quickPanel === "defensive"
-                    ? "ring-2 ring-offset-2 ring-sky-500"
-                    : ""
-                }`}
-                onClick={() => handleToggleQuickPanel("defensive")}
-                data-testid="btn-toggle-top10-defensive"
-              >
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Top 10 Defensive (TSX)</span>
-                {quickPanel === "defensive" ? (
-                  <ChevronUp className="w-3.5 h-3.5" />
-                ) : (
-                  <ChevronDown className="w-3.5 h-3.5" />
-                )}
-              </Button>
-              <Button
-                size="sm"
-                className={`h-8 px-2.5 text-xs font-semibold gap-1 bg-rose-600 hover:bg-rose-700 text-white border-0 shadow-sm ${
-                  quickPanel === "top10-etfs"
-                    ? "ring-2 ring-offset-2 ring-rose-500"
-                    : ""
-                }`}
-                onClick={() => handleToggleQuickPanel("top10-etfs")}
-                data-testid="btn-toggle-top10-etfs"
-              >
-                <Landmark className="w-3.5 h-3.5" />
-                <span>Top 10 Canadian Dividend ETF</span>
-                {quickPanel === "top10-etfs" ? (
-                  <ChevronUp className="w-3.5 h-3.5" />
-                ) : (
-                  <ChevronDown className="w-3.5 h-3.5" />
-                )}
-              </Button>
-              <Button
-                size="sm"
-                className={`h-8 px-2.5 text-xs font-semibold gap-1 bg-cyan-600 hover:bg-cyan-700 text-white border-0 shadow-sm ${
-                  quickPanel === "best-all-around-etf"
-                    ? "ring-2 ring-offset-2 ring-cyan-500"
-                    : ""
-                }`}
-                onClick={() => handleToggleQuickPanel("best-all-around-etf")}
-                data-testid="btn-toggle-best-all-around-etf"
-              >
-                <Award className="w-3.5 h-3.5" />
-                <span>Best All-Around ETF</span>
-                {quickPanel === "best-all-around-etf" ? (
-                  <ChevronUp className="w-3.5 h-3.5" />
-                ) : (
-                  <ChevronDown className="w-3.5 h-3.5" />
-                )}
-              </Button>
-              <Button
-                size="sm"
-                className={`h-8 px-2.5 text-xs font-semibold gap-1 bg-indigo-600 hover:bg-indigo-700 text-white border-0 shadow-sm ${
-                  quickPanel === "low-cost-long-run"
-                    ? "ring-2 ring-offset-2 ring-indigo-500"
-                    : ""
-                }`}
-                onClick={() => handleToggleQuickPanel("low-cost-long-run")}
-                data-testid="btn-toggle-low-cost-long-run"
-              >
-                <Coins className="w-3.5 h-3.5" />
-                <span>Best Low Cost Stocks with good history long run</span>
-                {quickPanel === "low-cost-long-run" ? (
-                  <ChevronUp className="w-3.5 h-3.5" />
-                ) : (
-                  <ChevronDown className="w-3.5 h-3.5" />
-                )}
-              </Button>
-              <Button
-                size="sm"
-                className="h-8 px-2.5 text-xs font-semibold gap-1 bg-amber-600 hover:bg-amber-700 text-white border-0 shadow-sm"
-                onClick={() => handleJumpToSection("day7-best6-card")}
-                data-testid="btn-jump-day7-best6"
-              >
-                <Calendar className="w-3.5 h-3.5" />
-                <span>7th-of-Month Best 6</span>
-              </Button>
-              <Button
-                size="sm"
-                className="h-8 px-2.5 text-xs font-semibold gap-1 bg-violet-600 hover:bg-violet-700 text-white border-0 shadow-sm"
-                onClick={() => handleJumpToSection("stock-payout-calendar")}
-                data-testid="btn-jump-payout-calendar"
-              >
-                <Calendar className="w-3.5 h-3.5" />
-                <span>Dividend Calendar</span>
-              </Button>
-              <Button
-                size="sm"
-                className={`h-8 px-2.5 text-xs font-semibold gap-1.5 bg-fuchsia-600 hover:bg-fuchsia-700 text-white border-0 shadow-sm ${
-                  quickPanel === "personal-portfolio"
-                    ? "ring-2 ring-offset-2 ring-fuchsia-500"
-                    : ""
-                }`}
-                onClick={() => handleToggleQuickPanel("personal-portfolio")}
-                data-testid="btn-toggle-personal-portfolio"
-              >
-                <Briefcase className="w-3.5 h-3.5" />
-                <span>Personal Investment Portfolio</span>
-                {personalPortfolioCount > 0 && (
-                  <span className="num text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-white/25 text-white">
-                    {personalPortfolioCount}
-                  </span>
-                )}
-                {quickPanel === "personal-portfolio" ? (
-                  <ChevronUp className="w-3.5 h-3.5" />
-                ) : (
-                  <ChevronDown className="w-3.5 h-3.5" />
-                )}
-              </Button>
-              <button
-                type="button"
-                onClick={() => handleToggleQuickPanel("canada-search")}
-                title="Search all Canadian stocks and ETFs (legacy and recent)"
-                aria-label="Search all Canadian stocks and ETFs"
-                data-testid="btn-maple-canada-search"
-                className={`relative z-10 mx-4 sm:mx-6 w-[58px] h-[58px] flex items-center justify-center cursor-pointer shrink-0 transition-transform hover:scale-105 active:scale-95 focus:outline-none ${
-                  quickPanel === "canada-search"
-                    ? "scale-105 drop-shadow-[0_0_12px_rgba(220,38,38,0.85)]"
-                    : "drop-shadow-[0_3px_6px_rgba(220,38,38,0.45)]"
-                }`}
-              >
-                <svg
-                  viewBox="0 0 100 100"
-                  className="w-[58px] h-[58px]"
-                  aria-hidden="true"
+
+              <div className="flex-1 flex flex-wrap items-center gap-2 min-w-[240px]">
+                <Button
+                  size="sm"
+                  className={`h-9 px-3 text-xs font-semibold gap-1.5 rounded-lg bg-green-600 hover:bg-green-700 text-white border-0 shadow-sm transition-all hover:-translate-y-0.5 ${
+                    quickPanel === "top5"
+                      ? "ring-2 ring-offset-2 ring-green-500"
+                      : ""
+                  }`}
+                  onClick={() => handleToggleQuickPanel("top5")}
+                  data-testid="btn-toggle-top5-today"
                 >
-                  <path
-                    d="M50 4 L57 25 L71 17 L66 36 L86 31 L77 47 L93 54 L71 65 L75 77 L54 73 L55 96 L45 96 L46 73 L25 77 L29 65 L7 54 L23 47 L14 31 L34 36 L29 17 L43 25 Z"
-                    fill="#dc2626"
-                    stroke="#991b1b"
-                    strokeWidth="2.5"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-                <span className="absolute inset-0 flex flex-col items-center justify-center pb-1.5 text-white font-extrabold leading-none pointer-events-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.7)]">
-                  <span className="text-[9px] tracking-tight">ALL</span>
-                  <span className="text-[8px] tracking-tight mt-0.5">CANADA</span>
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleToggleQuickPanel("oldest-etf")}
-                title="Oldest Canadian Equity ETF and best Dividend Yield / MER (TSX)"
-                aria-label="Oldest Canadian Equity ETF and best Dividend Yield / MER"
-                data-testid="btn-oldest-etf-round"
-                className={`ml-2 xl:ml-auto w-[58px] h-[58px] rounded-full btn-multicolor-flash text-white font-extrabold flex flex-col items-center justify-center leading-tight border-2 border-white/85 cursor-pointer shrink-0 transition-transform hover:scale-105 active:scale-95 ${
-                  quickPanel === "oldest-etf"
-                    ? "ring-4 ring-offset-2 ring-teal-400 scale-105"
-                    : ""
-                }`}
-              >
-                <Landmark className="w-3.5 h-3.5 mb-0.5 drop-shadow" />
-                <span className="text-[9.5px] font-mono font-extrabold tracking-tight">
-                  1999+
-                </span>
-                <span className="text-[8px] font-extrabold uppercase tracking-tight">
-                  ETF · MER
-                </span>
-              </button>
+                  <ListOrdered className="w-3.5 h-3.5" />
+                  <span>Top 5 TSX Picks Today</span>
+                  {quickPanel === "top5" ? (
+                    <ChevronUp className="w-3.5 h-3.5" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  )}
+                </Button>
+                <Button
+                  size="sm"
+                  className={`h-9 px-3 text-xs font-semibold gap-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white border-0 shadow-sm transition-all hover:-translate-y-0.5 ${
+                    quickPanel === "defensive"
+                      ? "ring-2 ring-offset-2 ring-sky-500"
+                      : ""
+                  }`}
+                  onClick={() => handleToggleQuickPanel("defensive")}
+                  data-testid="btn-toggle-top10-defensive"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>Top 10 Defensive (TSX)</span>
+                  {quickPanel === "defensive" ? (
+                    <ChevronUp className="w-3.5 h-3.5" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  )}
+                </Button>
+                <Button
+                  size="sm"
+                  className={`h-9 px-3 text-xs font-semibold gap-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white border-0 shadow-sm transition-all hover:-translate-y-0.5 ${
+                    quickPanel === "top10-etfs"
+                      ? "ring-2 ring-offset-2 ring-rose-500"
+                      : ""
+                  }`}
+                  onClick={() => handleToggleQuickPanel("top10-etfs")}
+                  data-testid="btn-toggle-top10-etfs"
+                >
+                  <Landmark className="w-3.5 h-3.5" />
+                  <span>Top 10 Canadian Dividend ETF</span>
+                  {quickPanel === "top10-etfs" ? (
+                    <ChevronUp className="w-3.5 h-3.5" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  )}
+                </Button>
+                <Button
+                  size="sm"
+                  className={`h-9 px-3 text-xs font-semibold gap-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white border-0 shadow-sm transition-all hover:-translate-y-0.5 ${
+                    quickPanel === "best-all-around-etf"
+                      ? "ring-2 ring-offset-2 ring-cyan-500"
+                      : ""
+                  }`}
+                  onClick={() => handleToggleQuickPanel("best-all-around-etf")}
+                  data-testid="btn-toggle-best-all-around-etf"
+                >
+                  <Award className="w-3.5 h-3.5" />
+                  <span>Best All-Around ETF</span>
+                  {quickPanel === "best-all-around-etf" ? (
+                    <ChevronUp className="w-3.5 h-3.5" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  )}
+                </Button>
+                <Button
+                  size="sm"
+                  className={`h-9 px-3 text-xs font-semibold gap-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white border-0 shadow-sm transition-all hover:-translate-y-0.5 ${
+                    quickPanel === "low-cost-long-run"
+                      ? "ring-2 ring-offset-2 ring-indigo-500"
+                      : ""
+                  }`}
+                  onClick={() => handleToggleQuickPanel("low-cost-long-run")}
+                  data-testid="btn-toggle-low-cost-long-run"
+                >
+                  <Coins className="w-3.5 h-3.5" />
+                  <span>Best Low Cost Stocks with good history long run</span>
+                  {quickPanel === "low-cost-long-run" ? (
+                    <ChevronUp className="w-3.5 h-3.5" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  )}
+                </Button>
+                <Button
+                  size="sm"
+                  className="h-9 px-3 text-xs font-semibold gap-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white border-0 shadow-sm transition-all hover:-translate-y-0.5"
+                  onClick={() => handleJumpToSection("day7-best6-card")}
+                  data-testid="btn-jump-day7-best6"
+                >
+                  <Calendar className="w-3.5 h-3.5" />
+                  <span>7th-of-Month Best 6</span>
+                </Button>
+                <Button
+                  size="sm"
+                  className="h-9 px-3 text-xs font-semibold gap-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white border-0 shadow-sm transition-all hover:-translate-y-0.5"
+                  onClick={() => handleJumpToSection("stock-payout-calendar")}
+                  data-testid="btn-jump-payout-calendar"
+                >
+                  <Calendar className="w-3.5 h-3.5" />
+                  <span>Dividend Calendar</span>
+                </Button>
+              </div>
+
+              <div className="flex items-center gap-4 sm:gap-5 shrink-0 pl-2">
+                <button
+                  type="button"
+                  onClick={() => handleToggleQuickPanel("canada-search")}
+                  title="Search all Canadian stocks and ETFs (legacy and recent)"
+                  aria-label="Search all Canadian stocks and ETFs"
+                  data-testid="btn-maple-canada-search"
+                  className={`relative z-10 w-[58px] h-[58px] flex items-center justify-center cursor-pointer shrink-0 transition-transform hover:scale-105 active:scale-95 focus:outline-none ${
+                    quickPanel === "canada-search"
+                      ? "scale-105 drop-shadow-[0_0_12px_rgba(220,38,38,0.85)]"
+                      : "drop-shadow-[0_3px_6px_rgba(220,38,38,0.45)]"
+                  }`}
+                >
+                  <svg
+                    viewBox="0 0 100 100"
+                    className="w-[58px] h-[58px]"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M50 4 L57 25 L71 17 L66 36 L86 31 L77 47 L93 54 L71 65 L75 77 L54 73 L55 96 L45 96 L46 73 L25 77 L29 65 L7 54 L23 47 L14 31 L34 36 L29 17 L43 25 Z"
+                      fill="#dc2626"
+                      stroke="#991b1b"
+                      strokeWidth="2.5"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                  <span className="absolute inset-0 flex flex-col items-center justify-center pb-1.5 text-white font-extrabold leading-none pointer-events-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.7)]">
+                    <span className="text-[9px] tracking-tight">ALL</span>
+                    <span className="text-[8px] tracking-tight mt-0.5">CANADA</span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleToggleQuickPanel("oldest-etf")}
+                  title="Oldest Canadian Equity ETF and best Dividend Yield / MER (TSX)"
+                  aria-label="Oldest Canadian Equity ETF and best Dividend Yield / MER"
+                  data-testid="btn-oldest-etf-round"
+                  className={`w-[58px] h-[58px] rounded-full btn-multicolor-flash text-white font-extrabold flex flex-col items-center justify-center leading-tight border-2 border-white/85 cursor-pointer shrink-0 transition-transform hover:scale-105 active:scale-95 ${
+                    quickPanel === "oldest-etf"
+                      ? "ring-4 ring-offset-2 ring-teal-400 scale-105"
+                      : ""
+                  }`}
+                >
+                  <Landmark className="w-3.5 h-3.5 mb-0.5 drop-shadow" />
+                  <span className="text-[9.5px] font-mono font-extrabold tracking-tight">
+                    1999+
+                  </span>
+                  <span className="text-[8px] font-extrabold uppercase tracking-tight">
+                    ETF · MER
+                  </span>
+                </button>
+              </div>
             </div>
           </div>
 

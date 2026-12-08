@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { StockScreenerRow } from "@shared/schema";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -7,12 +7,14 @@ import { Badge } from "@/components/ui/badge";
 import {
   Briefcase,
   Check,
+  Download,
   ExternalLink,
   Loader2,
   Lock,
   Plus,
   Search,
   Trash2,
+  Upload,
   X,
 } from "lucide-react";
 import { formatCAD, formatPct } from "@/lib/compounding";
@@ -120,6 +122,7 @@ export function PersonalPortfolioPanel({
   const [adding, setAdding] = useState(false);
   const [suggestions, setSuggestions] = useState<CanadianSearchSuggestion[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Live portfolio analytics & interactive chart state
   const [analytics, setAnalytics] = useState<PersonalPortfolioAnalyticsData | null>(null);
@@ -295,6 +298,139 @@ export function PersonalPortfolioPanel({
     persist(items.filter((it) => it.id !== id));
   };
 
+  const handleExportBackup = () => {
+    const payload = {
+      app: "PapaBinZ TSX Legacy Compounders",
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      items,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `papabinz-personal-portfolio-${dateStamp}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    toast({
+      title: "Portfolio backup exported",
+      description: `Downloaded ${items.length} saved ticker${items.length === 1 ? "" : "s"} to a private JSON file on your device.`,
+    });
+  };
+
+  const handleImportBackup = async (file: File | null) => {
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const rawList: unknown[] = Array.isArray(parsed)
+        ? parsed
+        : Array.isArray(parsed?.items)
+        ? parsed.items
+        : [];
+      if (rawList.length === 0) {
+        toast({
+          title: "No tickers found in backup",
+          description: "Please select a valid PapaBinZ portfolio backup (.json) file.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      const normalized: PersonalPortfolioItem[] = [];
+      for (const raw of rawList as any[]) {
+        if (!raw || typeof raw.symbol !== "string" || !raw.symbol.trim()) continue;
+        const sym = raw.symbol.trim().toUpperCase();
+        const shortTicker =
+          typeof raw.shortTicker === "string" && raw.shortTicker.trim()
+            ? raw.shortTicker.trim().toUpperCase()
+            : sym.replace(/\.(TO|V|NE|CN)$/i, "");
+        normalized.push({
+          id:
+            typeof raw.id === "string" && raw.id.trim()
+              ? raw.id
+              : `${sym}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          symbol: sym,
+          shortTicker,
+          name:
+            typeof raw.name === "string" && raw.name.trim()
+              ? raw.name.trim()
+              : `${shortTicker} (TSX)`,
+          status: raw.status === "owned" ? "owned" : "future",
+          amountCad: Math.max(0, Number(raw.amountCad) || 0),
+          targetPrice:
+            raw.targetPrice !== null &&
+            raw.targetPrice !== undefined &&
+            Number.isFinite(Number(raw.targetPrice)) &&
+            Number(raw.targetPrice) > 0
+              ? Number(raw.targetPrice)
+              : null,
+          note: typeof raw.note === "string" ? raw.note : "",
+          addedAt:
+            typeof raw.addedAt === "string" ? raw.addedAt : new Date().toISOString(),
+          lastPrice:
+            raw.lastPrice !== undefined && Number.isFinite(Number(raw.lastPrice))
+              ? Number(raw.lastPrice)
+              : null,
+          dividendYieldTTM:
+            raw.dividendYieldTTM !== undefined &&
+            Number.isFinite(Number(raw.dividendYieldTTM))
+              ? Number(raw.dividendYieldTTM)
+              : null,
+          dividendPerShareAnnual:
+            raw.dividendPerShareAnnual !== undefined &&
+            Number.isFinite(Number(raw.dividendPerShareAnnual))
+              ? Number(raw.dividendPerShareAnnual)
+              : null,
+          exDividendDate:
+            typeof raw.exDividendDate === "string" ? raw.exDividendDate : null,
+          payoutMonths:
+            typeof raw.payoutMonths === "string" ? raw.payoutMonths : null,
+        });
+      }
+
+      if (normalized.length === 0) {
+        toast({
+          title: "Invalid backup file",
+          description: "No valid Canadian ticker records were found in this file.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // Merge cleanly by symbol+status (imported values update existing or add new)
+      const byKey = new Map<string, PersonalPortfolioItem>();
+      for (const existing of items) {
+        byKey.set(`${existing.symbol}::${existing.status}`, existing);
+      }
+      for (const imp of normalized) {
+        byKey.set(`${imp.symbol}::${imp.status}`, imp);
+      }
+      const merged = Array.from(byKey.values());
+      persist(merged);
+
+      toast({
+        title: "Portfolio backup imported",
+        description: `Restored ${normalized.length} ticker${normalized.length === 1 ? "" : "s"} privately into your browser memory (${merged.length} total).`,
+      });
+    } catch {
+      toast({
+        title: "Import failed",
+        description: "Could not read that file. Please choose a valid .json backup file.",
+        variant: "destructive",
+      });
+    } finally {
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    }
+  };
+
   const visibleItems = useMemo(() => {
     if (filter === "all") return items;
     return items.filter((it) => it.status === filter);
@@ -366,15 +502,50 @@ export function PersonalPortfolioPanel({
             Add, track, and follow your Canadian stocks and ETFs in one spot — save tickers you already own or plan to purchase in the future with your exact dollar targets and personal notes.
           </p>
         </div>
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={onClose}
-          className="h-7 px-2 text-xs gap-1 shrink-0"
-          data-testid="btn-close-quick-panel"
-        >
-          <X className="w-3.5 h-3.5" /> Close
-        </Button>
+        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json,.json"
+            className="hidden"
+            onChange={(e) => void handleImportBackup(e.target.files?.[0] ?? null)}
+            data-testid="input-portfolio-import-file"
+          />
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={handleExportBackup}
+            disabled={items.length === 0}
+            className="h-7 px-2.5 text-xs gap-1 border-fuchsia-500/35 hover:bg-fuchsia-500/10"
+            data-testid="btn-portfolio-export"
+            title="Download a private JSON backup file of your personal portfolio"
+          >
+            <Download className="w-3.5 h-3.5 text-fuchsia-600 dark:text-fuchsia-400" />
+            <span>Export Backup</span>
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => fileInputRef.current?.click()}
+            className="h-7 px-2.5 text-xs gap-1 border-emerald-500/35 hover:bg-emerald-500/10"
+            data-testid="btn-portfolio-import"
+            title="Restore your personal portfolio from a saved JSON backup file"
+          >
+            <Upload className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+            <span>Import Backup</span>
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={onClose}
+            className="h-7 px-2 text-xs gap-1 shrink-0"
+            data-testid="btn-close-quick-panel"
+          >
+            <X className="w-3.5 h-3.5" /> Close
+          </Button>
+        </div>
       </CardHeader>
 
       <CardContent className="pt-4 space-y-4">
