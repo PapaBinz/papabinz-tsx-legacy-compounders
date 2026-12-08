@@ -479,11 +479,29 @@ export async function registerRoutes(
       }
       const targets = mentioned.slice(0, 5);
       if (targets.length > 0) {
-        const extra = (await Promise.all(targets.map((t) => getAllListingsForTicker(t).catch(() => [])))).flat();
+        const extraGroups = await Promise.all(targets.map((t) => getAllListingsForTicker(t).catch(() => [])));
+        // If a bare ticker only matched a Canadian CDR (or nothing), also look up the main home listing by name (e.g. LVMH -> MC.PA)
+        await Promise.all(
+          targets.map(async (t, i) => {
+            const g = extraGroups[i];
+            const onlyCdr = g.length === 0 || g.every((q) => /CDR/i.test(q.exchange ?? "") || /\bCDR\b/i.test(q.name));
+            if (!onlyCdr || t.includes(":") || /\.(US|PA|L|V)$/i.test(t)) return;
+            try {
+              const hits = await searchAllCanadianStocks(t);
+              const home = hits.find((h) => /\.(US|PA|L)$/i.test(h.symbol));
+              if (home) {
+                const q = await getAnyLiveQuote(home.symbol);
+                if (q) g.unshift(q);
+              }
+            } catch { /* ignore */ }
+          })
+        );
+        const extra = extraGroups.flat();
         const money = (v: number | null | undefined, cur: string) => {
           if (typeof v !== "number" || !Number.isFinite(v)) return "N/A";
           if (cur === "CAD") return fp(v);
-          return `${new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v)} ${cur}`;
+          const dec = Math.abs(v) < 10 ? 4 : 2;
+          return `${new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: dec }).format(v)} ${cur}`;
         };
         const extraLines = extra
           .filter((q) => typeof q.price === "number")
