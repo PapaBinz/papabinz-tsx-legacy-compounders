@@ -330,10 +330,23 @@ export async function registerRoutes(
         getCanadianEtfsData().catch(() => null),
       ]);
 
+      // Same rounding as the app UI (Intl.NumberFormat), so numbers match to the cent
+      const nf2 = new Intl.NumberFormat("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false });
       const f2 = (n: number | null | undefined) =>
-        typeof n === "number" && Number.isFinite(n) ? n.toFixed(2) : "N/A";
+        typeof n === "number" && Number.isFinite(n) ? nf2.format(n) : "N/A";
       const sgn = (n: number | null | undefined) =>
-        typeof n === "number" && Number.isFinite(n) ? `${n >= 0 ? "+" : ""}${n.toFixed(2)}` : "N/A";
+        typeof n === "number" && Number.isFinite(n) ? `${n >= 0 ? "+" : ""}${nf2.format(n)}` : "N/A";
+      // Mirrors client formatDeclaredDividend() (keeps 3 decimals like $0.625)
+      const fd = (n: number | null | undefined) => {
+        if (typeof n !== "number" || !Number.isFinite(n)) return "N/A";
+        const r2 = Number(n.toFixed(2));
+        return `$${Math.abs(n - r2) > 0.0005 ? n.toFixed(3) : n.toFixed(2)}`;
+      };
+      // Mirrors client formatCAD() exactly
+      const fp = (n: number | null | undefined) =>
+        typeof n === "number" && Number.isFinite(n)
+          ? new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD", maximumFractionDigits: n >= 1000 ? 0 : 2 }).format(n)
+          : "N/A";
 
       const contextLines: string[] = [
         `Data snapshot time (UTC): ${universe?.fetchedAt ?? new Date().toISOString()}`,
@@ -379,17 +392,17 @@ export async function registerRoutes(
             [
               s.shortTicker,
               s.name,
-              `$${f2(s.price)}`,
+              `${fp(s.price)}`,
               sgn(s.change),
               `${sgn(s.changesPercentage)}%`,
               `${f2(s.dividendYieldTTM)}%`,
-              `$${f2(s.estAnnualDividend)}`,
+              `${fp(s.estAnnualDividend)}`,
               s.declaredDividendAmount != null
-                ? `$${f2(s.declaredDividendAmount)} ${s.declaredDividendCurrency ?? ""}`.trim()
+                ? `${fd(s.declaredDividendAmount)} ${s.declaredDividendCurrency ?? ""}`.trim()
                 : "N/A",
               s.exDividendDate ?? "N/A",
               s.dividendPayDate ?? "N/A",
-              `$${f2(s.yearLow)}-$${f2(s.yearHigh)}`,
+              `${fp(s.yearLow)}-${fp(s.yearHigh)}`,
               f2(s.pe),
               `${f2(s.payoutRatio)}%`,
               `${f2(s.priceCagr20Y)}%`,
@@ -413,15 +426,15 @@ export async function registerRoutes(
               e.shortTicker,
               e.name,
               e.provider,
-              `$${f2(e.price)}`,
+              `${fp(e.price)}`,
               `${sgn(e.changesPercentage)}%`,
               `${f2(e.effectiveYieldPct)}%`,
               `${f2(e.merPct)}%`,
               e.distributionFrequency ?? "N/A",
-              `$${f2(e.yearLow)}-$${f2(e.yearHigh)}`,
+              `${fp(e.yearLow)}-${fp(e.yearHigh)}`,
               `${f2(e.return1Y)}%`,
               `${f2(e.return5Y)}%`,
-              e.latestDistributionAmount != null ? `$${f2(e.latestDistributionAmount)}` : "N/A",
+              e.latestDistributionAmount != null ? `$${e.latestDistributionAmount.toFixed(3)}` : "N/A",
               e.latestExDate ?? "N/A",
             ].join(" | ")
           );
@@ -446,7 +459,7 @@ export async function registerRoutes(
           .filter((q): q is NonNullable<typeof q> => !!q && typeof q.price === "number")
           .map(
             (q) =>
-              `${q.symbol} | ${q.name} | $${f2(q.price)} | ${sgn(q.change)} | ${sgn(q.changesPercentage)}% | Yield ${f2(q.dividendYield)}% | Div $${f2(q.dividendAmount)} | Ex-Div ${q.exDividendDate ?? "N/A"} | 52W $${f2(q.yearLow)}-$${f2(q.yearHigh)} | P/E ${f2(q.peRatio)}`
+              `${q.symbol} | ${q.name} | ${fp(q.price)} | ${sgn(q.change)} | ${sgn(q.changesPercentage)}% | Yield ${f2(q.dividendYield)}% | Div ${fd(q.dividendAmount)} | Ex-Div ${q.exDividendDate ?? "N/A"} | 52W ${fp(q.yearLow)}-${fp(q.yearHigh)} | P/E ${f2(q.peRatio)}`
           );
         if (extraLines.length > 0) {
           contextLines.push("");
