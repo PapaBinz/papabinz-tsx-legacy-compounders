@@ -786,7 +786,7 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
             onInspectStock={(sym) => setInspectSymbol(sym)}
             onSimulateSingleStock={handleSimulateSingleStock}
             onToggleBasket={toggleBasketStock}
-            onAddCustomStock={handleRegisterCustomStock}
+            onAddCustomStock={handleAddCustomStock}
             onOpenEtfsTab={() => setActiveTab("canadian-etfs")}
           />
 
