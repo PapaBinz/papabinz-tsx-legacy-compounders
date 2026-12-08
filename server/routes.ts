@@ -323,23 +323,29 @@ export async function registerRoutes(
     }
 
     try {
-      // Gather live TSX market snapshot from cached financeService
-      const [tsxIdx, universe] = await Promise.all([
-        getTsxIndexOverview("1D").catch(() => null),
+      // Pull the EXACT same cached data feeds the app displays (same functions as /api/universe, /api/etfs, /api/tsx-index)
+      const [tsxIdx, universe, etfData] = await Promise.all([
+        getTsxIndexOverview().catch(() => null),
         getUniverseData().catch(() => null),
+        getCanadianEtfsData().catch(() => null),
       ]);
 
+      const f2 = (n: number | null | undefined) =>
+        typeof n === "number" && Number.isFinite(n) ? n.toFixed(2) : "N/A";
+      const sgn = (n: number | null | undefined) =>
+        typeof n === "number" && Number.isFinite(n) ? `${n >= 0 ? "+" : ""}${n.toFixed(2)}` : "N/A";
+
       const contextLines: string[] = [
-        `Current date/time (UTC): ${new Date().toISOString()}`,
+        `Data snapshot time (UTC): ${universe?.fetchedAt ?? new Date().toISOString()}`,
       ];
 
       if (tsxIdx && typeof tsxIdx.price === "number") {
-        const chg = typeof tsxIdx.change === "number" ? tsxIdx.change : 0;
-        const pct = typeof tsxIdx.changesPercentage === "number" ? tsxIdx.changesPercentage : 0;
         contextLines.push(
-          `Live S&P/TSX Composite Index: ${tsxIdx.price.toFixed(2)} (${chg >= 0 ? "+" : ""}${chg.toFixed(2)} pts / ${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%), Day Range: ${tsxIdx.dayLow ?? "N/A"} - ${tsxIdx.dayHigh ?? "N/A"}, 52W Range: ${tsxIdx.yearLow ?? "N/A"} - ${tsxIdx.yearHigh ?? "N/A"}.`
+          `S&P/TSX Composite Index: ${f2(tsxIdx.price)} | Change: ${sgn(tsxIdx.change)} pts (${sgn(tsxIdx.changesPercentage)}%) | Day Range: ${f2(tsxIdx.dayLow)} - ${f2(tsxIdx.dayHigh)} | 52W Range: ${f2(tsxIdx.yearLow)} - ${f2(tsxIdx.yearHigh)}`
         );
       }
+
+      const knownTickers = new Set<string>();
 
       if (universe && Array.isArray(universe.stocks) && universe.stocks.length > 0) {
         const withMove = universe.stocks.filter(
@@ -350,47 +356,103 @@ export async function registerRoutes(
         const byMove = [...withMove].sort(
           (a, b) => (b.changesPercentage ?? 0) - (a.changesPercentage ?? 0)
         );
-        const topGainers = byMove
-          .slice(0, 4)
-          .map((s) => {
-            const pct = s.changesPercentage ?? 0;
-            const px = s.price ?? 0;
-            return `${s.shortTicker} (${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%, $${px.toFixed(2)})`;
-          })
-          .join(", ");
-        const topLosers = byMove
-          .slice(-4)
-          .reverse()
-          .map((s) => {
-            const pct = s.changesPercentage ?? 0;
-            const px = s.price ?? 0;
-            return `${s.shortTicker} (${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%, $${px.toFixed(2)})`;
-          })
-          .join(", ");
-        const topRanked = [...universe.stocks]
-          .sort(
-            (a, b) =>
-              (b.buffettScore ?? b.compoundingScore ?? 0) -
-              (a.buffettScore ?? a.compoundingScore ?? 0)
-          )
-          .slice(0, 5)
-          .map((s) => {
-            const px = typeof s.price === "number" ? `$${s.price.toFixed(2)}` : "N/A";
-            const yld =
-              typeof s.dividendYieldTTM === "number"
-                ? `${s.dividendYieldTTM.toFixed(2)}%`
-                : "N/A";
-            const score = s.buffettScore ?? s.compoundingScore ?? 0;
-            return `${s.shortTicker} (${s.name}, ${px}, yield ${yld}, PapaBinZ score ${score.toFixed(0)}/100)`;
-          })
-          .join("; ");
-
         contextLines.push(
-          `Tracked TSX Dividend Leaders Breadth: ${upCount} Up, ${downCount} Down out of ${withMove.length}.`
+          `Tracked TSX Dividend Leaders Breadth: ${upCount} Up, ${downCount} Down, ${withMove.length - upCount - downCount} Flat (of ${withMove.length}).`
         );
-        contextLines.push(`Top Gainers Today: ${topGainers}`);
-        contextLines.push(`Biggest Pullbacks Today: ${topLosers}`);
-        contextLines.push(`Top 5 PapaBinZ Ranked TSX Compounders: ${topRanked}`);
+        contextLines.push(
+          `Top Gainers Today: ${byMove.slice(0, 4).map((s) => `${s.shortTicker} ${sgn(s.changesPercentage)}%`).join(", ")}`
+        );
+        contextLines.push(
+          `Biggest Pullbacks Today: ${byMove.slice(-4).reverse().map((s) => `${s.shortTicker} ${sgn(s.changesPercentage)}%`).join(", ")}`
+        );
+
+        contextLines.push("");
+        contextLines.push(
+          "APP STOCK TABLE (Ticker | Name | Price CAD | Change $ | Change % | Div Yield % | Est Annual Div/Share | Latest Declared Div | Ex-Div Date | Pay Date | 52W Low-High | P/E | Payout % | 20Y Price CAGR % | 5Y Div Growth % | PapaBinZ Score/100 | Verdict):"
+        );
+        const ranked = [...universe.stocks].sort(
+          (a, b) => (b.buffettScore ?? 0) - (a.buffettScore ?? 0)
+        );
+        for (const s of ranked) {
+          knownTickers.add(s.shortTicker.toUpperCase());
+          contextLines.push(
+            [
+              s.shortTicker,
+              s.name,
+              `$${f2(s.price)}`,
+              sgn(s.change),
+              `${sgn(s.changesPercentage)}%`,
+              `${f2(s.dividendYieldTTM)}%`,
+              `$${f2(s.estAnnualDividend)}`,
+              s.declaredDividendAmount != null
+                ? `$${f2(s.declaredDividendAmount)} ${s.declaredDividendCurrency ?? ""}`.trim()
+                : "N/A",
+              s.exDividendDate ?? "N/A",
+              s.dividendPayDate ?? "N/A",
+              `$${f2(s.yearLow)}-$${f2(s.yearHigh)}`,
+              f2(s.pe),
+              `${f2(s.payoutRatio)}%`,
+              `${f2(s.priceCagr20Y)}%`,
+              `${f2(s.dpsCagr5Y)}%`,
+              typeof s.buffettScore === "number" ? s.buffettScore.toFixed(0) : "N/A",
+              s.buffettVerdict,
+            ].join(" | ")
+          );
+        }
+      }
+
+      if (etfData && Array.isArray(etfData.etfs) && etfData.etfs.length > 0) {
+        contextLines.push("");
+        contextLines.push(
+          "APP CANADIAN ETF TABLE (Ticker | Name | Provider | Price CAD | Change % | Yield % | MER % | Distribution | 52W Low-High | 1Y Return % | 5Y Return % | Latest Distribution | Ex-Date):"
+        );
+        for (const e of etfData.etfs) {
+          knownTickers.add(e.shortTicker.toUpperCase());
+          contextLines.push(
+            [
+              e.shortTicker,
+              e.name,
+              e.provider,
+              `$${f2(e.price)}`,
+              `${sgn(e.changesPercentage)}%`,
+              `${f2(e.effectiveYieldPct)}%`,
+              `${f2(e.merPct)}%`,
+              e.distributionFrequency ?? "N/A",
+              `$${f2(e.yearLow)}-$${f2(e.yearHigh)}`,
+              `${f2(e.return1Y)}%`,
+              `${f2(e.return5Y)}%`,
+              e.latestDistributionAmount != null ? `$${f2(e.latestDistributionAmount)}` : "N/A",
+              e.latestExDate ?? "N/A",
+            ].join(" | ")
+          );
+        }
+      }
+
+      // Any other Canadian ticker mentioned in the question: fetch the same live TMX quote the app's ticker search uses
+      const STOP = new Set(["I", "A", "AI", "TSX", "ETF", "ETFS", "TFSA", "RRSP", "FHSA", "RRIF", "CELI", "REER", "USA", "US", "CAD", "USD", "ROC", "NAV", "MER", "PE", "EPS", "VS", "OK", "THE", "AND", "OR", "IS", "IT", "MY", "ME", "DE", "LA", "LE", "LES", "ET", "UN", "DU", "EST", "QUI", "QUE", "CE", "SP", "S&P", "CEO", "GDP", "PIB", "BMO", "CIBC"]);
+      const rawWords: string[] =
+        question.match(/\b[A-Za-z]{1,5}(?:[.\-][A-Za-z]{1,2})?(?:\.TO)?\b/g) ?? [];
+      const mentioned: string[] = Array.from(
+        new Set<string>(
+          rawWords
+            .filter((w: string) => w === w.toUpperCase() || /\.TO$/i.test(w))
+            .map((w: string) => w.toUpperCase().replace(/\.TO$/, ""))
+            .filter((w: string) => !STOP.has(w) && !knownTickers.has(w))
+        )
+      ).slice(0, 4);
+      if (mentioned.length > 0) {
+        const extra = await Promise.all(mentioned.map((t) => getCanadianLiveQuote(t).catch(() => null)));
+        const extraLines = extra
+          .filter((q): q is NonNullable<typeof q> => !!q && typeof q.price === "number")
+          .map(
+            (q) =>
+              `${q.symbol} | ${q.name} | $${f2(q.price)} | ${sgn(q.change)} | ${sgn(q.changesPercentage)}% | Yield ${f2(q.dividendYield)}% | Div $${f2(q.dividendAmount)} | Ex-Div ${q.exDividendDate ?? "N/A"} | 52W $${f2(q.yearLow)}-$${f2(q.yearHigh)} | P/E ${f2(q.peRatio)}`
+          );
+        if (extraLines.length > 0) {
+          contextLines.push("");
+          contextLines.push("EXTRA LIVE TMX QUOTES (Ticker | Name | Price CAD | Change $ | Change % | Yield | Div | Ex-Div | 52W | P/E):");
+          contextLines.push(...extraLines);
+        }
       }
 
       const portfolioContext =
@@ -406,11 +468,14 @@ export async function registerRoutes(
         "Rules:",
         "- Reply in the same language the user writes in (English or French).",
         "- Answer directly, clearly, and concisely using short paragraphs or bullet points.",
-        "- Use the live TSX market snapshot below for current Canadian market, stock, ETF, and dividend questions.",
+        "- PRICE ACCURACY (critical): Every stock price, ETF price, index level, change, yield, dividend amount, date, and score you mention MUST be copied exactly from the LIVE APP DATA below, with the same decimals. These are the exact numbers shown in the PapaBinZ app.",
+        "- Never use prices or figures from your own memory or training data. Never estimate, round differently, or invent a number.",
+        "- If a ticker or figure is not in the LIVE APP DATA, say clearly that the live number is not available in the app right now instead of guessing.",
+        "- When you quote a price, mention it is the live app price (CAD) as of the data snapshot time.",
         "- Never use the words 'Warren Buffett', 'Buffett', or 'Strong Buy' (use 'PapaBinZ', 'Quality & Value', or 'Strong Value' instead).",
         "- Include a brief reminder when giving investment context that this is for informational purposes only and not personal financial advice.",
         "",
-        "LIVE MARKET CONTEXT:",
+        "LIVE APP DATA (exact numbers displayed in the PapaBinZ app):",
         ...contextLines,
       ].join("\n");
 
@@ -451,7 +516,7 @@ export async function registerRoutes(
             model: m.id,
             messages,
             max_tokens: m.isReasoning ? 1200 : 700,
-            temperature: 0.4,
+            temperature: 0.1,
           };
           if (m.isReasoning) {
             payload.reasoning_effort = "low";
