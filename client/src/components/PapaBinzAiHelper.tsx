@@ -3,6 +3,7 @@ import type { StockScreenerRow } from "@shared/schema";
 import { formatCAD, formatPct } from "@/lib/compounding";
 import { computeStockRisk } from "@/components/RiskBadge";
 import { fetchCustomCanadianStock } from "@/lib/customTicker";
+import { API_BASE } from "@/lib/presence";
 import { loadPersonalPortfolio } from "@/components/PersonalPortfolioPanel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -148,12 +149,12 @@ interface ChatMessage {
 }
 
 const QUICK_PROMPTS = [
+  "How is the stock market today?",
   "My portfolio total & dividends",
   "Top 5 safest TSX stocks",
   "Highest dividend yield TSX",
   "Compare RY vs TD",
   "Explain TFSA vs RRSP",
-  "What is Covered Call ROC?",
 ];
 
 const FINANCE_KB: Array<{ keywords: RegExp; answer: string }> = [
@@ -319,6 +320,90 @@ export function PapaBinzAiChatModal({
             ].join("\n");
           }
         }
+      }
+
+      // 1B) Live Stock Market Today / TSX Summary / Top Gainers & Losers
+      if (
+        !reply &&
+        /\b(stock market|market today|tsx today|how is the market|market doing|gainers|losers|biggest movers|market summary|sectors today|bourse)\b/i.test(
+          q
+        )
+      ) {
+        let tsxLine = "";
+        try {
+          const idxRes = await fetch(`${API_BASE}/api/tsx-index`);
+          if (idxRes.ok) {
+            const idx = await idxRes.json();
+            if (typeof idx?.price === "number") {
+              const chg = typeof idx.change === "number" ? idx.change : 0;
+              const pct = typeof idx.changesPercentage === "number" ? idx.changesPercentage : 0;
+              const dir = chg >= 0 ? "UP" : "DOWN";
+              tsxLine = `• S&P/TSX Composite: ${idx.price.toLocaleString("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${chg >= 0 ? "+" : ""}${chg.toFixed(2)} pts / ${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%) — Market is ${dir} today`;
+            }
+          }
+        } catch {
+          // fall back to screener breadth
+        }
+
+        const withMove = stocks.filter((s) => typeof s.changesPercentage === "number");
+        const upCount = withMove.filter((s) => s.changesPercentage > 0.005).length;
+        const downCount = withMove.filter((s) => s.changesPercentage < -0.005).length;
+        const sortedByMove = [...withMove].sort(
+          (a, b) => b.changesPercentage - a.changesPercentage
+        );
+        const topGainers = sortedByMove.slice(0, 3);
+        const topLosers = sortedByMove.slice(-3).reverse();
+
+        // Sector averages
+        const sectorMap = new Map<string, number[]>();
+        for (const s of withMove) {
+          if (!s.sector) continue;
+          const arr = sectorMap.get(s.sector) ?? [];
+          arr.push(s.changesPercentage);
+          sectorMap.set(s.sector, arr);
+        }
+        const sectorAvgs = Array.from(sectorMap.entries())
+          .map(([sec, vals]) => ({
+            sec,
+            avg: vals.reduce((a, b) => a + b, 0) / vals.length,
+          }))
+          .sort((a, b) => b.avg - a.avg);
+
+        const lines: string[] = ["Live Canadian Stock Market Summary Today:"];
+        if (tsxLine) lines.push(tsxLine);
+        lines.push(
+          `• TSX Dividend Leaders Breadth: ${upCount} Up · ${downCount} Down (${withMove.length} tracked)`
+        );
+        if (topGainers.length > 0) {
+          lines.push(
+            "• Top Gainers Today: " +
+              topGainers
+                .map(
+                  (s) =>
+                    `${s.shortTicker} (${s.changesPercentage >= 0 ? "+" : ""}${s.changesPercentage.toFixed(2)}%)`
+                )
+                .join(", ")
+          );
+        }
+        if (topLosers.length > 0) {
+          lines.push(
+            "• Biggest Pullbacks Today: " +
+              topLosers
+                .map(
+                  (s) =>
+                    `${s.shortTicker} (${s.changesPercentage >= 0 ? "+" : ""}${s.changesPercentage.toFixed(2)}%)`
+                )
+                .join(", ")
+          );
+        }
+        if (sectorAvgs.length > 0) {
+          const bestSec = sectorAvgs[0];
+          const worstSec = sectorAvgs[sectorAvgs.length - 1];
+          lines.push(
+            `• Leading Sector: ${bestSec.sec} (${bestSec.avg >= 0 ? "+" : ""}${bestSec.avg.toFixed(2)}%) | Softest Sector: ${worstSec.sec} (${worstSec.avg >= 0 ? "+" : ""}${worstSec.avg.toFixed(2)}%)`
+          );
+        }
+        reply = lines.join("\n");
       }
 
       // 2) Top Rankings / Screener queries
