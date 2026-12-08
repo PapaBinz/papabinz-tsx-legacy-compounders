@@ -211,13 +211,7 @@ export function PapaBinzAiChatModal({
   onClose: () => void;
   stocks: StockScreenerRow[];
 }) {
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: "welcome",
-      role: "assistant",
-      text: "Hello! I am PapaBinZ AI, your free helper. Ask me about any TSX stock or ETF (like RY, ENB, CNR, ZEB, HHIC), compare two tickers, ask about your private portfolio totals and dividends, or ask any general question on any topic.",
-    },
-  ]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [thinking, setThinking] = useState(false);
   const endRef = useRef<HTMLDivElement | null>(null);
@@ -543,52 +537,22 @@ export function PapaBinzAiChatModal({
       style={{ maxHeight: "min(620px, calc(100vh - 96px))" }}
       data-testid="papabinz-ai-modal"
     >
-      {/* Header */}
-      <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 bg-gradient-to-r from-red-600 to-rose-600 text-white">
-        <div className="flex items-center gap-2 min-w-0">
-          <div className="w-9 h-9 rounded-full bg-white/15 border border-white/30 flex items-center justify-center shrink-0">
-            <WavingOldManSvg className="w-9 h-9" />
-          </div>
-          <div className="min-w-0">
-            <div className="text-sm font-extrabold leading-tight flex items-center gap-1.5">
-              <span>PapaBinZ AI Helper</span>
-              <Badge className="text-[10px] px-1.5 py-0 h-4 bg-white/20 text-white border-0">
-                100% Free
-              </Badge>
-            </div>
-            <div className="text-[11px] text-red-100 truncate">
-              Live TSX · Private Portfolio · Any Topic
-            </div>
-          </div>
-        </div>
-        <Button
+      {/* Minimal header: face + waving hand only */}
+      <div className="flex items-center justify-between px-2.5 pt-2.5 pb-1">
+        <WavingOldManSvg className="w-11 h-11" />
+        <button
           type="button"
-          size="icon"
-          variant="ghost"
           onClick={onClose}
-          className="h-7 w-7 text-white hover:bg-white/20 shrink-0"
+          className="h-7 w-7 inline-flex items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
           aria-label="Close PapaBinZ AI"
           data-testid="btn-close-papabinz-ai"
         >
           <X className="w-4 h-4" />
-        </Button>
-      </div>
-
-      {/* Quick Starter Chips */}
-      <div className="px-3 py-2 border-b bg-muted/30 flex flex-wrap gap-1.5">
-        {QUICK_PROMPTS.map((prompt) => (
-          <button
-            key={prompt}
-            type="button"
-            onClick={() => void answerQuestion(prompt)}
-            className="text-[11px] font-medium px-2 py-0.5 rounded-full border bg-background hover:bg-red-500/10 hover:border-red-500/40 transition-colors cursor-pointer"
-          >
-            {prompt}
-          </button>
-        ))}
+        </button>
       </div>
 
       {/* Messages */}
+      {(messages.length > 0 || thinking) && (
       <div className="flex-1 overflow-y-auto p-3 space-y-2.5 text-xs">
         {messages.map((m) => (
           <div
@@ -624,11 +588,11 @@ export function PapaBinzAiChatModal({
         {thinking && (
           <div className="flex items-center gap-1.5 text-muted-foreground text-xs px-1">
             <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            <span>Checking live TSX data...</span>
           </div>
         )}
         <div ref={endRef} />
       </div>
+      )}
 
       {/* Input Form */}
       <form
@@ -636,7 +600,7 @@ export function PapaBinzAiChatModal({
           e.preventDefault();
           void answerQuestion(input);
         }}
-        className="p-2.5 border-t bg-card flex items-center gap-2"
+        className="p-2.5 bg-card flex items-center gap-2"
       >
         <Input
           type="text"
@@ -658,9 +622,6 @@ export function PapaBinzAiChatModal({
         </Button>
       </form>
 
-      <div className="px-3 py-1 bg-muted/40 border-t text-[10px] text-muted-foreground text-center">
-        For informational and educational purposes only. Not financial advice.
-      </div>
     </div>
   );
 }
