@@ -81,10 +81,16 @@ export function PortfolioAllocationChart({
         const live = stocks.find(
           (s) => s.symbol === it.symbol || s.shortTicker === it.shortTicker
         );
+        const SHORT: Record<string, string> = {
+          "Energy & Pipelines": "Energy",
+          "Industrials & Rail": "Industrials",
+          "Consumer Staples": "Staples",
+          "Information Services": "Info Services",
+        };
         label =
           live?.sector && live.sector !== "Custom Canadian"
-            ? live.sector
-            : "Other Stocks & ETFs";
+            ? SHORT[live.sector] ?? live.sector
+            : "ETFs & Other";
         key = label;
       }
       const g = groups.get(key) ?? { label, sublabel, value: 0 };
@@ -156,15 +162,15 @@ export function PortfolioAllocationChart({
         </div>
       ) : (
         <div className="flex flex-col sm:flex-row items-center gap-3">
-          <div className="relative w-[180px] h-[180px] shrink-0">
+          <div className="relative w-[160px] h-[160px] shrink-0">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
                   data={slices}
                   dataKey="value"
                   nameKey="label"
-                  innerRadius={56}
-                  outerRadius={86}
+                  innerRadius={50}
+                  outerRadius={76}
                   paddingAngle={slices.length > 1 ? 1.5 : 0}
                   stroke="hsl(var(--card))"
                   strokeWidth={2}
@@ -204,7 +210,7 @@ export function PortfolioAllocationChart({
             {slices.map((s) => (
               <li key={s.key} className="flex items-center gap-2 min-w-0" title={s.sublabel}>
                 <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ background: s.color }} />
-                <span className="font-bold truncate min-w-0 flex-1">{s.label}</span>
+                <span className="font-bold min-w-0 flex-1 leading-tight break-words">{s.label}</span>
                 <span className="num text-muted-foreground shrink-0">{formatCad(s.value, 0)}</span>
                 <span className="num font-extrabold w-12 text-right shrink-0">{s.pct.toFixed(1)}%</span>
               </li>
