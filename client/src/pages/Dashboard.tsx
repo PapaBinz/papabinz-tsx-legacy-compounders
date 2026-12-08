@@ -115,7 +115,51 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState("top-pick");
   const [quickPanel, setQuickPanel] = useState<QuickPanelType>("none");
+  const [portfolioRefreshNonce, setPortfolioRefreshNonce] = useState(0);
+  const [marketOpenNow, setMarketOpenNow] = useState<boolean>(() => {
+    try {
+      const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "America/Toronto",
+        weekday: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      }).formatToParts(new Date());
+      const wd = parts.find((p) => p.type === "weekday")?.value ?? "";
+      const hr = parseInt(parts.find((p) => p.type === "hour")?.value ?? "0", 10);
+      const min = parseInt(parts.find((p) => p.type === "minute")?.value ?? "0", 10);
+      if (wd === "Sat" || wd === "Sun") return false;
+      const mins = hr * 60 + min;
+      return mins >= 9 * 60 + 30 && mins <= 16 * 60 + 5;
+    } catch {
+      return false;
+    }
+  });
   const personalPortfolioCount = usePersonalPortfolioCount();
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      try {
+        const parts = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "America/Toronto",
+          weekday: "short",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false,
+        }).formatToParts(new Date());
+        const wd = parts.find((p) => p.type === "weekday")?.value ?? "";
+        const hr = parseInt(parts.find((p) => p.type === "hour")?.value ?? "0", 10);
+        const min = parseInt(parts.find((p) => p.type === "minute")?.value ?? "0", 10);
+        const mins = hr * 60 + min;
+        setMarketOpenNow(
+          wd !== "Sat" && wd !== "Sun" && mins >= 9 * 60 + 30 && mins <= 16 * 60 + 5
+        );
+      } catch {
+        setMarketOpenNow(false);
+      }
+    }, 60_000);
+    return () => window.clearInterval(id);
+  }, []);
 
   const handleToggleQuickPanel = (panel: Exclude<QuickPanelType, "none">) => {
     setQuickPanel((prev) => {
@@ -472,17 +516,30 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            {data?.fetchedAt && (
-              <div
-                className="hidden md:flex items-center gap-1.5 text-xs text-muted-foreground border rounded-full px-2.5 py-1 bg-muted/40"
-                data-testid="status-live-timestamp"
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                <span>
-                  Live TSX · {new Date(data.fetchedAt).toLocaleTimeString("en-CA", { hour: "2-digit", minute: "2-digit" })}
-                </span>
-              </div>
-            )}
+            <div
+              className={`hidden sm:flex items-center gap-1.5 text-xs border rounded-full px-2.5 py-1 ${
+                marketOpenNow
+                  ? "bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/35"
+                  : "bg-muted/40 text-muted-foreground border-border"
+              }`}
+              data-testid="status-live-timestamp"
+              title="Automatic 1-minute background refresh during TSX market hours (Mon–Fri, 9:30 AM – 4:05 PM ET)"
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  marketOpenNow ? "bg-emerald-500 animate-pulse" : "bg-muted-foreground/60"
+                }`}
+              />
+              <span className="font-medium">
+                {marketOpenNow ? "Auto 1m · Live TSX" : "Auto 1m (Market Hours)"}
+                {data?.fetchedAt
+                  ? ` · ${new Date(data.fetchedAt).toLocaleTimeString("en-CA", {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}`
+                  : ""}
+              </span>
+            </div>
 
             <Button
               size="sm"
@@ -531,7 +588,7 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
         {quickPanel === "personal-portfolio" ? (
           <div className="space-y-4" data-testid="dedicated-personal-portfolio-page">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
               <Button
                 type="button"
                 size="sm"
@@ -543,6 +600,22 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                 <ArrowLeft className="w-4 h-4" />
                 <span>Back to Main Dashboard</span>
               </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  setPortfolioRefreshNonce((n) => n + 1);
+                  void handleRefresh();
+                }}
+                disabled={isRefreshing || isLoading}
+                className="gap-1.5 font-bold bg-red-600 hover:bg-red-700 text-white border-0 shadow-sm"
+                data-testid="btn-portfolio-manual-refresh"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin" : ""}`}
+                />
+                <span>{isRefreshing ? "Refreshing..." : "Refresh Prices"}</span>
+              </Button>
             </div>
             <PersonalPortfolioPanel
               stocks={allSimulatorStocks}
@@ -550,6 +623,7 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
               onAddToBasket={toggleBasketStock}
               onAddCustomStock={handleAddCustomStock}
               onClose={() => setQuickPanel("none")}
+              externalRefreshNonce={portfolioRefreshNonce}
             />
           </div>
         ) : (

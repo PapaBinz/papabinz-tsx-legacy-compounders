@@ -100,6 +100,7 @@ interface PersonalPortfolioPanelProps {
   onAddToBasket: (symbol: string) => void;
   onAddCustomStock?: (stock: StockScreenerRow) => void;
   onClose: () => void;
+  externalRefreshNonce?: number;
 }
 
 export function PersonalPortfolioPanel({
@@ -108,6 +109,7 @@ export function PersonalPortfolioPanel({
   onAddToBasket,
   onAddCustomStock,
   onClose,
+  externalRefreshNonce = 0,
 }: PersonalPortfolioPanelProps) {
   const { toast } = useToast();
   const [items, setItems] = useState<PersonalPortfolioItem[]>(() => loadPersonalPortfolio());
@@ -334,7 +336,7 @@ export function PersonalPortfolioPanel({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [holdingsSignature, isSplitMode, refreshNonce]);
+  }, [holdingsSignature, isSplitMode, refreshNonce, externalRefreshNonce]);
 
   // Unified live quotes map for individual ticker cards
   const liveQuotesMap = useMemo(() => {
