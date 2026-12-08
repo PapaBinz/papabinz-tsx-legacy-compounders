@@ -124,15 +124,85 @@ export function PersonalPortfolioPanel({
   const [showSuggestions, setShowSuggestions] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  // Detect separate portfolios from optional notes (private to this browser)
+  const { pierreItems, floraItems, otherItems, isSplitMode } = useMemo(() => {
+    const pierre: PersonalPortfolioItem[] = [];
+    const flora: PersonalPortfolioItem[] = [];
+    const other: PersonalPortfolioItem[] = [];
+    for (const it of items) {
+      const n = (it.note || "").toLowerCase();
+      if (/\bpierre\b/.test(n)) {
+        pierre.push(it);
+      } else if (/\bflora\b/.test(n)) {
+        flora.push(it);
+      } else {
+        other.push(it);
+      }
+    }
+    return {
+      pierreItems: pierre,
+      floraItems: flora,
+      otherItems: other,
+      isSplitMode: pierre.length > 0 && flora.length > 0,
+    };
+  }, [items]);
+
+  const computeGroupStats = (group: PersonalPortfolioItem[]) => {
+    let ownedCount = 0;
+    let futureCount = 0;
+    let ownedTotal = 0;
+    let futureTotal = 0;
+    let estAnnualDividends = 0;
+    for (const it of group) {
+      const live = stocks.find(
+        (s) => s.symbol === it.symbol || s.shortTicker === it.shortTicker
+      );
+      const yld = live?.dividendYieldTTM ?? it.dividendYieldTTM ?? 0;
+      const amt = Math.max(0, Number(it.amountCad) || 0);
+      if (it.status === "owned") {
+        ownedCount += 1;
+        ownedTotal += amt;
+      } else {
+        futureCount += 1;
+        futureTotal += amt;
+      }
+      if (yld > 0 && amt > 0) {
+        estAnnualDividends += (amt * yld) / 100;
+      }
+    }
+    return {
+      ownedCount,
+      futureCount,
+      ownedTotal,
+      futureTotal,
+      combinedTotal: ownedTotal + futureTotal,
+      estAnnualDividends,
+      estMonthlyDividends: estAnnualDividends / 12,
+    };
+  };
+
+  const pierreStats = useMemo(
+    () => computeGroupStats(pierreItems),
+    [pierreItems, stocks]
+  );
+  const floraStats = useMemo(
+    () => computeGroupStats(floraItems),
+    [floraItems, stocks]
+  );
+
   // Live portfolio analytics & interactive chart state
   const [analytics, setAnalytics] = useState<PersonalPortfolioAnalyticsData | null>(null);
+  const [pierreAnalytics, setPierreAnalytics] =
+    useState<PersonalPortfolioAnalyticsData | null>(null);
+  const [floraAnalytics, setFloraAnalytics] =
+    useState<PersonalPortfolioAnalyticsData | null>(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
   const [refreshNonce, setRefreshNonce] = useState(0);
 
   const holdingsSignature = useMemo(
     () =>
       items
-        .map((it) => `${it.symbol}:${it.amountCad}:${it.status}`)
+        .map((it) => `${it.symbol}:${it.amountCad}:${it.status}:${(it.note || "").trim().toLowerCase()}`)
         .sort()
         .join("|"),
     [items]
@@ -141,27 +211,50 @@ export function PersonalPortfolioPanel({
   useEffect(() => {
     if (items.length === 0) {
       setAnalytics(null);
+      setPierreAnalytics(null);
+      setFloraAnalytics(null);
       return;
     }
     let cancelled = false;
+    const fetchAnalyticsFor = async (
+      list: PersonalPortfolioItem[]
+    ): Promise<PersonalPortfolioAnalyticsData | null> => {
+      if (list.length === 0) return null;
+      const res = await fetch(`${API_BASE}/api/portfolio-analytics`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          holdings: list.map((it) => ({
+            symbol: it.symbol,
+            amountCad: it.amountCad,
+            status: it.status,
+          })),
+        }),
+      });
+      if (!res.ok) return null;
+      return (await res.json()) as PersonalPortfolioAnalyticsData;
+    };
+
     const timer = window.setTimeout(async () => {
       setAnalyticsLoading(true);
       try {
-        const res = await fetch(`${API_BASE}/api/portfolio-analytics`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            holdings: items.map((it) => ({
-              symbol: it.symbol,
-              amountCad: it.amountCad,
-              status: it.status,
-            })),
-          }),
-        });
-        if (!res.ok) return;
-        const json = (await res.json()) as PersonalPortfolioAnalyticsData;
-        if (!cancelled) {
-          setAnalytics(json);
+        if (isSplitMode) {
+          const [pRes, fRes] = await Promise.all([
+            fetchAnalyticsFor(pierreItems),
+            fetchAnalyticsFor(floraItems),
+          ]);
+          if (!cancelled) {
+            setPierreAnalytics(pRes);
+            setFloraAnalytics(fRes);
+            setAnalytics(null);
+          }
+        } else {
+          const combined = await fetchAnalyticsFor(items);
+          if (!cancelled) {
+            setAnalytics(combined);
+            setPierreAnalytics(null);
+            setFloraAnalytics(null);
+          }
         }
       } catch {
         // ignore network blip
@@ -174,7 +267,16 @@ export function PersonalPortfolioPanel({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [holdingsSignature, refreshNonce]);
+  }, [holdingsSignature, isSplitMode, refreshNonce]);
+
+  // Unified live quotes map for individual ticker cards
+  const liveQuotesMap = useMemo(() => {
+    return {
+      ...(analytics?.quotes ?? {}),
+      ...(pierreAnalytics?.quotes ?? {}),
+      ...(floraAnalytics?.quotes ?? {}),
+    };
+  }, [analytics, pierreAnalytics, floraAnalytics]);
 
   const persist = (next: PersonalPortfolioItem[]) => {
     setItems(next);
@@ -549,19 +651,54 @@ export function PersonalPortfolioPanel({
       </CardHeader>
 
       <CardContent className="pt-4 space-y-4">
-        {/* Live Personal Portfolio Overview & Interactive Chart (TSX Banner Style) */}
-        {items.length > 0 && (
-          <PersonalPortfolioChartBanner
-            analytics={analytics}
-            loading={analyticsLoading}
-            tickerCount={items.length}
-            ownedCount={summary.ownedCount}
-            fallbackTotalValue={
-              summary.ownedTotal > 0 ? summary.ownedTotal : summary.combinedTotal
-            }
-            onRefresh={() => setRefreshNonce((n) => n + 1)}
-          />
-        )}
+        {/* Live Personal Portfolio Overview & Interactive Charts (Split Pierre & Flora when both present) */}
+        {items.length > 0 &&
+          (isSplitMode ? (
+            <div className="space-y-3" data-testid="split-portfolio-banners">
+              <PersonalPortfolioChartBanner
+                title="Pierre Portfolio"
+                accent="blue"
+                analytics={pierreAnalytics}
+                loading={analyticsLoading}
+                tickerCount={pierreItems.length}
+                ownedCount={pierreStats.ownedCount}
+                fallbackTotalValue={
+                  pierreStats.ownedTotal > 0
+                    ? pierreStats.ownedTotal
+                    : pierreStats.combinedTotal
+                }
+                estAnnualDividends={pierreStats.estAnnualDividends}
+                onRefresh={() => setRefreshNonce((n) => n + 1)}
+              />
+              <PersonalPortfolioChartBanner
+                title="Flora Portfolio"
+                accent="rose"
+                analytics={floraAnalytics}
+                loading={analyticsLoading}
+                tickerCount={floraItems.length}
+                ownedCount={floraStats.ownedCount}
+                fallbackTotalValue={
+                  floraStats.ownedTotal > 0
+                    ? floraStats.ownedTotal
+                    : floraStats.combinedTotal
+                }
+                estAnnualDividends={floraStats.estAnnualDividends}
+                onRefresh={() => setRefreshNonce((n) => n + 1)}
+              />
+            </div>
+          ) : (
+            <PersonalPortfolioChartBanner
+              analytics={analytics}
+              loading={analyticsLoading}
+              tickerCount={items.length}
+              ownedCount={summary.ownedCount}
+              fallbackTotalValue={
+                summary.ownedTotal > 0 ? summary.ownedTotal : summary.combinedTotal
+              }
+              estAnnualDividends={summary.estAnnualDividends}
+              onRefresh={() => setRefreshNonce((n) => n + 1)}
+            />
+          ))}
 
         {/* Add Ticker Form */}
         <form
@@ -694,14 +831,46 @@ export function PersonalPortfolioPanel({
             </div>
           </div>
 
-          <Input
-            type="text"
-            value={noteInput}
-            onChange={(e) => setNoteInput(e.target.value)}
-            placeholder="Optional personal note (e.g., Buy on 7th in TFSA, wait for dip, add $500 next month...)"
-            className="h-8 text-xs"
-            data-testid="input-portfolio-note"
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              type="text"
+              value={noteInput}
+              onChange={(e) => setNoteInput(e.target.value)}
+              placeholder="Optional personal note (e.g., Buy on 7th in TFSA, wait for dip, add $500 next month...)"
+              className="h-8 text-xs flex-1 min-w-[200px]"
+              data-testid="input-portfolio-note"
+            />
+            {isSplitMode && (
+              <div className="inline-flex items-center gap-1.5 shrink-0">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={/\bpierre\b/i.test(noteInput) ? "default" : "outline"}
+                  onClick={() => setNoteInput("Pierre")}
+                  className={`h-8 px-2.5 text-xs font-semibold ${
+                    /\bpierre\b/i.test(noteInput)
+                      ? "bg-sky-600 hover:bg-sky-700 text-white border-0"
+                      : "border-sky-500/40 text-sky-700 dark:text-sky-300"
+                  }`}
+                >
+                  Pierre
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={/\bflora\b/i.test(noteInput) ? "default" : "outline"}
+                  onClick={() => setNoteInput("Flora")}
+                  className={`h-8 px-2.5 text-xs font-semibold ${
+                    /\bflora\b/i.test(noteInput)
+                      ? "bg-rose-600 hover:bg-rose-700 text-white border-0"
+                      : "border-rose-500/40 text-rose-700 dark:text-rose-300"
+                  }`}
+                >
+                  Flora
+                </Button>
+              </div>
+            )}
+          </div>
         </form>
 
         {/* Portfolio Summary Totals */}
@@ -799,12 +968,12 @@ export function PersonalPortfolioPanel({
               : "No tickers match this filter. Switch to All or add a new ticker above."}
           </div>
         ) : (
-          <div className="space-y-2.5">
-            {visibleItems.map((it) => {
+          (() => {
+            const renderItemCard = (it: PersonalPortfolioItem) => {
               const live = stocks.find(
                 (s) => s.symbol === it.symbol || s.shortTicker === it.shortTicker
               );
-              const liveQuote = analytics?.quotes?.[it.symbol.toUpperCase()];
+              const liveQuote = liveQuotesMap[it.symbol.toUpperCase()];
               const price = liveQuote?.price ?? live?.price ?? it.lastPrice ?? null;
               const dayPct =
                 liveQuote?.changesPercentage ?? live?.changesPercentage ?? null;
@@ -984,8 +1153,109 @@ export function PersonalPortfolioPanel({
                   </div>
                 </div>
               );
-            })}
-          </div>
+            };
+
+            if (!isSplitMode) {
+              return <div className="space-y-2.5">{visibleItems.map(renderItemCard)}</div>;
+            }
+
+            const visiblePierre = visibleItems.filter((it) =>
+              /\bpierre\b/i.test(it.note || "")
+            );
+            const visibleFlora = visibleItems.filter(
+              (it) => !/\bpierre\b/i.test(it.note || "") && /\bflora\b/i.test(it.note || "")
+            );
+            const visibleOther = visibleItems.filter(
+              (it) => !/\bpierre\b/i.test(it.note || "") && !/\bflora\b/i.test(it.note || "")
+            );
+
+            return (
+              <div className="space-y-5" data-testid="split-portfolio-sections">
+                {/* Pierre Portfolio Section */}
+                <div
+                  className="rounded-xl border border-sky-500/35 bg-sky-500/[0.03] p-3 space-y-2.5"
+                  data-testid="section-portfolio-pierre"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-sky-500/20">
+                    <div className="flex items-center gap-2">
+                      <span className="inline-block w-2.5 h-2.5 rounded-full bg-sky-500" />
+                      <h3 className="text-sm font-bold text-foreground">
+                        Pierre Portfolio ({visiblePierre.length})
+                      </h3>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3 text-xs num">
+                      <span>
+                        Total:{" "}
+                        <strong className="text-foreground">
+                          {formatCAD(pierreStats.combinedTotal, 0)}
+                        </strong>
+                      </span>
+                      <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                        Est. Div: {formatCAD(pierreStats.estAnnualDividends, 0)}/yr (
+                        {formatCAD(pierreStats.estMonthlyDividends, 0)}/mo)
+                      </span>
+                    </div>
+                  </div>
+                  {visiblePierre.length === 0 ? (
+                    <div className="text-xs text-muted-foreground py-3 text-center">
+                      No Pierre tickers match this filter.
+                    </div>
+                  ) : (
+                    <div className="space-y-2">{visiblePierre.map(renderItemCard)}</div>
+                  )}
+                </div>
+
+                {/* Flora Portfolio Section */}
+                <div
+                  className="rounded-xl border border-rose-500/35 bg-rose-500/[0.03] p-3 space-y-2.5"
+                  data-testid="section-portfolio-flora"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-rose-500/20">
+                    <div className="flex items-center gap-2">
+                      <span className="inline-block w-2.5 h-2.5 rounded-full bg-rose-500" />
+                      <h3 className="text-sm font-bold text-foreground">
+                        Flora Portfolio ({visibleFlora.length})
+                      </h3>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3 text-xs num">
+                      <span>
+                        Total:{" "}
+                        <strong className="text-foreground">
+                          {formatCAD(floraStats.combinedTotal, 0)}
+                        </strong>
+                      </span>
+                      <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                        Est. Div: {formatCAD(floraStats.estAnnualDividends, 0)}/yr (
+                        {formatCAD(floraStats.estMonthlyDividends, 0)}/mo)
+                      </span>
+                    </div>
+                  </div>
+                  {visibleFlora.length === 0 ? (
+                    <div className="text-xs text-muted-foreground py-3 text-center">
+                      No Flora tickers match this filter.
+                    </div>
+                  ) : (
+                    <div className="space-y-2">{visibleFlora.map(renderItemCard)}</div>
+                  )}
+                </div>
+
+                {/* Unassigned tickers (if any) */}
+                {visibleOther.length > 0 && (
+                  <div className="rounded-xl border border-border bg-muted/20 p-3 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2 pb-2 border-b">
+                      <h3 className="text-sm font-bold text-muted-foreground">
+                        Other / Unassigned ({visibleOther.length})
+                      </h3>
+                      <span className="text-[11px] text-muted-foreground">
+                        Type Pierre or Flora in the note box to move into a portfolio above
+                      </span>
+                    </div>
+                    <div className="space-y-2">{visibleOther.map(renderItemCard)}</div>
+                  </div>
+                )}
+              </div>
+            );
+          })()
         )}
       </CardContent>
     </Card>

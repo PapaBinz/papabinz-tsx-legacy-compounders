@@ -70,6 +70,9 @@ interface PersonalPortfolioChartBannerProps {
   tickerCount: number;
   ownedCount: number;
   fallbackTotalValue: number;
+  estAnnualDividends?: number;
+  title?: string;
+  accent?: "fuchsia" | "blue" | "rose";
   onRefresh: () => void;
 }
 
@@ -121,9 +124,30 @@ export function PersonalPortfolioChartBanner({
   tickerCount,
   ownedCount,
   fallbackTotalValue,
+  estAnnualDividends,
+  title,
+  accent = "fuchsia",
   onRefresh,
 }: PersonalPortfolioChartBannerProps) {
   const [range, setRange] = useState<PortfolioRangeKey>("3M");
+
+  const accentStyles = {
+    fuchsia: {
+      card: "border-fuchsia-500/35 bg-gradient-to-br from-background via-card to-fuchsia-500/[0.04]",
+      icon: "text-fuchsia-600 dark:text-fuchsia-400",
+      pill: "bg-fuchsia-600 text-white",
+    },
+    blue: {
+      card: "border-sky-500/40 bg-gradient-to-br from-background via-card to-sky-500/[0.05]",
+      icon: "text-sky-600 dark:text-sky-400",
+      pill: "bg-sky-600 text-white",
+    },
+    rose: {
+      card: "border-rose-500/40 bg-gradient-to-br from-background via-card to-rose-500/[0.05]",
+      icon: "text-rose-600 dark:text-rose-400",
+      pill: "bg-rose-600 text-white",
+    },
+  }[accent];
 
   const chartData = useMemo(() => {
     if (!analytics) return [];
@@ -164,23 +188,24 @@ export function PersonalPortfolioChartBanner({
   const todayIsUp = todayChangeCad >= 0;
   const chartIsUp = periodStats.isUp;
   const strokeColor = chartIsUp ? "#059669" : "#e11d48";
-  const gradientId = chartIsUp ? "portfolioAreaUp" : "portfolioAreaDown";
+  const safeSlug = (title || accent).toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  const gradientId = `${chartIsUp ? "portfolioAreaUp" : "portfolioAreaDown"}-${safeSlug}`;
 
   const breadth = analytics?.breadth ?? { up: 0, down: 0, flat: 0, total: 0 };
   const upPct = breadth.total > 0 ? (breadth.up / breadth.total) * 100 : 50;
 
   return (
     <div
-      className="rounded-xl border border-fuchsia-500/30 bg-gradient-to-br from-background via-card to-fuchsia-500/[0.04] p-4 shadow-sm"
-      data-testid="personal-portfolio-live-banner"
+      className={`rounded-xl border p-4 shadow-sm ${accentStyles.card}`}
+      data-testid={`personal-portfolio-live-banner-${safeSlug}`}
     >
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
         {/* Left: Live Portfolio Value, Daily Gain/Loss, Ranges & Breadth */}
         <div className="lg:col-span-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              <Activity className="w-3.5 h-3.5 text-fuchsia-600 dark:text-fuchsia-400" />
-              <span>PERSONAL PORTFOLIO · LIVE CAD</span>
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-foreground">
+              <Activity className={`w-3.5 h-3.5 ${accentStyles.icon}`} />
+              <span>{title ? `${title} · LIVE CAD` : "PERSONAL PORTFOLIO · LIVE CAD"}</span>
             </div>
             <div className="flex items-center gap-1.5">
               <Badge
@@ -214,10 +239,17 @@ export function PersonalPortfolioChartBanner({
           </div>
 
           <div>
-            <div className="text-xs text-muted-foreground">
-              {ownedCount > 0
-                ? `Owned Portfolio Value (${ownedCount} Holdings)`
-                : `Tracked Portfolio Value (${tickerCount} Tickers)`}
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+              <span>
+                {ownedCount > 0
+                  ? `Owned Portfolio Value (${ownedCount} Holdings)`
+                  : `Tracked Portfolio Value (${tickerCount} Tickers)`}
+              </span>
+              {estAnnualDividends !== undefined && estAnnualDividends > 0 && (
+                <span className="num font-semibold text-emerald-600 dark:text-emerald-400">
+                  Est. Div: {formatExactCad(estAnnualDividends, 0)}/yr ({formatExactCad(estAnnualDividends / 12, 0)}/mo)
+                </span>
+              )}
             </div>
             <div className="flex flex-wrap items-baseline gap-2.5 mt-0.5">
               <span
