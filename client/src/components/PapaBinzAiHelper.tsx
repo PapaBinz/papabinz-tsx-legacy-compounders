@@ -10,9 +10,9 @@ import { Badge } from "@/components/ui/badge";
 import { ExternalLink, Send, X, Sparkles, Loader2 } from "lucide-react";
 
 /**
- * Animated Waving Old Man SVG Avatar (PapaBinZ AI)
+ * Sculpted 3D-Style Animated Waving Old Man SVG Avatar (PapaBinZ AI)
  */
-export function WavingOldManSvg({ className = "w-11 h-11" }: { className?: string }) {
+export function WavingOldManSvg({ className = "w-12 h-12" }: { className?: string }) {
   return (
     <svg
       viewBox="0 0 64 64"
@@ -21,138 +21,202 @@ export function WavingOldManSvg({ className = "w-11 h-11" }: { className?: strin
       className={className}
       aria-hidden="true"
     >
-      {/* Subtle motion lines near waving hand */}
+      <defs>
+        {/* 3D Skin Gradient */}
+        <radialGradient id="pb3dSkin" cx="38%" cy="32%" r="68%">
+          <stop offset="0%" stopColor="#ffedd5" />
+          <stop offset="55%" stopColor="#fdba74" />
+          <stop offset="100%" stopColor="#ea580c" stopOpacity="0.85" />
+        </radialGradient>
+        {/* 3D Beard / Hair Gradient */}
+        <radialGradient id="pb3dBeard" cx="35%" cy="28%" r="72%">
+          <stop offset="0%" stopColor="#ffffff" />
+          <stop offset="65%" stopColor="#e2e8f0" />
+          <stop offset="100%" stopColor="#94a3b8" />
+        </radialGradient>
+        {/* 3D Navy Sweater Gradient */}
+        <radialGradient id="pb3dSweater" cx="32%" cy="22%" r="75%">
+          <stop offset="0%" stopColor="#3b82f6" />
+          <stop offset="55%" stopColor="#1d4ed8" />
+          <stop offset="100%" stopColor="#172554" />
+        </radialGradient>
+        {/* 3D Red Bow Tie Gradient */}
+        <linearGradient id="pb3dBow" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#fca5a5" />
+          <stop offset="45%" stopColor="#ef4444" />
+          <stop offset="100%" stopColor="#991b1b" />
+        </linearGradient>
+        {/* 3D Glasses Lens Reflection */}
+        <linearGradient id="pb3dLens" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.8" />
+          <stop offset="50%" stopColor="#bae6fd" stopOpacity="0.3" />
+          <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.15" />
+        </linearGradient>
+        {/* Soft 3D Drop Shadow Filter */}
+        <filter id="pb3dShadow" x="-15%" y="-15%" width="130%" height="135%">
+          <feDropShadow dx="0" dy="2" stdDeviation="1.8" floodColor="#0f172a" floodOpacity="0.45" />
+        </filter>
+      </defs>
+
+      {/* Motion sparkles near waving hand */}
       <path
-        d="M55 15 C57 17, 58 19, 58 22"
+        d="M54.5 14.5 C56.8 16.5, 58 19, 58 22"
         stroke="#fef08a"
-        strokeWidth="2"
+        strokeWidth="2.1"
         strokeLinecap="round"
       />
       <path
-        d="M59 12 C61 15, 62 18, 62 21"
+        d="M58.8 11.5 C61.2 14.5, 62.2 17.8, 62.2 21"
         stroke="#fde047"
         strokeWidth="1.6"
         strokeLinecap="round"
-        opacity="0.85"
+        opacity="0.88"
       />
 
-      {/* Torso / Sweater */}
-      <path
-        d="M14 58 C14 47, 21 43, 30 43 C39 43, 46 47, 46 58 Z"
-        fill="#1e3a8a"
-      />
-      {/* White shirt collar & red bow tie */}
-      <path d="M25 43 L30 49 L35 43 Z" fill="#f8fafc" />
-      <path d="M26 48 L30 46.5 L26 45 Z" fill="#ef4444" />
-      <path d="M34 48 L30 46.5 L34 45 Z" fill="#ef4444" />
-      <circle cx="30" cy="46.5" r="1.4" fill="#fca5a5" />
-
-      {/* Waving Right Arm & Hand */}
-      <g className="papabinz-waving-arm">
+      <g filter="url(#pb3dShadow)">
+        {/* 3D Torso / Sweater */}
         <path
-          d="M44 48 C49 42, 51 35, 51 27"
-          stroke="#1e3a8a"
-          strokeWidth="6.5"
-          strokeLinecap="round"
+          d="M13 59 C13 46.5, 20.5 42, 30 42 C39.5 42, 47 46.5, 47 59 Z"
+          fill="url(#pb3dSweater)"
         />
-        {/* Hand */}
-        <circle cx="51" cy="24" r="4.5" fill="#fed7aa" />
-        {/* Friendly fingers */}
-        <path
-          d="M48.5 21 L47.5 18 M50.5 20 L50.5 17 M52.8 20.5 L53.5 17.8"
-          stroke="#fed7aa"
-          strokeWidth="2"
-          strokeLinecap="round"
-        />
-      </g>
+        {/* Subtle 3D chest highlight */}
+        <ellipse cx="26" cy="51" rx="7" ry="4" fill="#60a5fa" opacity="0.25" />
 
-      {/* Head with gentle bob */}
-      <g className="papabinz-head-bob">
-        {/* Ears */}
-        <circle cx="17.5" cy="29" r="3" fill="#fdba74" />
-        <circle cx="42.5" cy="29" r="3" fill="#fdba74" />
+        {/* Collar & 3D Red Bow Tie */}
+        <path d="M24.5 42.5 L30 49.5 L35.5 42.5 Z" fill="#f8fafc" />
+        <path d="M25 48.8 L30 46.8 L25 44.8 Z" fill="url(#pb3dBow)" />
+        <path d="M35 48.8 L30 46.8 L35 44.8 Z" fill="url(#pb3dBow)" />
+        <circle cx="30" cy="46.8" r="1.7" fill="#dc2626" />
+        <circle cx="29.5" cy="46.3" r="0.6" fill="#fecaca" />
 
-        {/* Side tufts of white hair */}
-        <circle cx="17" cy="24" r="4.2" fill="#f1f5f9" />
-        <circle cx="43" cy="24" r="4.2" fill="#f1f5f9" />
-        <path
-          d="M20 17 C24 13, 36 13, 40 17"
-          stroke="#e2e8f0"
-          strokeWidth="3.5"
-          strokeLinecap="round"
-        />
+        {/* 3D Waving Right Arm & Hand */}
+        <g className="papabinz-waving-arm">
+          <path
+            d="M44 48 C49.2 42, 51.5 34.8, 51.5 26.5"
+            stroke="url(#pb3dSweater)"
+            strokeWidth="7"
+            strokeLinecap="round"
+          />
+          {/* White cuff */}
+          <path
+            d="M49.2 29.2 L53.6 28.5"
+            stroke="#f8fafc"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+          />
+          {/* 3D Hand */}
+          <circle cx="51.2" cy="23.5" r="4.8" fill="url(#pb3dSkin)" />
+          <ellipse cx="49.8" cy="22" rx="1.6" ry="1.1" fill="#fff7ed" opacity="0.65" />
+          {/* Friendly fingers */}
+          <path
+            d="M48.5 20.2 L47.2 17.2 M50.8 19.2 L50.8 16.2 M53.2 19.8 L54.2 17"
+            stroke="#fdba74"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+          />
+        </g>
 
-        {/* Face */}
-        <ellipse cx="30" cy="28" rx="12.5" ry="13.5" fill="#fed7aa" />
+        {/* 3D Head with gentle bob */}
+        <g className="papabinz-head-bob">
+          {/* 3D Ears */}
+          <circle cx="17" cy="29" r="3.4" fill="url(#pb3dSkin)" />
+          <circle cx="43" cy="29" r="3.4" fill="url(#pb3dSkin)" />
 
-        {/* Rosy cheeks */}
-        <circle cx="22.5" cy="31" r="2" fill="#fb7185" opacity="0.45" />
-        <circle cx="37.5" cy="31" r="2" fill="#fb7185" opacity="0.45" />
+          {/* 3D Side Tufts of White Hair */}
+          <circle cx="16.8" cy="23.5" r="4.5" fill="url(#pb3dBeard)" />
+          <circle cx="43.2" cy="23.5" r="4.5" fill="url(#pb3dBeard)" />
+          <path
+            d="M19.5 16.5 C24 12, 36 12, 40.5 16.5"
+            stroke="url(#pb3dBeard)"
+            strokeWidth="4"
+            strokeLinecap="round"
+          />
 
-        {/* White fluffy beard */}
-        <path
-          d="M18.5 31 C18.5 41, 24 45.5, 30 45.5 C36 45.5, 41.5 41, 41.5 31 C39 34, 35 35, 30 35 C25 35, 21 34, 18.5 31 Z"
-          fill="#f8fafc"
-        />
-        {/* Mustache */}
-        <path
-          d="M23 34 C25.5 31.8, 28.5 32.5, 30 34 C31.5 32.5, 34.5 31.8, 37 34 C35 35.8, 32 36, 30 34.8 C28 36, 25 35.8, 23 34 Z"
-          fill="#ffffff"
-        />
-        {/* Warm smile */}
-        <path
-          d="M27.2 36.8 Q30 39.2 32.8 36.8"
-          stroke="#9a3412"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-          fill="none"
-        />
+          {/* 3D Sculpted Head / Face */}
+          <ellipse cx="30" cy="27.5" rx="12.8" ry="13.8" fill="url(#pb3dSkin)" />
+          {/* Forehead 3D specular gloss */}
+          <ellipse cx="26.5" cy="19.5" rx="5.2" ry="2.6" fill="#ffffff" opacity="0.38" />
 
-        {/* Glasses */}
-        <circle
-          cx="25"
-          cy="27"
-          r="3.8"
-          fill="#ffffff"
-          fillOpacity="0.45"
-          stroke="#334155"
-          strokeWidth="1.5"
-        />
-        <circle
-          cx="35"
-          cy="27"
-          r="3.8"
-          fill="#ffffff"
-          fillOpacity="0.45"
-          stroke="#334155"
-          strokeWidth="1.5"
-        />
-        <line x1="28.8" y1="27" x2="31.2" y2="27" stroke="#334155" strokeWidth="1.5" />
+          {/* Rosy 3D cheeks */}
+          <circle cx="22.2" cy="30.8" r="2.5" fill="#fb7185" opacity="0.45" />
+          <circle cx="37.8" cy="30.8" r="2.5" fill="#fb7185" opacity="0.45" />
 
-        {/* Eyes */}
-        <circle cx="25" cy="27" r="1.4" fill="#0f172a" />
-        <circle cx="35" cy="27" r="1.4" fill="#0f172a" />
+          {/* 3D Fluffy White Beard */}
+          <path
+            d="M18 30.8 C18 41.5, 23.8 46.2, 30 46.2 C36.2 46.2, 42 41.5, 42 30.8 C39.2 34, 35 35.2, 30 35.2 C25 35.2, 20.8 34, 18 30.8 Z"
+            fill="url(#pb3dBeard)"
+          />
+          {/* Beard 3D highlight */}
+          <ellipse cx="27.5" cy="40.5" rx="4.5" ry="2.2" fill="#ffffff" opacity="0.6" />
 
-        {/* Friendly white eyebrows */}
-        <path
-          d="M21.5 22 Q25 20.5 28 22"
-          stroke="#f8fafc"
-          strokeWidth="2"
-          strokeLinecap="round"
-        />
-        <path
-          d="M32 22 Q35 20.5 38.5 22"
-          stroke="#f8fafc"
-          strokeWidth="2"
-          strokeLinecap="round"
-        />
+          {/* 3D Mustache */}
+          <path
+            d="M22.5 34 C25.2 31.4, 28.4 32.2, 30 34 C31.6 32.2, 34.8 31.4, 37.5 34 C35.2 36, 32 36.2, 30 34.8 C28 36.2, 24.8 36, 22.5 34 Z"
+            fill="#ffffff"
+          />
+
+          {/* 3D Nose */}
+          <ellipse cx="30" cy="30.2" rx="2.3" ry="1.8" fill="#fb923c" />
+          <ellipse cx="29.3" cy="29.6" rx="0.9" ry="0.6" fill="#ffedd5" opacity="0.8" />
+
+          {/* Warm Smile */}
+          <path
+            d="M27.2 37 Q30 39.6 32.8 37"
+            stroke="#9a3412"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+            fill="none"
+          />
+
+          {/* 3D Glasses with Lens Glint */}
+          <circle
+            cx="24.8"
+            cy="26.5"
+            r="4.1"
+            fill="url(#pb3dLens)"
+            stroke="#1e293b"
+            strokeWidth="1.6"
+          />
+          <circle
+            cx="35.2"
+            cy="26.5"
+            r="4.1"
+            fill="url(#pb3dLens)"
+            stroke="#1e293b"
+            strokeWidth="1.6"
+          />
+          <line x1="28.9" y1="26.5" x2="31.1" y2="26.5" stroke="#1e293b" strokeWidth="1.6" />
+          {/* Specular glints on lenses */}
+          <path d="M22.6 24.6 L24.2 23.6" stroke="#ffffff" strokeWidth="1.2" strokeLinecap="round" opacity="0.85" />
+          <path d="M33 24.6 L34.6 23.6" stroke="#ffffff" strokeWidth="1.2" strokeLinecap="round" opacity="0.85" />
+
+          {/* Sparkling Eyes */}
+          <circle cx="24.8" cy="26.8" r="1.5" fill="#0f172a" />
+          <circle cx="24.3" cy="26.2" r="0.5" fill="#ffffff" />
+          <circle cx="35.2" cy="26.8" r="1.5" fill="#0f172a" />
+          <circle cx="34.7" cy="26.2" r="0.5" fill="#ffffff" />
+
+          {/* Friendly 3D White Eyebrows */}
+          <path
+            d="M21 21.4 Q24.8 19.6 28.2 21.4"
+            stroke="#ffffff"
+            strokeWidth="2.3"
+            strokeLinecap="round"
+          />
+          <path
+            d="M31.8 21.4 Q35.2 19.6 39 21.4"
+            stroke="#ffffff"
+            strokeWidth="2.3"
+            strokeLinecap="round"
+          />
+        </g>
       </g>
     </svg>
   );
 }
 
 /**
- * Prominent Red Flashing Waving Old Man "PapaBinZ AI" Button
+ * Prominent 3D Red Flashing Waving Old Man "PapaBinZ AI" Button with Welcome Tooltip
  */
 export function PapaBinzAiButton({
   onClick,
@@ -161,29 +225,53 @@ export function PapaBinzAiButton({
   onClick: () => void;
   isOpen: boolean;
 }) {
+  const [showWelcome, setShowWelcome] = useState(true);
+
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      title="Ask PapaBinZ AI about TSX stocks, your portfolio, finance, or any topic (100% Free)"
-      aria-label="Open PapaBinZ AI Helper"
-      data-testid="btn-papabinz-ai"
-      className={`group relative inline-flex items-center gap-2 pl-2 pr-3.5 py-1 rounded-full btn-papabinz-red-flash text-white border-2 border-white/90 cursor-pointer shrink-0 transition-transform hover:scale-105 active:scale-95 ${
-        isOpen ? "ring-4 ring-offset-2 ring-red-400 scale-105" : ""
-      }`}
-    >
-      <div className="relative flex items-center justify-center w-11 h-11 rounded-full bg-white/15 border border-white/30 overflow-visible">
-        <WavingOldManSvg className="w-11 h-11 drop-shadow" />
-      </div>
-      <div className="flex flex-col items-start text-left leading-tight">
-        <span className="text-xs sm:text-sm font-extrabold tracking-tight drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">
-          PapaBinZ AI
-        </span>
-        <span className="text-[10px] font-bold text-yellow-200 tracking-wide uppercase">
-          Free · Ask Me
-        </span>
-      </div>
-    </button>
+    <div className="relative inline-flex items-center group">
+      {/* Welcome Speech-Bubble Tooltip (visible on arrival until clicked/dismissed, and on hover) */}
+      {!isOpen && (
+        <div
+          className={`pointer-events-none absolute -top-11 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap rounded-xl border border-red-400/50 bg-slate-900 text-white px-3 py-1.5 text-[11px] font-semibold shadow-xl transition-all duration-200 ${
+            showWelcome
+              ? "opacity-100 translate-y-0"
+              : "opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0"
+          }`}
+          data-testid="papabinz-ai-welcome-tooltip"
+        >
+          <span>Hi, I am PapaBinZ AI — Click to ask me anything for free</span>
+          {/* Speech bubble arrow */}
+          <span className="absolute left-1/2 -translate-x-1/2 -bottom-1.5 w-3 h-3 rotate-45 bg-slate-900 border-r border-b border-red-400/50" />
+        </div>
+      )}
+
+      <button
+        type="button"
+        onClick={() => {
+          setShowWelcome(false);
+          onClick();
+        }}
+        title="Ask PapaBinZ AI about TSX stocks, your portfolio, finance, or any topic (100% Free)"
+        aria-label="Open PapaBinZ AI Helper"
+        data-testid="btn-papabinz-ai"
+        className={`relative inline-flex items-center gap-2 pl-1.5 pr-4 py-1 rounded-full btn-papabinz-red-flash text-white border-2 border-white/95 cursor-pointer shrink-0 transition-transform hover:scale-105 active:scale-95 shadow-[inset_0_2px_4px_rgba(255,255,255,0.45),inset_0_-3px_6px_rgba(127,29,29,0.7)] ${
+          isOpen ? "ring-4 ring-offset-2 ring-red-400 scale-105" : ""
+        }`}
+      >
+        {/* 3D Glossy Medallion Frame for Waving Old Man */}
+        <div className="relative flex items-center justify-center w-12 h-12 rounded-full bg-gradient-to-br from-white/35 via-red-400/20 to-red-950/60 border border-white/50 shadow-[inset_0_2px_5px_rgba(255,255,255,0.6),0_3px_8px_rgba(0,0,0,0.4)] overflow-visible">
+          <WavingOldManSvg className="w-12 h-12" />
+        </div>
+        <div className="flex flex-col items-start text-left leading-tight">
+          <span className="text-xs sm:text-sm font-extrabold tracking-tight drop-shadow-[0_2px_3px_rgba(0,0,0,0.65)]">
+            PapaBinZ AI
+          </span>
+          <span className="text-[10px] font-bold text-yellow-200 tracking-wide uppercase drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]">
+            3D · Free Helper
+          </span>
+        </div>
+      </button>
+    </div>
   );
 }
 
