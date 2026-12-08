@@ -8,7 +8,7 @@ import { loadPersonalPortfolio } from "@/components/PersonalPortfolioPanel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { ExternalLink, Send, X, Sparkles, Loader2 } from "lucide-react";
+import { ExternalLink, Send, X, Sparkles, Loader2, Minus, Maximize2, Move } from "lucide-react";
 
 /**
  * Custom PapaBinZ Portrait Avatar with Animated 3D Waving Hand
@@ -236,12 +236,75 @@ export function PapaBinzAiChatModal({
   const [input, setInput] = useState("");
   const [thinking, setThinking] = useState(false);
   const endRef = useRef<HTMLDivElement | null>(null);
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef<{ dx: number; dy: number; id: number } | null>(null);
+  const POS_KEY = "papabinz_ai_box_pos_v1";
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(() => {
+    try {
+      const raw = localStorage.getItem(POS_KEY);
+      if (!raw) return null;
+      const p = JSON.parse(raw);
+      return typeof p?.x === "number" && typeof p?.y === "number" ? p : null;
+    } catch {
+      return null;
+    }
+  });
+  const [minimized, setMinimized] = useState(false);
+
+  const clampPos = (x: number, y: number) => {
+    const el = boxRef.current;
+    const w = el?.offsetWidth ?? 320;
+    const h = el?.offsetHeight ?? 80;
+    const maxX = Math.max(4, window.innerWidth - w - 4);
+    const maxY = Math.max(4, window.innerHeight - Math.min(h, 72) - 4);
+    return { x: Math.min(Math.max(4, x), maxX), y: Math.min(Math.max(4, y), maxY) };
+  };
+
+  const onDragStart = (e: React.PointerEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest("button")) return;
+    const el = boxRef.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    dragRef.current = { dx: e.clientX - r.left, dy: e.clientY - r.top, id: e.pointerId };
+    (e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId);
+    e.preventDefault();
+  };
+  const onDragMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = dragRef.current;
+    if (!d || d.id !== e.pointerId) return;
+    setPos(clampPos(e.clientX - d.dx, e.clientY - d.dy));
+  };
+  const onDragEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragRef.current) return;
+    dragRef.current = null;
+    try {
+      (e.currentTarget as HTMLDivElement).releasePointerCapture(e.pointerId);
+    } catch { /* ignore */ }
+  };
+
+  // Save position privately in this browser
+  useEffect(() => {
+    try {
+      if (pos) localStorage.setItem(POS_KEY, JSON.stringify(pos));
+      else localStorage.removeItem(POS_KEY);
+    } catch { /* ignore */ }
+  }, [pos]);
+
+  // Keep the box on screen when the window is resized or the box changes size
+  useEffect(() => {
+    if (!open) return;
+    const fix = () => setPos((p) => (p ? clampPos(p.x, p.y) : p));
+    fix();
+    window.addEventListener("resize", fix);
+    return () => window.removeEventListener("resize", fix);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, minimized]);
 
   useEffect(() => {
-    if (open) {
+    if (open && !minimized) {
       endRef.current?.scrollIntoView({ behavior: "smooth" });
     }
-  }, [messages, open]);
+  }, [messages, open, minimized]);
 
   if (!open) return null;
 
@@ -554,24 +617,60 @@ export function PapaBinzAiChatModal({
 
   return (
     <div
-      className="fixed bottom-4 right-4 z-50 w-[min(430px,calc(100vw-24px))] rounded-2xl border-2 border-red-500/50 bg-card text-card-foreground shadow-2xl flex flex-col overflow-hidden"
-      style={{ maxHeight: "min(620px, calc(100vh - 96px))" }}
+      ref={boxRef}
+      className={`fixed z-50 rounded-2xl border-2 border-red-500/50 bg-card text-card-foreground shadow-2xl flex flex-col overflow-hidden ${
+        pos ? "" : "bottom-4 right-4"
+      } ${minimized ? "w-auto" : "w-[min(430px,calc(100vw-24px))]"}`}
+      style={{
+        maxHeight: "min(620px, calc(100vh - 96px))",
+        ...(pos ? { left: pos.x, top: pos.y } : {}),
+      }}
       data-testid="papabinz-ai-modal"
     >
-      {/* Minimal header: face + waving hand only */}
-      <div className="flex items-center justify-between px-2.5 pt-2.5 pb-1">
-        <WavingOldManSvg className="w-11 h-11" />
-        <button
-          type="button"
-          onClick={onClose}
-          className="h-7 w-7 inline-flex items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-          aria-label="Close PapaBinZ AI"
-          data-testid="btn-close-papabinz-ai"
-        >
-          <X className="w-4 h-4" />
-        </button>
+      {/* Header: drag anywhere here to move the box */}
+      <div
+        className="flex items-center justify-between gap-2 px-2.5 pt-2.5 pb-1 cursor-move select-none"
+        style={{ touchAction: "none" }}
+        onPointerDown={onDragStart}
+        onPointerMove={onDragMove}
+        onPointerUp={onDragEnd}
+        onPointerCancel={onDragEnd}
+        onDoubleClick={() => setPos(null)}
+        title="Drag to move. Double-click to reset position."
+        data-testid="papabinz-ai-drag-handle"
+      >
+        <div className="flex items-center gap-1.5">
+          <WavingOldManSvg className={minimized ? "w-9 h-9" : "w-11 h-11"} />
+          <Move className="w-3.5 h-3.5 text-muted-foreground/70" aria-hidden="true" />
+        </div>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setMinimized((m) => !m)}
+            className={`h-7 w-7 inline-flex items-center justify-center rounded-full text-white transition-colors ${
+              minimized ? "bg-emerald-600 hover:bg-emerald-700" : "bg-amber-500 hover:bg-amber-600"
+            }`}
+            aria-label={minimized ? "Expand PapaBinZ AI" : "Minimize PapaBinZ AI"}
+            title={minimized ? "Expand" : "Minimize"}
+            data-testid="btn-minimize-papabinz-ai"
+          >
+            {minimized ? <Maximize2 className="w-3.5 h-3.5" /> : <Minus className="w-4 h-4" />}
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="h-7 w-7 inline-flex items-center justify-center rounded-full bg-red-600 hover:bg-red-700 text-white transition-colors"
+            aria-label="Close PapaBinZ AI"
+            title="Close"
+            data-testid="btn-close-papabinz-ai"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
       </div>
 
+      {!minimized && (
+      <>
       {/* Messages */}
       {(messages.length > 0 || thinking) && (
       <div className="flex-1 overflow-y-auto p-3 space-y-2.5 text-xs">
@@ -642,6 +741,8 @@ export function PapaBinzAiChatModal({
           <span>Ask</span>
         </Button>
       </form>
+      </>
+      )}
 
     </div>
   );
