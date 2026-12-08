@@ -388,7 +388,7 @@ export function CanadaSearchPanel({ onClose }: CanadaSearchPanelProps) {
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 h-8 px-2.5 rounded-md border text-xs font-semibold hover:bg-muted transition-colors"
                         >
-                          <span>TMX</span>
+                          <span>{/finance\.yahoo\.com/.test(item.tmxUrl) ? "Yahoo" : "TMX"}</span>
                           <ExternalLink className="w-3 h-3" />
                         </a>
                       </div>
