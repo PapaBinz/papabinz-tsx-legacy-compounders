@@ -40,7 +40,7 @@ interface CanadianLiveQuote {
 
 function fmtMoney(v: number, cur?: string): string {
   if (!cur || cur === "CAD") return formatCAD(v, 2);
-  return `${new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v)} ${cur}`;
+  return `${new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: Math.abs(v) < 10 ? 4 : 2 }).format(v)} ${cur}`;
 }
 
 const API_BASE = "__PORT_5000__".startsWith("__") ? "" : "__PORT_5000__";
