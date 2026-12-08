@@ -91,21 +91,15 @@ export function PapaBinzAiButton({
   onClick: () => void;
   isOpen: boolean;
 }) {
-  const [showWelcome, setShowWelcome] = useState(true);
-
   return (
     <div className="relative inline-flex items-center group">
-      {/* Welcome Speech-Bubble Tooltip (visible on arrival until clicked/dismissed, and on hover) */}
+      {/* Hover-only Speech-Bubble Tooltip */}
       {!isOpen && (
         <div
-          className={`pointer-events-none absolute -top-11 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap rounded-xl border border-red-400/50 bg-slate-900 text-white px-3 py-1.5 text-[11px] font-semibold shadow-xl transition-all duration-200 ${
-            showWelcome
-              ? "opacity-100 translate-y-0"
-              : "opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0"
-          }`}
+          className="pointer-events-none absolute -top-11 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap rounded-xl border border-red-400/50 bg-slate-900 text-white px-3 py-1.5 text-[11px] font-semibold shadow-xl transition-all duration-200 opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0"
           data-testid="papabinz-ai-welcome-tooltip"
         >
-          <span>Hi, I am PapaBinZ AI — Click to ask me anything for free</span>
+          <span>Hi, I am PapaBinZ AI !</span>
           {/* Speech bubble arrow */}
           <span className="absolute left-1/2 -translate-x-1/2 -bottom-1.5 w-3 h-3 rotate-45 bg-slate-900 border-r border-b border-red-400/50" />
         </div>
@@ -113,11 +107,7 @@ export function PapaBinzAiButton({
 
       <button
         type="button"
-        onClick={() => {
-          setShowWelcome(false);
-          onClick();
-        }}
-        title="Ask PapaBinZ AI about TSX stocks, your portfolio, finance, or any topic (100% Free)"
+        onClick={onClick}
         aria-label="Open PapaBinZ AI Helper"
         data-testid="btn-papabinz-ai"
         className={`relative inline-flex items-center justify-center w-14 h-14 p-0.5 rounded-full btn-papabinz-red-flash border-2 border-white/95 cursor-pointer shrink-0 transition-transform hover:scale-105 active:scale-95 shadow-[0_4px_14px_rgba(220,38,38,0.45),inset_0_2px_4px_rgba(255,255,255,0.5)] overflow-visible ${
