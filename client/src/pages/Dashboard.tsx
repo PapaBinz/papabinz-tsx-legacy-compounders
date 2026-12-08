@@ -30,6 +30,7 @@ import {
   PersonalPortfolioPanel,
   usePersonalPortfolioCount,
 } from "@/components/PersonalPortfolioPanel";
+import { PapaBinzAiButton, PapaBinzAiChatModal } from "@/components/PapaBinzAiHelper";
 import { RiskBadge, RiskScaleLegend, computeStockRisk } from "@/components/RiskBadge";
 import { StockDetailModal } from "@/components/StockDetailModal";
 import { TopPickTab } from "@/components/TopPickTab";
@@ -115,6 +116,7 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState("top-pick");
   const [quickPanel, setQuickPanel] = useState<QuickPanelType>("none");
+  const [aiHelperOpen, setAiHelperOpen] = useState(false);
   const [portfolioRefreshNonce, setPortfolioRefreshNonce] = useState(0);
   const [marketOpenNow, setMarketOpenNow] = useState<boolean>(() => {
     try {
@@ -616,6 +618,12 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                 />
                 <span>{isRefreshing ? "Refreshing..." : "Refresh Prices"}</span>
               </Button>
+              <div className="ml-auto">
+                <PapaBinzAiButton
+                  onClick={() => setAiHelperOpen((v) => !v)}
+                  isOpen={aiHelperOpen}
+                />
+              </div>
             </div>
             <PersonalPortfolioPanel
               stocks={allSimulatorStocks}
@@ -642,8 +650,9 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
             className="rounded-2xl border border-border/80 bg-gradient-to-b from-card via-card to-muted/20 p-3.5 sm:p-4 shadow-sm space-y-3"
             data-testid="unified-action-bar"
           >
-            {/* Top Row: Personal Investment Portfolio directly above Top Pick + Live TSX 60 Benchmark */}
+            {/* Top Row: Personal Investment Portfolio + PapaBinZ AI Waving Old Man + Live TSX 60 Benchmark */}
             <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-3">
               <Button
                 size="sm"
                 className={`h-10 px-4 text-xs sm:text-sm font-bold gap-2 rounded-xl bg-gradient-to-r from-fuchsia-600 to-purple-600 hover:from-fuchsia-700 hover:to-purple-700 text-white border-0 shadow-md transition-all hover:-translate-y-0.5 ${
@@ -667,6 +676,11 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                   <ChevronDown className="w-4 h-4" />
                 )}
               </Button>
+              <PapaBinzAiButton
+                onClick={() => setAiHelperOpen((v) => !v)}
+                isOpen={aiHelperOpen}
+              />
+              </div>
 
               {data?.benchmark && (
                 <div className="text-xs text-muted-foreground flex items-center gap-2 shrink-0 rounded-full border bg-muted/40 px-3 py-1.5">
@@ -1682,6 +1696,13 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
         onClose={() => setInspectSymbol(null)}
         inBasket={inspectSymbol ? basketSet.has(inspectSymbol) : false}
         onToggleBasket={toggleBasketStock}
+      />
+
+      {/* Free PapaBinZ AI Helper Chat Modal */}
+      <PapaBinzAiChatModal
+        open={aiHelperOpen}
+        onClose={() => setAiHelperOpen(false)}
+        stocks={allSimulatorStocks}
       />
     </div>
   );

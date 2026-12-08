@@ -205,4 +205,56 @@
     animation: multicolorFlash 2.2s ease-in-out infinite;
     text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
   }
+
+  @keyframes papabinzRedFlash {
+    0%, 100% {
+      box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.85), 0 0 16px 2px rgba(220, 38, 38, 0.75);
+      filter: brightness(1);
+    }
+    50% {
+      box-shadow: 0 0 0 8px rgba(239, 68, 68, 0.15), 0 0 24px 6px rgba(239, 68, 68, 0.95);
+      filter: brightness(1.12);
+    }
+  }
+
+  @keyframes papabinzWave {
+    0%, 100% {
+      transform: rotate(0deg);
+    }
+    20% {
+      transform: rotate(-22deg);
+    }
+    40% {
+      transform: rotate(16deg);
+    }
+    60% {
+      transform: rotate(-18deg);
+    }
+    80% {
+      transform: rotate(10deg);
+    }
+  }
+
+  @keyframes papabinzBob {
+    0%, 100% {
+      transform: translateY(0px);
+    }
+    50% {
+      transform: translateY(-2px);
+    }
+  }
+
+  .btn-papabinz-red-flash {
+    background: radial-gradient(circle at 30% 25%, #f87171, #dc2626 60%, #991b1b 100%);
+    animation: papabinzRedFlash 1.5s ease-in-out infinite;
+  }
+
+  .papabinz-waving-arm {
+    transform-origin: 48px 46px;
+    animation: papabinzWave 1.4s ease-in-out infinite;
+  }
+
+  .papabinz-head-bob {
+    animation: papabinzBob 2.4s ease-in-out infinite;
+  }
 }
