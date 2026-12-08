@@ -148,6 +148,47 @@ export async function registerRoutes(
   });
 
   // Live S&P/TSX Composite Index (^TSX) quote + daily chart series
+  // One-time encrypted device transfer (server only ever sees ciphertext; the key stays in the user's code)
+  const transferStore = new Map<string, { blob: string; expiresAt: number; tries: number }>();
+  const TRANSFER_TTL_MS = 15 * 60 * 1000;
+  const cleanTransfers = () => {
+    const now = Date.now();
+    transferStore.forEach((v, k) => {
+      if (v.expiresAt < now) transferStore.delete(k);
+    });
+  };
+  const ID_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  app.post("/api/transfer", (req, res) => {
+    cleanTransfers();
+    const blob = typeof req.body?.blob === "string" ? req.body.blob : "";
+    if (!blob || blob.length > 60000 || !/^[A-Za-z0-9_\-.]+$/.test(blob)) {
+      return res.status(400).json({ message: "Invalid transfer" });
+    }
+    if (transferStore.size > 2000) return res.status(429).json({ message: "Too many transfers, try again later" });
+    let id = "";
+    do {
+      id = Array.from({ length: 4 }, () => ID_ALPHABET[Math.floor(Math.random() * ID_ALPHABET.length)]).join("");
+    } while (transferStore.has(id));
+    transferStore.set(id, { blob, expiresAt: Date.now() + TRANSFER_TTL_MS, tries: 0 });
+    res.json({ id, expiresInMinutes: 15 });
+  });
+  app.get("/api/transfer/:id", (req, res) => {
+    cleanTransfers();
+    const id = String(req.params.id || "").toUpperCase();
+    const item = transferStore.get(id);
+    if (!item) return res.status(404).json({ message: "Code not found or expired" });
+    item.tries += 1;
+    if (item.tries > 5) {
+      transferStore.delete(id);
+      return res.status(404).json({ message: "Code not found or expired" });
+    }
+    res.json({ blob: item.blob });
+  });
+  app.delete("/api/transfer/:id", (req, res) => {
+    transferStore.delete(String(req.params.id || "").toUpperCase());
+    res.json({ ok: true });
+  });
+
   // Live NYSE Composite (^NYA) and NASDAQ Composite (^IXIC)
   app.get("/api/us-index/:which", async (req, res) => {
     try {

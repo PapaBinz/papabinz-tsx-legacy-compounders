@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { Smartphone, Share2, Copy, Check, Download } from "lucide-react";
+import { Smartphone, Share2, Copy, Check, Download, KeyRound, Loader2 } from "lucide-react";
+import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -13,7 +14,9 @@ import {
   applyImport,
   buildTransferLink,
   collectTransferData,
+  createTransferCode,
   discardPendingImport,
+  receiveTransferCode,
   hasPendingImport,
   readPendingImport,
   summarizeTransfer,
@@ -27,9 +30,19 @@ export function SendToIphoneButton() {
   const [link, setLink] = useState("");
   const [qr, setQr] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [code, setCode] = useState<string | null>(null);
+  const [codeBusy, setCodeBusy] = useState(false);
+  const [codeErr, setCodeErr] = useState<string | null>(null);
+  const [recvInput, setRecvInput] = useState("");
+  const [recvBusy, setRecvBusy] = useState(false);
+  const [recvMsg, setRecvMsg] = useState<string | null>(null);
+  const [recvData, setRecvData] = useState<Record<string, string> | null>(null);
+  const isHomeScreenApp =
+    typeof window !== "undefined" &&
+    (((navigator as any).standalone === true) || window.matchMedia?.("(display-mode: standalone)").matches);
   const local = collectTransferData();
   const localSummary = summarizeTransfer(local);
-  const hasData = Object.keys(local).length > 0;
+  const hasData = localSummary.holdings + localSummary.plans > 0;
 
   useEffect(() => {
     if (!open) return;
@@ -55,6 +68,85 @@ export function SendToIphoneButton() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, includeData]);
+
+  const makeCode = async () => {
+    setCodeBusy(true);
+    setCodeErr(null);
+    try {
+      const r = await createTransferCode();
+      setCode(r.code);
+    } catch (e: any) {
+      setCodeErr(e?.message || "Could not create a code.");
+    } finally {
+      setCodeBusy(false);
+    }
+  };
+
+  const receive = async () => {
+    setRecvBusy(true);
+    setRecvMsg(null);
+    setRecvData(null);
+    try {
+      const d = await receiveTransferCode(recvInput);
+      if (Object.keys(d).length === 0) {
+        setRecvMsg("The other device had no portfolio or plans to send.");
+      } else {
+        setRecvData(d);
+      }
+    } catch (e: any) {
+      setRecvMsg(e?.message || "Could not receive.");
+    } finally {
+      setRecvBusy(false);
+    }
+  };
+
+  const receiveSection = (
+    <div className="rounded-md border-2 border-violet-400/60 bg-violet-50/60 dark:bg-violet-950/20 px-3 py-2.5 space-y-2" data-testid="section-receive-code">
+      <div className="text-xs font-semibold flex items-center gap-1.5">
+        <KeyRound className="w-3.5 h-3.5 text-violet-600" /> Receive with a transfer code
+      </div>
+      <div className="flex gap-2">
+        <Input
+          value={recvInput}
+          onChange={(e) => setRecvInput(e.target.value.toUpperCase())}
+          placeholder="ABCD-EFGHJK"
+          autoCapitalize="characters"
+          autoCorrect="off"
+          spellCheck={false}
+          className="h-9 text-sm font-mono tracking-widest uppercase"
+          data-testid="input-transfer-code"
+        />
+        <Button
+          type="button"
+          onClick={receive}
+          disabled={recvBusy || recvInput.replace(/[^A-Za-z0-9]/g, "").length < 10}
+          className="h-9 bg-violet-600 hover:bg-violet-700 text-white border-0 shrink-0"
+          data-testid="btn-receive-code"
+        >
+          {recvBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : "Receive"}
+        </Button>
+      </div>
+      {recvMsg && <div className="text-xs text-rose-600 dark:text-rose-400">{recvMsg}</div>}
+      {recvData && (
+        <div className="space-y-2">
+          <div className="text-xs">
+            {summarizeTransfer(recvData).holdings} holdings and {summarizeTransfer(recvData).plans} saved plans will replace the data on this device.
+          </div>
+          <Button
+            type="button"
+            onClick={() => {
+              applyImport(recvData);
+              window.location.reload();
+            }}
+            className="w-full bg-emerald-600 hover:bg-emerald-700 text-white border-0"
+            data-testid="btn-confirm-code-import"
+          >
+            Import Now
+          </Button>
+        </div>
+      )}
+    </div>
+  );
 
   const canShare = typeof navigator !== "undefined" && typeof (navigator as any).share === "function";
 
@@ -86,7 +178,7 @@ export function SendToIphoneButton() {
       </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-sm" data-testid="dialog-send-to-iphone">
+        <DialogContent className="max-w-sm max-h-[90vh] overflow-y-auto" data-testid="dialog-send-to-iphone">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Smartphone className="w-4 h-4 text-sky-600" /> Send to iPhone
@@ -95,6 +187,8 @@ export function SendToIphoneButton() {
               Point your iPhone Camera at the code, then tap the link that appears.
             </DialogDescription>
           </DialogHeader>
+
+          {isHomeScreenApp && receiveSection}
 
           {hasData && (
             <label className="flex items-start gap-2 rounded-md border bg-muted/30 px-3 py-2 text-xs cursor-pointer">
@@ -152,6 +246,39 @@ export function SendToIphoneButton() {
               {copied ? "Copied" : "Copy Link"}
             </Button>
           </div>
+
+          {hasData && (
+            <div className="rounded-md border-2 border-amber-400/60 bg-amber-50/60 dark:bg-amber-950/20 px-3 py-2.5 space-y-2">
+              <div className="text-xs">
+                <span className="font-semibold">Using the PapaBinZ icon on your iPhone Home Screen?</span>{" "}
+                iPhone keeps that icon separate from Safari, so use a transfer code instead.
+              </div>
+              {code ? (
+                <div className="text-center">
+                  <div className="font-mono text-2xl font-bold tracking-[0.2em] text-amber-700 dark:text-amber-300" data-testid="text-transfer-code">
+                    {code}
+                  </div>
+                  <div className="text-[11px] text-muted-foreground">
+                    On the iPhone icon tap iPhone, type this code and tap Receive. Valid 15 minutes, one use.
+                  </div>
+                </div>
+              ) : (
+                <Button
+                  type="button"
+                  onClick={makeCode}
+                  disabled={codeBusy}
+                  className="w-full gap-1.5 bg-amber-500 hover:bg-amber-600 text-white border-0"
+                  data-testid="btn-create-transfer-code"
+                >
+                  {codeBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <KeyRound className="w-4 h-4" />}
+                  Create Transfer Code
+                </Button>
+              )}
+              {codeErr && <div className="text-xs text-rose-600">{codeErr}</div>}
+            </div>
+          )}
+
+          {!isHomeScreenApp && receiveSection}
 
           <div className="rounded-md border bg-muted/20 px-3 py-2 text-xs space-y-1">
             <div className="font-semibold">Make it an app icon on iPhone</div>
