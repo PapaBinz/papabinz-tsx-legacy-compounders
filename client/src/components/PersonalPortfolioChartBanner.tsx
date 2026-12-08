@@ -17,7 +17,6 @@ import {
   Tooltip,
   ReferenceLine,
 } from "recharts";
-import { formatCAD } from "@/lib/compounding";
 
 export type PortfolioRangeKey = "Day" | "1M" | "3M" | "6M" | "1Y" | "5Y";
 
@@ -98,6 +97,15 @@ function formatAxisDate(iso: string, range: PortfolioRangeKey): string {
     return `${months[m] ?? parts[1]} '${parts[0].slice(-2)}`;
   }
   return `${months[m] ?? parts[1]} ${d}`;
+}
+
+function formatExactCad(val: number, decimals = 2): string {
+  if (!Number.isFinite(val)) return "$0.00";
+  const sign = val < 0 ? "-" : "";
+  return `${sign}$${Math.abs(val).toLocaleString("en-CA", {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  })}`;
 }
 
 function formatCompactCad(val: number): string {
@@ -216,7 +224,7 @@ export function PersonalPortfolioChartBanner({
                 className="num text-2xl sm:text-3xl font-bold tracking-tight text-foreground"
                 data-testid="portfolio-live-total-value"
               >
-                {formatCAD(totalValue, 2)}
+                {formatExactCad(totalValue, 2)}
               </span>
               <span
                 className={`num text-sm font-semibold ${
@@ -227,7 +235,7 @@ export function PersonalPortfolioChartBanner({
                 data-testid="portfolio-live-today-change"
               >
                 {todayChangeCad >= 0 ? "+" : ""}
-                {formatCAD(todayChangeCad, 2)} ({todayChangePct >= 0 ? "+" : ""}
+                {formatExactCad(todayChangeCad, 2)} ({todayChangePct >= 0 ? "+" : ""}
                 {todayChangePct.toFixed(2)}%)
               </span>
             </div>
@@ -239,7 +247,7 @@ export function PersonalPortfolioChartBanner({
               <div className="text-[11px] text-muted-foreground">Day Range</div>
               <div className="num font-semibold text-foreground mt-0.5">
                 {analytics
-                  ? `${formatCAD(analytics.dayLowValue, 0)} – ${formatCAD(analytics.dayHighValue, 0)}`
+                  ? `${formatExactCad(analytics.dayLowValue, 0)} – ${formatExactCad(analytics.dayHighValue, 0)}`
                   : "—"}
               </div>
             </div>
@@ -247,7 +255,7 @@ export function PersonalPortfolioChartBanner({
               <div className="text-[11px] text-muted-foreground">52-Week Range</div>
               <div className="num font-semibold text-foreground mt-0.5">
                 {analytics
-                  ? `${formatCAD(analytics.yearLowValue, 0)} – ${formatCAD(analytics.yearHighValue, 0)}`
+                  ? `${formatExactCad(analytics.yearLowValue, 0)} – ${formatExactCad(analytics.yearHighValue, 0)}`
                   : "—"}
               </div>
             </div>
@@ -308,7 +316,7 @@ export function PersonalPortfolioChartBanner({
                     <TrendingDown className="w-3.5 h-3.5" />
                   )}
                   {periodStats.diff >= 0 ? "+" : ""}
-                  {formatCAD(periodStats.diff, 2)} ({periodStats.pct >= 0 ? "+" : ""}
+                  {formatExactCad(periodStats.diff, 2)} ({periodStats.pct >= 0 ? "+" : ""}
                   {periodStats.pct.toFixed(2)}%)
                 </span>
               ) : (
@@ -407,7 +415,7 @@ export function PersonalPortfolioChartBanner({
                             {pt.date}
                           </div>
                           <div className="num font-bold text-sm text-foreground mt-0.5">
-                            {formatCAD(pt.close, 2)}
+                            {formatExactCad(pt.close, 2)}
                           </div>
                           <div
                             className={`num text-[11px] font-semibold ${
@@ -417,7 +425,7 @@ export function PersonalPortfolioChartBanner({
                             }`}
                           >
                             {diffFromStart >= 0 ? "+" : ""}
-                            {formatCAD(diffFromStart, 2)} ({pctFromStart >= 0 ? "+" : ""}
+                            {formatExactCad(diffFromStart, 2)} ({pctFromStart >= 0 ? "+" : ""}
                             {pctFromStart.toFixed(2)}%) vs start
                           </div>
                         </div>
