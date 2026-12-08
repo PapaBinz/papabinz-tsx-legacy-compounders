@@ -267,8 +267,9 @@ export function PapaBinzAiChatModal({
     try {
       const lower = q.toLowerCase();
       let reply = "";
+      let answeredByLiveAi = false;
 
-      // 1) Private Portfolio Questions (reads strictly from local browser storage)
+      // 1) Private Portfolio Questions (kept strictly in browser localStorage)
       if (
         /\b(my portfolio|portfolio|pierre|flora|my dividend|my holdings|how much do i|my total)\b/i.test(
           q
@@ -322,7 +323,30 @@ export function PapaBinzAiChatModal({
         }
       }
 
-      // 1B) Live Stock Market Today / TSX Summary / Top Gainers & Losers
+      // 1A) Full Conversational AI via Groq backend (with live TSX market context)
+      if (!reply) {
+        try {
+          const aiRes = await fetch(`${API_BASE}/api/ai-chat`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              question: q,
+              history: messages.slice(-6).map((m) => ({ role: m.role, text: m.text })),
+            }),
+          });
+          if (aiRes.ok) {
+            const aiData = await aiRes.json();
+            if (aiData?.ok && typeof aiData.answer === "string" && aiData.answer.trim()) {
+              reply = aiData.answer.trim();
+              answeredByLiveAi = true;
+            }
+          }
+        } catch {
+          // Gracefully fall back to built-in free market helper below
+        }
+      }
+
+      // 1B) Fallback: Live Stock Market Today / TSX Summary / Top Gainers & Losers
       if (
         !reply &&
         /\b(stock market|market today|tsx today|how is the market|market doing|gainers|losers|biggest movers|market summary|sectors today|bourse)\b/i.test(
@@ -526,7 +550,7 @@ export function PapaBinzAiChatModal({
           id: `a_${Date.now()}`,
           role: "assistant",
           text: reply,
-          webQuery: q,
+          webQuery: answeredByLiveAi ? undefined : q,
         },
       ]);
     } finally {

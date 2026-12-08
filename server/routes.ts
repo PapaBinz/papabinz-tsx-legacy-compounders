@@ -307,5 +307,172 @@ export async function registerRoutes(
     }
   });
 
+  // PapaBinZ AI Helper endpoint powered by Groq (with live TSX market context)
+  app.post("/api/ai-chat", async (req, res) => {
+    const question =
+      typeof req.body?.question === "string" ? req.body.question.trim().slice(0, 1500) : "";
+    if (!question) {
+      return res.status(400).json({ ok: false, message: "Question is required" });
+    }
+
+    const groqBaseUrl = process.env.CUSTOM_CRED_API_GROQ_COM_URL?.trim();
+    const groqProxyKey = process.env.CUSTOM_CRED_API_GROQ_COM_PROXY_AUTH_KEY?.trim();
+
+    if (!groqBaseUrl || !groqProxyKey) {
+      return res.json({ ok: false, fallback: true, reason: "ai_provider_not_configured" });
+    }
+
+    try {
+      // Gather live TSX market snapshot from cached financeService
+      const [tsxIdx, universe] = await Promise.all([
+        getTsxIndexOverview("1D").catch(() => null),
+        getUniverseData().catch(() => null),
+      ]);
+
+      const contextLines: string[] = [
+        `Current date/time (UTC): ${new Date().toISOString()}`,
+      ];
+
+      if (tsxIdx && typeof tsxIdx.price === "number") {
+        const chg = typeof tsxIdx.change === "number" ? tsxIdx.change : 0;
+        const pct = typeof tsxIdx.changesPercentage === "number" ? tsxIdx.changesPercentage : 0;
+        contextLines.push(
+          `Live S&P/TSX Composite Index: ${tsxIdx.price.toFixed(2)} (${chg >= 0 ? "+" : ""}${chg.toFixed(2)} pts / ${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%), Day Range: ${tsxIdx.dayLow ?? "N/A"} - ${tsxIdx.dayHigh ?? "N/A"}, 52W Range: ${tsxIdx.yearLow ?? "N/A"} - ${tsxIdx.yearHigh ?? "N/A"}.`
+        );
+      }
+
+      if (universe && Array.isArray(universe.stocks) && universe.stocks.length > 0) {
+        const withMove = universe.stocks.filter((s) => typeof s.changesPercentage === "number");
+        const upCount = withMove.filter((s) => s.changesPercentage > 0.005).length;
+        const downCount = withMove.filter((s) => s.changesPercentage < -0.005).length;
+        const byMove = [...withMove].sort((a, b) => b.changesPercentage - a.changesPercentage);
+        const topGainers = byMove
+          .slice(0, 4)
+          .map((s) => `${s.shortTicker} (${s.changesPercentage >= 0 ? "+" : ""}${s.changesPercentage.toFixed(2)}%, $${s.price.toFixed(2)})`)
+          .join(", ");
+        const topLosers = byMove
+          .slice(-4)
+          .reverse()
+          .map((s) => `${s.shortTicker} (${s.changesPercentage >= 0 ? "+" : ""}${s.changesPercentage.toFixed(2)}%, $${s.price.toFixed(2)})`)
+          .join(", ");
+        const topRanked = [...universe.stocks]
+          .sort((a, b) => b.compositeScore - a.compositeScore)
+          .slice(0, 5)
+          .map(
+            (s) =>
+              `${s.shortTicker} (${s.companyName}, $${s.price.toFixed(2)}, yield ${(s.dividendYield * 100).toFixed(2)}%, score ${s.compositeScore.toFixed(0)}/100)`
+          )
+          .join("; ");
+
+        contextLines.push(
+          `Tracked TSX Dividend Leaders Breadth: ${upCount} Up, ${downCount} Down out of ${withMove.length}.`
+        );
+        contextLines.push(`Top Gainers Today: ${topGainers}`);
+        contextLines.push(`Biggest Pullbacks Today: ${topLosers}`);
+        contextLines.push(`Top 5 PapaBinZ Ranked TSX Compounders: ${topRanked}`);
+      }
+
+      const portfolioContext =
+        typeof req.body?.portfolioContext === "string"
+          ? req.body.portfolioContext.trim().slice(0, 1200)
+          : "";
+      if (portfolioContext) {
+        contextLines.push(`Visitor's Private Browser Portfolio Snapshot:\n${portfolioContext}`);
+      }
+
+      const systemPrompt = [
+        "You are PapaBinZ AI, a friendly, sharp Canadian investing and general-knowledge assistant built into the PapaBinZ TSX Legacy Compounders app (similar to Beevis on Blossom).",
+        "Rules:",
+        "- Reply in the same language the user writes in (English or French).",
+        "- Answer directly, clearly, and concisely using short paragraphs or bullet points.",
+        "- Use the live TSX market snapshot below for current Canadian market, stock, ETF, and dividend questions.",
+        "- Never use the words 'Warren Buffett', 'Buffett', or 'Strong Buy' (use 'PapaBinZ', 'Quality & Value', or 'Strong Value' instead).",
+        "- Include a brief reminder when giving investment context that this is for informational purposes only and not personal financial advice.",
+        "",
+        "LIVE MARKET CONTEXT:",
+        ...contextLines,
+      ].join("\n");
+
+      const rawHistory = Array.isArray(req.body?.history) ? req.body.history : [];
+      const historyMessages = rawHistory
+        .slice(-6)
+        .filter(
+          (m: any) =>
+            m &&
+            (m.role === "user" || m.role === "assistant") &&
+            typeof m.text === "string" &&
+            m.text.trim().length > 0
+        )
+        .map((m: any) => ({
+          role: m.role as "user" | "assistant",
+          content: m.text.trim().slice(0, 1200),
+        }));
+
+      const messages = [
+        { role: "system", content: systemPrompt },
+        ...historyMessages,
+        { role: "user", content: question },
+      ];
+
+      const modelsToTry = [
+        { id: "openai/gpt-oss-120b", isReasoning: true },
+        { id: "openai/gpt-oss-20b", isReasoning: true },
+        { id: "llama-3.3-70b-versatile", isReasoning: false },
+      ];
+
+      const endpoint = `${groqBaseUrl.replace(/\/$/, "")}/openai/v1/chat/completions`;
+      let answer = "";
+      let usedModel = "";
+
+      for (const m of modelsToTry) {
+        try {
+          const payload: Record<string, any> = {
+            model: m.id,
+            messages,
+            max_tokens: m.isReasoning ? 1200 : 700,
+            temperature: 0.4,
+          };
+          if (m.isReasoning) {
+            payload.reasoning_effort = "low";
+          }
+
+          const resp = await fetch(endpoint, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-api-key": groqProxyKey,
+            },
+            body: JSON.stringify(payload),
+            signal: AbortSignal.timeout(25000),
+          });
+
+          if (!resp.ok) {
+            console.warn(`[ai-chat] Groq model ${m.id} returned HTTP ${resp.status}`);
+            continue;
+          }
+
+          const data: any = await resp.json();
+          const content = data?.choices?.[0]?.message?.content;
+          if (typeof content === "string" && content.trim().length > 0) {
+            answer = content.trim();
+            usedModel = m.id;
+            break;
+          }
+        } catch (modelErr: any) {
+          console.warn(`[ai-chat] Groq model ${m.id} failed:`, modelErr?.message || modelErr);
+        }
+      }
+
+      if (!answer) {
+        return res.json({ ok: false, fallback: true, reason: "groq_unavailable" });
+      }
+
+      return res.json({ ok: true, answer, model: usedModel });
+    } catch (err: any) {
+      console.error("Error in /api/ai-chat:", err);
+      return res.json({ ok: false, fallback: true, reason: "internal_error" });
+    }
+  });
+
   return httpServer;
 }
