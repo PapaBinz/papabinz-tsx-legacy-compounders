@@ -25,6 +25,7 @@ import { Sparkline } from "@/components/Sparkline";
 import { PapaBinzLogo } from "@/components/PapaBinzLogo";
 import { LiveUsersButton } from "@/components/LiveUsersButton";
 import { TsxMarketBanner } from "@/components/TsxMarketBanner";
+import { SendToIphoneButton, ImportFromDeviceDialog } from "@/components/SendToIphoneButton";
 import { QuickPanelsDrawer, type QuickPanelType } from "@/components/QuickPanelsDrawer";
 import {
   PersonalPortfolioPanel,
@@ -511,15 +512,15 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       {/* Top Sticky Header */}
       <header className="sticky top-0 z-20 border-b bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/85">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2 md:py-0 md:h-16 flex flex-wrap md:flex-nowrap items-center justify-between gap-2 sm:gap-4">
           <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
             <PapaBinzLogo />
             <LiveUsersButton />
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0 ml-auto">
             <div
-              className={`hidden sm:flex items-center gap-1.5 text-xs border rounded-full px-2.5 py-1 ${
+              className={`hidden lg:flex items-center gap-1.5 text-xs border rounded-full px-2.5 py-1 ${
                 marketOpenNow
                   ? "bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/35"
                   : "bg-muted/40 text-muted-foreground border-border"
@@ -542,6 +543,9 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                   : ""}
               </span>
             </div>
+
+            <SendToIphoneButton />
+            <ImportFromDeviceDialog />
 
             <Button
               size="sm"
