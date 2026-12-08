@@ -11,6 +11,7 @@ import {
 } from "@/lib/compounding";
 import { getStockQuoteUrl, getEtfQuoteUrl } from "@/lib/quoteLinks";
 import { CanadaSearchPanel } from "@/components/CanadaSearchPanel";
+import { PersonalPortfolioPanel } from "@/components/PersonalPortfolioPanel";
 import {
   RiskBadge,
   RiskScaleLegend,
@@ -40,6 +41,7 @@ export type QuickPanelType =
   | "top10-etfs"
   | "best-all-around-etf"
   | "low-cost-long-run"
+  | "personal-portfolio"
   | "oldest-profitable"
   | "oldest-etf"
   | "canada-search";
@@ -52,6 +54,7 @@ interface QuickPanelsDrawerProps {
   onInspectStock: (symbol: string) => void;
   onSimulateSingleStock: (symbol: string) => void;
   onToggleBasket: (symbol: string) => void;
+  onAddCustomStock?: (stock: StockScreenerRow) => void;
   onOpenEtfsTab: () => void;
 }
 
@@ -153,6 +156,7 @@ export function QuickPanelsDrawer({
   onInspectStock,
   onSimulateSingleStock,
   onToggleBasket,
+  onAddCustomStock,
   onOpenEtfsTab,
 }: QuickPanelsDrawerProps) {
   const { data: etfsData, isLoading: etfsLoading } = useQuery<CanadianEtfsResponse>({
@@ -252,6 +256,18 @@ export function QuickPanelsDrawer({
 
   if (activePanel === "canada-search") {
     return <CanadaSearchPanel onClose={onClose} />;
+  }
+
+  if (activePanel === "personal-portfolio") {
+    return (
+      <PersonalPortfolioPanel
+        stocks={stocks}
+        basketSet={new Set(basketSymbols)}
+        onAddToBasket={onToggleBasket}
+        onAddCustomStock={onAddCustomStock}
+        onClose={onClose}
+      />
+    );
   }
 
   if (activePanel === "low-cost-long-run") {

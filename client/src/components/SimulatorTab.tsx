@@ -115,11 +115,12 @@ export function SimulatorTab({
   const [searchMatches, setSearchMatches] = useState<BasketSearchSuggestion[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
 
-  // Basket allocation input mode: "%" (percentage) or "$" (exact CAD dollars)
-  const [allocMode, setAllocMode] = useState<"percent" | "dollar">("percent");
+  // Basket allocation input mode: "dollar" (exact CAD dollars) or "percent" (percentage)
+  const [allocMode, setAllocMode] = useState<"percent" | "dollar">("dollar");
   const [dollarAmounts, setDollarAmounts] = useState<Record<string, number>>({});
+  const [rawInputs, setRawInputs] = useState<Record<string, string>>({});
 
-  // Keep dollarAmounts populated for newly added tickers when in "$" mode
+  // Keep dollarAmounts initialized for newly added tickers when in "$" mode
   useEffect(() => {
     if (allocMode !== "dollar") return;
     setDollarAmounts((prev) => {
@@ -342,6 +343,7 @@ export function SimulatorTab({
   });
 
   const switchAllocMode = (mode: "percent" | "dollar") => {
+    setRawInputs({});
     if (mode === "dollar" && allocMode !== "dollar") {
       const basePool =
         startingAmount > 0
@@ -744,27 +746,27 @@ export function SimulatorTab({
               >
                 <button
                   type="button"
-                  onClick={() => switchAllocMode("percent")}
-                  data-testid="toggle-alloc-percent"
-                  className={`px-2.5 py-1 text-xs font-semibold rounded transition-colors ${
-                    allocMode === "percent"
-                      ? "bg-primary text-primary-foreground shadow-xs"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  %
-                </button>
-                <button
-                  type="button"
                   onClick={() => switchAllocMode("dollar")}
                   data-testid="toggle-alloc-dollar"
                   className={`px-2.5 py-1 text-xs font-semibold rounded transition-colors ${
                     allocMode === "dollar"
-                      ? "bg-primary text-primary-foreground shadow-xs"
+                      ? "bg-emerald-600 text-white shadow-xs"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
-                  $ CAD
+                  $ Dollars
+                </button>
+                <button
+                  type="button"
+                  onClick={() => switchAllocMode("percent")}
+                  data-testid="toggle-alloc-percent"
+                  className={`px-2.5 py-1 text-xs font-semibold rounded transition-colors ${
+                    allocMode === "percent"
+                      ? "bg-emerald-600 text-white shadow-xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  % Percent
                 </button>
               </div>
               <Button
@@ -887,52 +889,108 @@ export function SimulatorTab({
                       </div>
 
                       <div className="flex items-center gap-2 shrink-0">
-                        {allocMode === "dollar" ? (
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-xs font-semibold text-muted-foreground">$</span>
-                            <Input
-                              type="number"
-                              min={0}
-                              max={10000000}
-                              step={100}
-                              value={dollarAmounts[alloc.symbol] ?? 0}
-                              onChange={(e) =>
-                                updateDollarAmount(
-                                  alloc.symbol,
-                                  Math.max(0, Number(e.target.value) || 0)
-                                )
-                              }
-                              className="w-24 h-8 text-right num text-xs"
-                              aria-label={`${shortTicker} investment amount in CAD`}
-                              data-testid={`input-dollar-${shortTicker}`}
-                            />
-                            <span className="num text-[11px] font-medium text-muted-foreground w-11 text-right">
+                        <div className="flex items-center gap-1.5">
+                          <div className="inline-flex items-center rounded-md border bg-background focus-within:ring-2 focus-within:ring-emerald-500/40 overflow-hidden">
+                            <button
+                              type="button"
+                              onClick={() => switchAllocMode("dollar")}
+                              title="Enter exact CAD dollar amount"
+                              className={`h-8 px-2 text-xs font-bold border-r transition-colors ${
+                                allocMode === "dollar"
+                                  ? "bg-emerald-600 text-white"
+                                  : "bg-muted/50 text-muted-foreground hover:text-foreground"
+                              }`}
+                            >
+                              $
+                            </button>
+                            {allocMode === "dollar" ? (
+                              <input
+                                type="text"
+                                inputMode="decimal"
+                                value={
+                                  rawInputs[alloc.symbol] !== undefined
+                                    ? rawInputs[alloc.symbol]
+                                    : String(dollarAmounts[alloc.symbol] ?? 0)
+                                }
+                                onChange={(e) => {
+                                  const cleaned = e.target.value.replace(/[^0-9.]/g, "");
+                                  setRawInputs((prev) => ({ ...prev, [alloc.symbol]: cleaned }));
+                                  const parsed = parseFloat(cleaned);
+                                  updateDollarAmount(
+                                    alloc.symbol,
+                                    Number.isFinite(parsed) && parsed >= 0 ? parsed : 0
+                                  );
+                                }}
+                                onBlur={() =>
+                                  setRawInputs((prev) => {
+                                    const next = { ...prev };
+                                    delete next[alloc.symbol];
+                                    return next;
+                                  })
+                                }
+                                placeholder="0.00"
+                                className="w-24 sm:w-28 h-8 px-2 bg-transparent text-right num text-xs font-semibold text-foreground focus:outline-none"
+                                aria-label={`${shortTicker} investment amount in CAD`}
+                                data-testid={`input-dollar-${shortTicker}`}
+                              />
+                            ) : (
+                              <input
+                                type="text"
+                                inputMode="decimal"
+                                value={
+                                  rawInputs[alloc.symbol] !== undefined
+                                    ? rawInputs[alloc.symbol]
+                                    : String(alloc.weight)
+                                }
+                                onChange={(e) => {
+                                  const cleaned = e.target.value.replace(/[^0-9.]/g, "");
+                                  setRawInputs((prev) => ({ ...prev, [alloc.symbol]: cleaned }));
+                                  const parsed = parseFloat(cleaned);
+                                  updateWeight(
+                                    alloc.symbol,
+                                    Number.isFinite(parsed) && parsed >= 0 ? parsed : 0
+                                  );
+                                }}
+                                onBlur={() =>
+                                  setRawInputs((prev) => {
+                                    const next = { ...prev };
+                                    delete next[alloc.symbol];
+                                    return next;
+                                  })
+                                }
+                                placeholder="0"
+                                className="w-20 sm:w-24 h-8 px-2 bg-transparent text-right num text-xs font-semibold text-foreground focus:outline-none"
+                                aria-label={`${shortTicker} weight percent`}
+                                data-testid={`input-weight-${shortTicker}`}
+                              />
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => switchAllocMode("percent")}
+                              title="Enter percentage weight"
+                              className={`h-8 px-2 text-xs font-bold border-l transition-colors ${
+                                allocMode === "percent"
+                                  ? "bg-emerald-600 text-white"
+                                  : "bg-muted/50 text-muted-foreground hover:text-foreground"
+                              }`}
+                            >
+                              %
+                            </button>
+                          </div>
+
+                          {allocMode === "dollar" ? (
+                            <span className="num text-[11px] font-medium text-muted-foreground w-12 text-right">
                               {alloc.weight.toFixed(1)}%
                             </span>
-                          </div>
-                        ) : (
-                          <div className="flex items-center gap-1.5">
-                            <Input
-                              type="number"
-                              min={0}
-                              max={100}
-                              step={1}
-                              value={alloc.weight}
-                              onChange={(e) =>
-                                updateWeight(alloc.symbol, Math.max(0, Number(e.target.value) || 0))
-                              }
-                              className="w-20 h-8 text-right num text-xs"
-                              aria-label={`${shortTicker} weight percent`}
-                              data-testid={`input-weight-${shortTicker}`}
-                            />
-                            <span className="text-xs text-muted-foreground">%</span>
-                            {startingAmount > 0 && totalWeight > 0 && (
+                          ) : (
+                            startingAmount > 0 &&
+                            totalWeight > 0 && (
                               <span className="num text-[11px] text-muted-foreground hidden sm:inline">
                                 ({formatCAD((alloc.weight / totalWeight) * startingAmount, 0)})
                               </span>
-                            )}
-                          </div>
-                        )}
+                            )
+                          )}
+                        </div>
                         <Button
                           size="icon"
                           variant="ghost"

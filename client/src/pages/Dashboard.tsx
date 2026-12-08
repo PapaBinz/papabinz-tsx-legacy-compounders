@@ -26,6 +26,7 @@ import { PapaBinzLogo } from "@/components/PapaBinzLogo";
 import { LiveUsersButton } from "@/components/LiveUsersButton";
 import { TsxMarketBanner } from "@/components/TsxMarketBanner";
 import { QuickPanelsDrawer, type QuickPanelType } from "@/components/QuickPanelsDrawer";
+import { usePersonalPortfolioCount } from "@/components/PersonalPortfolioPanel";
 import { RiskBadge, RiskScaleLegend, computeStockRisk } from "@/components/RiskBadge";
 import { StockDetailModal } from "@/components/StockDetailModal";
 import { TopPickTab } from "@/components/TopPickTab";
@@ -110,6 +111,7 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState("top-pick");
   const [quickPanel, setQuickPanel] = useState<QuickPanelType>("none");
+  const personalPortfolioCount = usePersonalPortfolioCount();
 
   const handleToggleQuickPanel = (panel: Exclude<QuickPanelType, "none">) => {
     setQuickPanel((prev) => (prev === panel ? "none" : panel));
@@ -699,6 +701,29 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                 <Calendar className="w-3.5 h-3.5" />
                 <span>Dividend Calendar</span>
               </Button>
+              <Button
+                size="sm"
+                className={`h-8 px-2.5 text-xs font-semibold gap-1.5 bg-fuchsia-600 hover:bg-fuchsia-700 text-white border-0 shadow-sm ${
+                  quickPanel === "personal-portfolio"
+                    ? "ring-2 ring-offset-2 ring-fuchsia-500"
+                    : ""
+                }`}
+                onClick={() => handleToggleQuickPanel("personal-portfolio")}
+                data-testid="btn-toggle-personal-portfolio"
+              >
+                <Briefcase className="w-3.5 h-3.5" />
+                <span>Personal Investment Portfolio</span>
+                {personalPortfolioCount > 0 && (
+                  <span className="num text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-white/25 text-white">
+                    {personalPortfolioCount}
+                  </span>
+                )}
+                {quickPanel === "personal-portfolio" ? (
+                  <ChevronUp className="w-3.5 h-3.5" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5" />
+                )}
+              </Button>
               <button
                 type="button"
                 onClick={() => handleToggleQuickPanel("canada-search")}
@@ -756,11 +781,12 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
           <QuickPanelsDrawer
             activePanel={quickPanel}
             onClose={() => setQuickPanel("none")}
-            stocks={stocks}
+            stocks={allSimulatorStocks}
             basketSymbols={allocations.map((a) => a.symbol)}
             onInspectStock={(sym) => setInspectSymbol(sym)}
             onSimulateSingleStock={handleSimulateSingleStock}
             onToggleBasket={toggleBasketStock}
+            onAddCustomStock={handleRegisterCustomStock}
             onOpenEtfsTab={() => setActiveTab("canadian-etfs")}
           />
 
