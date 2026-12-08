@@ -115,6 +115,34 @@ export function SimulatorTab({
   const [searchMatches, setSearchMatches] = useState<BasketSearchSuggestion[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
 
+  // Basket allocation input mode: "%" (percentage) or "$" (exact CAD dollars)
+  const [allocMode, setAllocMode] = useState<"percent" | "dollar">("percent");
+  const [dollarAmounts, setDollarAmounts] = useState<Record<string, number>>({});
+
+  // Keep dollarAmounts populated for newly added tickers when in "$" mode
+  useEffect(() => {
+    if (allocMode !== "dollar") return;
+    setDollarAmounts((prev) => {
+      const next = { ...prev };
+      let changed = false;
+      const basePool =
+        startingAmount > 0
+          ? startingAmount
+          : monthlyContribution > 0
+          ? monthlyContribution
+          : Math.max(1000, allocations.length * 1000);
+      const totalW =
+        allocations.reduce((s, a) => s + (Number(a.weight) || 0), 0) || 100;
+      for (const a of allocations) {
+        if (next[a.symbol] === undefined) {
+          next[a.symbol] = Math.round(((a.weight || 0) / totalW) * basePool);
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [allocations, allocMode, startingAmount, monthlyContribution]);
+
   useEffect(() => {
     const q = tickerInput.trim();
     if (!q) {
@@ -313,6 +341,67 @@ export function SimulatorTab({
     },
   });
 
+  const switchAllocMode = (mode: "percent" | "dollar") => {
+    if (mode === "dollar" && allocMode !== "dollar") {
+      const basePool =
+        startingAmount > 0
+          ? startingAmount
+          : monthlyContribution > 0
+          ? monthlyContribution
+          : Math.max(1000, allocations.length * 1000);
+      const totalW =
+        allocations.reduce((s, a) => s + (Number(a.weight) || 0), 0) || 100;
+      const nextDollars: Record<string, number> = {};
+      for (const a of allocations) {
+        nextDollars[a.symbol] = Math.round(((a.weight || 0) / totalW) * basePool);
+      }
+      setDollarAmounts(nextDollars);
+    }
+    setAllocMode(mode);
+  };
+
+  const applyDollarsToWeights = (
+    nextDollars: Record<string, number>,
+    list: BasketAllocation[]
+  ) => {
+    const sum = list.reduce(
+      (s, a) => s + Math.max(0, Number(nextDollars[a.symbol] ?? 0)),
+      0
+    );
+    onChangeStartingAmount(Math.round(sum));
+    if (sum <= 0) {
+      onChangeAllocations(list.map((a) => ({ ...a, weight: 0 })));
+      return;
+    }
+    const raw = list.map((a) => {
+      const d = Math.max(0, Number(nextDollars[a.symbol] ?? 0));
+      return { symbol: a.symbol, weight: Number(((d / sum) * 100).toFixed(1)) };
+    });
+    // Ensure rounding sums cleanly to 100.0% on the largest position
+    const roundedSum = Number(raw.reduce((s, a) => s + a.weight, 0).toFixed(1));
+    const diff = Number((100 - roundedSum).toFixed(1));
+    if (Math.abs(diff) > 0 && raw.length > 0) {
+      let maxIdx = 0;
+      for (let i = 1; i < raw.length; i++) {
+        if (raw[i].weight > raw[maxIdx].weight) maxIdx = i;
+      }
+      raw[maxIdx].weight = Number(Math.max(0, raw[maxIdx].weight + diff).toFixed(1));
+    }
+    onChangeAllocations(raw);
+  };
+
+  const updateDollarAmount = (symbol: string, value: number) => {
+    const cleanVal = Math.max(0, Number.isFinite(value) ? value : 0);
+    const nextDollars = { ...dollarAmounts, [symbol]: cleanVal };
+    setDollarAmounts(nextDollars);
+    applyDollarsToWeights(nextDollars, allocations);
+  };
+
+  const totalDollarsInvested = allocations.reduce(
+    (s, a) => s + Math.max(0, Number(dollarAmounts[a.symbol] ?? 0)),
+    0
+  );
+
   const equalizeWeights = () => {
     if (allocations.length === 0) return;
     const eq = Number((100 / allocations.length).toFixed(1));
@@ -324,6 +413,18 @@ export function SimulatorTab({
           : eq,
     }));
     onChangeAllocations(next);
+    if (allocMode === "dollar") {
+      const pool = totalDollarsInvested > 0 ? totalDollarsInvested : startingAmount || allocations.length * 1000;
+      const perTicker = Math.round(pool / allocations.length);
+      const nextDollars: Record<string, number> = {};
+      allocations.forEach((a, idx) => {
+        nextDollars[a.symbol] =
+          idx === allocations.length - 1
+            ? Math.max(0, pool - perTicker * (allocations.length - 1))
+            : perTicker;
+      });
+      setDollarAmounts(nextDollars);
+    }
   };
 
   const updateWeight = (symbol: string, value: number) => {
@@ -336,6 +437,14 @@ export function SimulatorTab({
     const remaining = allocations.filter((a) => a.symbol !== symbol);
     if (remaining.length === 0) {
       onChangeAllocations([]);
+      setDollarAmounts({});
+      return;
+    }
+    if (allocMode === "dollar") {
+      const nextDollars = { ...dollarAmounts };
+      delete nextDollars[symbol];
+      setDollarAmounts(nextDollars);
+      applyDollarsToWeights(nextDollars, remaining);
       return;
     }
     const eq = Number((100 / remaining.length).toFixed(1));
@@ -453,25 +562,40 @@ export function SimulatorTab({
           </CardHeader>
           <CardContent className="space-y-5">
             <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="monthly-contrib" className="text-xs font-medium">
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="monthly-contrib-input" className="text-xs font-medium">
                   Monthly Contribution (CAD)
                 </Label>
-                <span className="num text-sm font-semibold text-primary">
-                  {formatCAD(monthlyContribution)}/mo
-                </span>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs font-semibold text-muted-foreground">$</span>
+                  <Input
+                    id="monthly-contrib-input"
+                    type="number"
+                    min={0}
+                    max={100000}
+                    step={10}
+                    value={monthlyContribution}
+                    onChange={(e) =>
+                      onChangeMonthlyContribution(Math.max(0, Number(e.target.value) || 0))
+                    }
+                    className="w-24 h-8 text-right num text-sm font-semibold text-primary"
+                    aria-label="Exact monthly contribution in CAD"
+                    data-testid="input-monthly-contribution"
+                  />
+                  <span className="text-xs font-medium text-muted-foreground">/mo</span>
+                </div>
               </div>
               <Slider
                 id="monthly-contrib"
-                min={100}
+                min={0}
                 max={5000}
                 step={50}
-                value={[monthlyContribution]}
+                value={[Math.min(5000, Math.max(0, monthlyContribution))]}
                 onValueChange={([v]) => onChangeMonthlyContribution(v)}
                 data-testid="slider-monthly-contribution"
               />
               <div className="flex justify-between text-[11px] text-muted-foreground num">
-                <span>$100</span>
+                <span>$0</span>
                 <span>$1,000</span>
                 <span>$2,500</span>
                 <span>$5,000</span>
@@ -539,7 +663,7 @@ export function SimulatorTab({
                   onClick={() => onChangeAccountType("TFSA")}
                   data-testid="button-account-tfsa"
                 >
-                  CELI / TFSA (Tax-Free)
+                  TFSA (Tax-Free)
                 </Button>
                 <Button
                   type="button"
@@ -601,7 +725,7 @@ export function SimulatorTab({
 
         {/* Right: Active TSX Portfolio Basket */}
         <Card className="lg:col-span-7">
-          <CardHeader className="pb-3 flex flex-row items-center justify-between gap-2">
+          <CardHeader className="pb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <CardTitle className="text-base">
                 Active TSX Basket ({allocations.length} Holdings)
@@ -611,15 +735,48 @@ export function SimulatorTab({
                 yrs · Portfolio Score {assumptions.weightedScore}/100
               </CardDescription>
             </div>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={equalizeWeights}
-              disabled={allocations.length === 0}
-              data-testid="button-equal-weight"
-            >
-              <Scale className="w-3.5 h-3.5 mr-1.5" /> Equal Weight
-            </Button>
+            <div className="flex items-center gap-2">
+              <div
+                className="inline-flex items-center rounded-md border bg-muted/40 p-0.5"
+                role="group"
+                aria-label="Allocation input mode"
+                data-testid="toggle-alloc-mode"
+              >
+                <button
+                  type="button"
+                  onClick={() => switchAllocMode("percent")}
+                  data-testid="toggle-alloc-percent"
+                  className={`px-2.5 py-1 text-xs font-semibold rounded transition-colors ${
+                    allocMode === "percent"
+                      ? "bg-primary text-primary-foreground shadow-xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  %
+                </button>
+                <button
+                  type="button"
+                  onClick={() => switchAllocMode("dollar")}
+                  data-testid="toggle-alloc-dollar"
+                  className={`px-2.5 py-1 text-xs font-semibold rounded transition-colors ${
+                    allocMode === "dollar"
+                      ? "bg-primary text-primary-foreground shadow-xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  $ CAD
+                </button>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={equalizeWeights}
+                disabled={allocations.length === 0}
+                data-testid="button-equal-weight"
+              >
+                <Scale className="w-3.5 h-3.5 mr-1.5" /> Equal Weight
+              </Button>
+            </div>
           </CardHeader>
           <CardContent className="space-y-3">
             {/* Custom Ticker Picker inside Basket */}
@@ -730,19 +887,52 @@ export function SimulatorTab({
                       </div>
 
                       <div className="flex items-center gap-2 shrink-0">
-                        <Input
-                          type="number"
-                          min={0}
-                          max={100}
-                          step={1}
-                          value={alloc.weight}
-                          onChange={(e) =>
-                            updateWeight(alloc.symbol, Math.max(0, Number(e.target.value) || 0))
-                          }
-                          className="w-20 h-8 text-right num text-xs"
-                          aria-label={`${shortTicker} weight percent`}
-                        />
-                        <span className="text-xs text-muted-foreground">%</span>
+                        {allocMode === "dollar" ? (
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-xs font-semibold text-muted-foreground">$</span>
+                            <Input
+                              type="number"
+                              min={0}
+                              max={10000000}
+                              step={100}
+                              value={dollarAmounts[alloc.symbol] ?? 0}
+                              onChange={(e) =>
+                                updateDollarAmount(
+                                  alloc.symbol,
+                                  Math.max(0, Number(e.target.value) || 0)
+                                )
+                              }
+                              className="w-24 h-8 text-right num text-xs"
+                              aria-label={`${shortTicker} investment amount in CAD`}
+                              data-testid={`input-dollar-${shortTicker}`}
+                            />
+                            <span className="num text-[11px] font-medium text-muted-foreground w-11 text-right">
+                              {alloc.weight.toFixed(1)}%
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-1.5">
+                            <Input
+                              type="number"
+                              min={0}
+                              max={100}
+                              step={1}
+                              value={alloc.weight}
+                              onChange={(e) =>
+                                updateWeight(alloc.symbol, Math.max(0, Number(e.target.value) || 0))
+                              }
+                              className="w-20 h-8 text-right num text-xs"
+                              aria-label={`${shortTicker} weight percent`}
+                              data-testid={`input-weight-${shortTicker}`}
+                            />
+                            <span className="text-xs text-muted-foreground">%</span>
+                            {startingAmount > 0 && totalWeight > 0 && (
+                              <span className="num text-[11px] text-muted-foreground hidden sm:inline">
+                                ({formatCAD((alloc.weight / totalWeight) * startingAmount, 0)})
+                              </span>
+                            )}
+                          </div>
+                        )}
                         <Button
                           size="icon"
                           variant="ghost"
@@ -757,11 +947,25 @@ export function SimulatorTab({
                   );
                 })}
 
-                <div className="flex items-center justify-between pt-2 text-xs text-muted-foreground border-t">
-                  <span>Weights automatically normalize in calculations</span>
-                  <span className="num font-medium text-foreground">
-                    Total Weight: {totalWeight.toFixed(1)}%
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 text-xs text-muted-foreground border-t">
+                  <span>
+                    {allocMode === "dollar"
+                      ? "Dollar amounts automatically compute exact weights & sync Starting Lump Sum"
+                      : "Weights automatically normalize in calculations"}
                   </span>
+                  <div className="flex items-center gap-3 num font-medium text-foreground">
+                    {allocMode === "dollar" && (
+                      <span
+                        className="text-emerald-600 dark:text-emerald-400 font-semibold"
+                        data-testid="basket-total-dollars"
+                      >
+                        Total Invested: {formatCAD(totalDollarsInvested, 0)}
+                      </span>
+                    )}
+                    <span data-testid="basket-total-weight">
+                      Total Weight: {totalWeight.toFixed(1)}%
+                    </span>
+                  </div>
                 </div>
               </div>
             )}
