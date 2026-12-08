@@ -655,6 +655,14 @@ export function PersonalPortfolioPanel({
         {items.length > 0 &&
           (isSplitMode ? (
             (() => {
+              const formatExactCad = (v: number, decimals = 2) => {
+                const abs = Math.abs(v).toLocaleString("en-CA", {
+                  minimumFractionDigits: decimals,
+                  maximumFractionDigits: decimals,
+                });
+                return v < 0 ? `-$${abs}` : `$${abs}`;
+              };
+
               const pierreVal =
                 pierreAnalytics?.totalValue && pierreAnalytics.totalValue > 0
                   ? pierreAnalytics.totalValue
@@ -669,10 +677,22 @@ export function PersonalPortfolioPanel({
                   : floraStats.combinedTotal;
               const combinedVal = pierreVal + floraVal;
 
-              const pierreDayChg = pierreAnalytics?.dayChangeDollar ?? null;
-              const pierreDayPct = pierreAnalytics?.dayChangePct ?? null;
-              const floraDayChg = floraAnalytics?.dayChangeDollar ?? null;
-              const floraDayPct = floraAnalytics?.dayChangePct ?? null;
+              const pierreDayChg =
+                pierreAnalytics && Number.isFinite(pierreAnalytics.todayChangeCad)
+                  ? pierreAnalytics.todayChangeCad
+                  : null;
+              const pierreDayPct =
+                pierreAnalytics && Number.isFinite(pierreAnalytics.todayChangePct)
+                  ? pierreAnalytics.todayChangePct
+                  : null;
+              const floraDayChg =
+                floraAnalytics && Number.isFinite(floraAnalytics.todayChangeCad)
+                  ? floraAnalytics.todayChangeCad
+                  : null;
+              const floraDayPct =
+                floraAnalytics && Number.isFinite(floraAnalytics.todayChangePct)
+                  ? floraAnalytics.todayChangePct
+                  : null;
 
               const combinedDayChg =
                 pierreDayChg !== null || floraDayChg !== null
@@ -713,7 +733,7 @@ export function PersonalPortfolioPanel({
                       </div>
                       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                         <span className="num text-2xl font-extrabold tracking-tight text-foreground">
-                          {formatCAD(pierreVal, 2)}
+                          {formatExactCad(pierreVal, 2)}
                         </span>
                         {pierreDayChg !== null && pierreDayPct !== null && (
                           <span
@@ -723,16 +743,16 @@ export function PersonalPortfolioPanel({
                                 : "text-rose-600 dark:text-rose-400"
                             }`}
                           >
-                            {pierreDayChg >= 0 ? "+" : "-"}
-                            {formatCAD(Math.abs(pierreDayChg), 2)} (
+                            {pierreDayChg >= 0 ? "+" : ""}
+                            {formatExactCad(pierreDayChg, 2)} (
                             {pierreDayPct >= 0 ? "+" : ""}
                             {pierreDayPct.toFixed(2)}%)
                           </span>
                         )}
                       </div>
                       <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 num">
-                        Est. Div: {formatCAD(pierreStats.estAnnualDividends, 0)}/yr (
-                        {formatCAD(pierreStats.estMonthlyDividends, 0)}/mo)
+                        Est. Div: {formatExactCad(pierreStats.estAnnualDividends, 0)}/yr (
+                        {formatExactCad(pierreStats.estMonthlyDividends, 0)}/mo)
                       </div>
                     </div>
 
@@ -753,7 +773,7 @@ export function PersonalPortfolioPanel({
                       </div>
                       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                         <span className="num text-2xl font-extrabold tracking-tight text-foreground">
-                          {formatCAD(floraVal, 2)}
+                          {formatExactCad(floraVal, 2)}
                         </span>
                         {floraDayChg !== null && floraDayPct !== null && (
                           <span
@@ -763,16 +783,16 @@ export function PersonalPortfolioPanel({
                                 : "text-rose-600 dark:text-rose-400"
                             }`}
                           >
-                            {floraDayChg >= 0 ? "+" : "-"}
-                            {formatCAD(Math.abs(floraDayChg), 2)} (
+                            {floraDayChg >= 0 ? "+" : ""}
+                            {formatExactCad(floraDayChg, 2)} (
                             {floraDayPct >= 0 ? "+" : ""}
                             {floraDayPct.toFixed(2)}%)
                           </span>
                         )}
                       </div>
                       <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 num">
-                        Est. Div: {formatCAD(floraStats.estAnnualDividends, 0)}/yr (
-                        {formatCAD(floraStats.estMonthlyDividends, 0)}/mo)
+                        Est. Div: {formatExactCad(floraStats.estAnnualDividends, 0)}/yr (
+                        {formatExactCad(floraStats.estMonthlyDividends, 0)}/mo)
                       </div>
                     </div>
 
@@ -792,7 +812,7 @@ export function PersonalPortfolioPanel({
                       </div>
                       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                         <span className="num text-2xl font-extrabold tracking-tight text-foreground">
-                          {formatCAD(combinedVal, 2)}
+                          {formatExactCad(combinedVal, 2)}
                         </span>
                         {combinedDayChg !== null && combinedDayPct !== null && (
                           <span
@@ -802,16 +822,16 @@ export function PersonalPortfolioPanel({
                                 : "text-rose-600 dark:text-rose-400"
                             }`}
                           >
-                            {combinedDayChg >= 0 ? "+" : "-"}
-                            {formatCAD(Math.abs(combinedDayChg), 2)} (
+                            {combinedDayChg >= 0 ? "+" : ""}
+                            {formatExactCad(combinedDayChg, 2)} (
                             {combinedDayPct >= 0 ? "+" : ""}
                             {combinedDayPct.toFixed(2)}%)
                           </span>
                         )}
                       </div>
                       <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 num">
-                        Est. Div: {formatCAD(combinedAnnualDiv, 0)}/yr (
-                        {formatCAD(combinedMonthlyDiv, 0)}/mo)
+                        Est. Div: {formatExactCad(combinedAnnualDiv, 0)}/yr (
+                        {formatExactCad(combinedMonthlyDiv, 0)}/mo)
                       </div>
                     </div>
                   </div>
