@@ -1471,7 +1471,7 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
 
           {/* TAB 4: SAVED PLANS */}
           <TabsContent value="saved" className="mt-0">
-            <SavedPlansTab onLoadPlan={handleLoadPlan} />
+            <SavedPlansTab stocks={allSimulatorStocks} onLoadPlan={handleLoadPlan} />
           </TabsContent>
         </Tabs>
       </main>

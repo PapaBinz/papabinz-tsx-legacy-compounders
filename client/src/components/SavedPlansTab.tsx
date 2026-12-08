@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { SavedPlan, BasketAllocation } from "@shared/schema";
+import type { SavedPlan, BasketAllocation, StockScreenerRow } from "@shared/schema";
 import {
   getLocalPlans,
   deleteLocalPlan,
@@ -13,7 +13,13 @@ import {
   postExcludeSelf,
   type PresenceStats,
 } from "@/lib/presence";
-import { formatCAD } from "@/lib/compounding";
+import {
+  formatCAD,
+  computePortfolioAssumptions,
+  runCompoundingSimulation,
+  type AccountType,
+  type SimulationScenario,
+} from "@/lib/compounding";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -29,10 +35,11 @@ import {
 } from "lucide-react";
 
 interface SavedPlansTabProps {
+  stocks: StockScreenerRow[];
   onLoadPlan: (plan: SavedPlan) => void;
 }
 
-export function SavedPlansTab({ onLoadPlan }: SavedPlansTabProps) {
+export function SavedPlansTab({ stocks, onLoadPlan }: SavedPlansTabProps) {
   const { toast } = useToast();
   const [plans, setPlans] = useState<SavedPlan[]>(() => getLocalPlans());
   const [ownerExcluded, setOwnerExcludedState] = useState<boolean>(() =>
@@ -249,6 +256,22 @@ export function SavedPlansTab({ onLoadPlan }: SavedPlansTabProps) {
               allocs = [];
             }
 
+            const totalWeight = Math.round(
+              allocs.reduce((sum, a) => sum + (Number(a.weight) || 0), 0)
+            );
+            const assumptions = computePortfolioAssumptions(stocks, allocs);
+            const sim = runCompoundingSimulation({
+              monthlyContribution: plan.monthlyContribution,
+              startingAmount: plan.startingAmount,
+              horizonYears: plan.horizonYears,
+              dripEnabled: plan.dripEnabled === 1,
+              accountType: (plan.accountType as AccountType) || "TFSA",
+              scenario: (plan.scenario as SimulationScenario) || "BASE",
+              startingYieldPct: assumptions.weightedYield,
+              annualDivGrowthPct: assumptions.weightedDivGrowth,
+              annualPriceGrowthPct: assumptions.weightedPriceGrowth,
+            });
+
             return (
               <Card key={plan.id} data-testid={`card-plan-${plan.id}`}>
                 <CardHeader className="pb-2">
@@ -288,12 +311,71 @@ export function SavedPlansTab({ onLoadPlan }: SavedPlansTabProps) {
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap gap-1.5">
-                    {allocs.map((a) => (
-                      <Badge key={a.symbol} variant="secondary" className="num text-xs font-normal">
-                        {a.symbol.replace(".TO", "")} {a.weight}%
-                      </Badge>
-                    ))}
+                  {/* Projected Plan Totals */}
+                  <div
+                    className="grid grid-cols-2 gap-2.5 rounded-lg border border-emerald-500/30 bg-emerald-500/[0.06] p-3 text-xs"
+                    data-testid={`plan-totals-${plan.id}`}
+                  >
+                    <div>
+                      <div className="text-[11px] text-muted-foreground">
+                        Projected Year-{plan.horizonYears} Total
+                      </div>
+                      <div className="num text-base font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
+                        {formatCAD(sim.finalValue, 0)}
+                      </div>
+                      <div className="num text-[11px] text-muted-foreground">
+                        {sim.wealthMultiplier.toFixed(2)}x invested capital
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[11px] text-muted-foreground">
+                        Total Contributed
+                      </div>
+                      <div className="num text-base font-bold text-foreground mt-0.5">
+                        {formatCAD(sim.totalContributions, 0)}
+                      </div>
+                      <div className="num text-[11px] text-emerald-700 dark:text-emerald-400">
+                        +{formatCAD(sim.totalCompoundingGain, 0)} gain
+                      </div>
+                    </div>
+                    <div className="pt-2 border-t border-emerald-500/20">
+                      <div className="text-[11px] text-muted-foreground">
+                        Year-{plan.horizonYears} Dividends
+                      </div>
+                      <div className="num font-bold text-foreground mt-0.5">
+                        {formatCAD(sim.finalAnnualDividend, 0)}/yr
+                      </div>
+                      <div className="num text-[11px] text-muted-foreground">
+                        {formatCAD(sim.finalMonthlyDividend, 0)}/mo
+                      </div>
+                    </div>
+                    <div className="pt-2 border-t border-emerald-500/20">
+                      <div className="text-[11px] text-muted-foreground">
+                        Total Dividends ({plan.horizonYears}y)
+                      </div>
+                      <div className="num font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
+                        {formatCAD(sim.totalDividendsEarned, 0)}
+                      </div>
+                      <div className="num text-[11px] text-muted-foreground">
+                        {plan.dripEnabled ? "Reinvested (DRIP)" : "Paid in Cash"}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                      <span>Basket ({allocs.length} holdings)</span>
+                      <span className="num font-semibold text-foreground">
+                        Total Weight: {totalWeight}%
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {allocs.map((a) => (
+                        <Badge key={a.symbol} variant="secondary" className="num text-xs font-normal">
+                          {a.symbol.replace(".TO", "")} {a.weight}%
+                        </Badge>
+                      ))}
+                    </div>
                   </div>
 
                   <div className="flex items-center justify-between pt-2 border-t">
