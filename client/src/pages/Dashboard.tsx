@@ -26,7 +26,10 @@ import { PapaBinzLogo } from "@/components/PapaBinzLogo";
 import { LiveUsersButton } from "@/components/LiveUsersButton";
 import { TsxMarketBanner } from "@/components/TsxMarketBanner";
 import { QuickPanelsDrawer, type QuickPanelType } from "@/components/QuickPanelsDrawer";
-import { usePersonalPortfolioCount } from "@/components/PersonalPortfolioPanel";
+import {
+  PersonalPortfolioPanel,
+  usePersonalPortfolioCount,
+} from "@/components/PersonalPortfolioPanel";
 import { RiskBadge, RiskScaleLegend, computeStockRisk } from "@/components/RiskBadge";
 import { StockDetailModal } from "@/components/StockDetailModal";
 import { TopPickTab } from "@/components/TopPickTab";
@@ -51,6 +54,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import {
   RefreshCw,
+  ArrowLeft,
   Search,
   Sun,
   Moon,
@@ -114,7 +118,13 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
   const personalPortfolioCount = usePersonalPortfolioCount();
 
   const handleToggleQuickPanel = (panel: Exclude<QuickPanelType, "none">) => {
-    setQuickPanel((prev) => (prev === panel ? "none" : panel));
+    setQuickPanel((prev) => {
+      const next = prev === panel ? "none" : panel;
+      if (next === "personal-portfolio") {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+      return next;
+    });
   };
 
   const handleJumpToSection = (elementId: string) => {
@@ -457,7 +467,10 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
             <Button
               size="sm"
               variant="secondary"
-              onClick={() => setActiveTab("simulator")}
+              onClick={() => {
+                setQuickPanel("none");
+                setActiveTab("simulator");
+              }}
               className="gap-1.5 text-xs"
               data-testid="button-header-basket"
             >
@@ -496,6 +509,31 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
 
       {/* Main Content */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+        {quickPanel === "personal-portfolio" ? (
+          <div className="space-y-4" data-testid="dedicated-personal-portfolio-page">
+            <div className="flex items-center justify-between gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setQuickPanel("none")}
+                className="gap-1.5 font-semibold"
+                data-testid="btn-back-to-dashboard"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Back to Main Dashboard</span>
+              </Button>
+            </div>
+            <PersonalPortfolioPanel
+              stocks={allSimulatorStocks}
+              basketSet={basketSet}
+              onAddToBasket={toggleBasketStock}
+              onAddCustomStock={handleAddCustomStock}
+              onClose={() => setQuickPanel("none")}
+            />
+          </div>
+        ) : (
+          <>
         <TsxMarketBanner stocks={stocks} />
         <Tabs
           value={activeTab}
@@ -1512,6 +1550,8 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
             <SavedPlansTab stocks={allSimulatorStocks} onLoadPlan={handleLoadPlan} />
           </TabsContent>
         </Tabs>
+          </>
+        )}
       </main>
 
       {/* Global Informational Disclaimer Footer */}
