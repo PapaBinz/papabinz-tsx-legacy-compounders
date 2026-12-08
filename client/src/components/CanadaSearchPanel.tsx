@@ -55,6 +55,11 @@ const QUICK_EXAMPLES = [
   "ATD",
   "HHIC",
   "XEQT",
+  "AAPL",
+  "KO",
+  "MSFT",
+  "MC.PA",
+  "VOD.L",
 ];
 
 function formatCompactCap(val: number | null): string {
@@ -234,7 +239,7 @@ export function CanadaSearchPanel({ onClose }: CanadaSearchPanelProps) {
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <Badge className="bg-red-600 text-white border-0 font-mono text-xs font-bold">
-                    {selectedQuote.tmxSymbol} · TSX
+                    {selectedQuote.tmxSymbol} · {(selectedQuote.exchange ?? "TSX").replace("Euronext Paris (EPA)", "EPA").replace("London (LSE)", "LSE")}
                   </Badge>
                   <span className="font-bold text-base sm:text-lg">{selectedQuote.name}</span>
                 </div>
