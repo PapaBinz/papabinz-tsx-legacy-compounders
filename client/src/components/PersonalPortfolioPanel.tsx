@@ -31,6 +31,7 @@ import {
   PersonalPortfolioChartBanner,
   type PersonalPortfolioAnalyticsData,
 } from "@/components/PersonalPortfolioChartBanner";
+import { PortfolioAllocationChart } from "@/components/PortfolioAllocationChart";
 
 export type PortfolioItemStatus = "future" | "owned";
 
@@ -954,6 +955,31 @@ export function PersonalPortfolioPanel({
                     estAnnualDividends={floraStats.estAnnualDividends}
                     onRefresh={() => setRefreshNonce((n) => n + 1)}
                   />
+
+                  {/* Portfolio Allocation Donut Charts */}
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-3" data-testid="allocation-charts-grid">
+                    <PortfolioAllocationChart
+                      title="Pierre"
+                      accent="blue"
+                      items={pierreItems}
+                      stocks={stocks}
+                      testId="allocation-chart-pierre"
+                    />
+                    <PortfolioAllocationChart
+                      title="Flora"
+                      accent="rose"
+                      items={floraItems}
+                      stocks={stocks}
+                      testId="allocation-chart-flora"
+                    />
+                    <PortfolioAllocationChart
+                      title="Pierre + Flora"
+                      accent="emerald"
+                      items={[...pierreItems, ...floraItems]}
+                      stocks={stocks}
+                      testId="allocation-chart-combined"
+                    />
+                  </div>
                 </div>
               );
             })()
@@ -970,6 +996,16 @@ export function PersonalPortfolioPanel({
               onRefresh={() => setRefreshNonce((n) => n + 1)}
             />
           ))}
+
+        {items.length > 0 && !isSplitMode && (
+          <PortfolioAllocationChart
+            title="Portfolio"
+            accent="fuchsia"
+            items={items}
+            stocks={stocks}
+            testId="allocation-chart-single"
+          />
+        )}
 
         {/* Add Ticker Form */}
         <form
