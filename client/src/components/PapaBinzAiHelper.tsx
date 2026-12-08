@@ -10,208 +10,73 @@ import { Badge } from "@/components/ui/badge";
 import { ExternalLink, Send, X, Sparkles, Loader2 } from "lucide-react";
 
 /**
- * Sculpted 3D-Style Animated Waving Old Man SVG Avatar (PapaBinZ AI)
+ * Custom PapaBinZ Portrait Avatar with Animated 3D Waving Hand
  */
 export function WavingOldManSvg({ className = "w-12 h-12" }: { className?: string }) {
   return (
-    <svg
-      viewBox="0 0 64 64"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      className={className}
-      aria-hidden="true"
-    >
-      <defs>
-        {/* 3D Skin Gradient */}
-        <radialGradient id="pb3dSkin" cx="38%" cy="32%" r="68%">
-          <stop offset="0%" stopColor="#ffedd5" />
-          <stop offset="55%" stopColor="#fdba74" />
-          <stop offset="100%" stopColor="#ea580c" stopOpacity="0.85" />
-        </radialGradient>
-        {/* 3D Beard / Hair Gradient */}
-        <radialGradient id="pb3dBeard" cx="35%" cy="28%" r="72%">
-          <stop offset="0%" stopColor="#ffffff" />
-          <stop offset="65%" stopColor="#e2e8f0" />
-          <stop offset="100%" stopColor="#94a3b8" />
-        </radialGradient>
-        {/* 3D Navy Sweater Gradient */}
-        <radialGradient id="pb3dSweater" cx="32%" cy="22%" r="75%">
-          <stop offset="0%" stopColor="#3b82f6" />
-          <stop offset="55%" stopColor="#1d4ed8" />
-          <stop offset="100%" stopColor="#172554" />
-        </radialGradient>
-        {/* 3D Red Bow Tie Gradient */}
-        <linearGradient id="pb3dBow" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#fca5a5" />
-          <stop offset="45%" stopColor="#ef4444" />
-          <stop offset="100%" stopColor="#991b1b" />
-        </linearGradient>
-        {/* 3D Glasses Lens Reflection */}
-        <linearGradient id="pb3dLens" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.8" />
-          <stop offset="50%" stopColor="#bae6fd" stopOpacity="0.3" />
-          <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.15" />
-        </linearGradient>
-        {/* Soft 3D Drop Shadow Filter */}
-        <filter id="pb3dShadow" x="-15%" y="-15%" width="130%" height="135%">
-          <feDropShadow dx="0" dy="2" stdDeviation="1.8" floodColor="#0f172a" floodOpacity="0.45" />
-        </filter>
-      </defs>
-
-      {/* Motion sparkles near waving hand */}
-      <path
-        d="M54.5 14.5 C56.8 16.5, 58 19, 58 22"
-        stroke="#fef08a"
-        strokeWidth="2.1"
-        strokeLinecap="round"
-      />
-      <path
-        d="M58.8 11.5 C61.2 14.5, 62.2 17.8, 62.2 21"
-        stroke="#fde047"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        opacity="0.88"
-      />
-
-      <g filter="url(#pb3dShadow)">
-        {/* 3D Torso / Sweater */}
-        <path
-          d="M13 59 C13 46.5, 20.5 42, 30 42 C39.5 42, 47 46.5, 47 59 Z"
-          fill="url(#pb3dSweater)"
+    <div className={`relative inline-flex items-center justify-center ${className}`}>
+      {/* Circular 3D Glossy Portrait Frame */}
+      <div className="w-full h-full rounded-full overflow-hidden border-2 border-white/85 shadow-[0_3px_10px_rgba(0,0,0,0.45),inset_0_2px_4px_rgba(255,255,255,0.5)] bg-slate-100 papabinz-head-bob">
+        <img
+          src="/papabinz-avatar.png"
+          alt="PapaBinZ AI"
+          className="w-full h-full object-cover scale-105"
+          draggable={false}
         />
-        {/* Subtle 3D chest highlight */}
-        <ellipse cx="26" cy="51" rx="7" ry="4" fill="#60a5fa" opacity="0.25" />
+      </div>
 
-        {/* Collar & 3D Red Bow Tie */}
-        <path d="M24.5 42.5 L30 49.5 L35.5 42.5 Z" fill="#f8fafc" />
-        <path d="M25 48.8 L30 46.8 L25 44.8 Z" fill="url(#pb3dBow)" />
-        <path d="M35 48.8 L30 46.8 L35 44.8 Z" fill="url(#pb3dBow)" />
-        <circle cx="30" cy="46.8" r="1.7" fill="#dc2626" />
-        <circle cx="29.5" cy="46.3" r="0.6" fill="#fecaca" />
-
-        {/* 3D Waving Right Arm & Hand */}
-        <g className="papabinz-waving-arm">
-          <path
-            d="M44 48 C49.2 42, 51.5 34.8, 51.5 26.5"
-            stroke="url(#pb3dSweater)"
-            strokeWidth="7"
-            strokeLinecap="round"
-          />
-          {/* White cuff */}
-          <path
-            d="M49.2 29.2 L53.6 28.5"
-            stroke="#f8fafc"
-            strokeWidth="2.4"
-            strokeLinecap="round"
-          />
-          {/* 3D Hand */}
-          <circle cx="51.2" cy="23.5" r="4.8" fill="url(#pb3dSkin)" />
-          <ellipse cx="49.8" cy="22" rx="1.6" ry="1.1" fill="#fff7ed" opacity="0.65" />
-          {/* Friendly fingers */}
-          <path
-            d="M48.5 20.2 L47.2 17.2 M50.8 19.2 L50.8 16.2 M53.2 19.8 L54.2 17"
-            stroke="#fdba74"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-          />
+      {/* Animated 3D Waving Hand Badge overlapping bottom-right */}
+      <svg
+        viewBox="0 0 36 36"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        className="w-7 h-7 absolute -right-2 -bottom-1.5 drop-shadow-[0_2px_4px_rgba(0,0,0,0.55)] pointer-events-none"
+        aria-hidden="true"
+      >
+        <defs>
+          <radialGradient id="pbHandSkin" cx="35%" cy="30%" r="72%">
+            <stop offset="0%" stopColor="#ffedd5" />
+            <stop offset="55%" stopColor="#fdba74" />
+            <stop offset="100%" stopColor="#ea580c" />
+          </radialGradient>
+        </defs>
+        {/* Motion wave arcs */}
+        <path
+          d="M27.5 6.5 C30 8.5, 31 11, 31 13.5"
+          stroke="#fef08a"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+        <path
+          d="M30.5 4.2 C33.2 6.8, 34.4 10, 34.2 13"
+          stroke="#fde047"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          opacity="0.9"
+        />
+        {/* Animated Waving Hand */}
+        <g
+          style={{
+            transformOrigin: "16px 28px",
+            animation: "papabinzWave 1.3s ease-in-out infinite",
+          }}
+        >
+          {/* Wrist */}
+          <rect x="13" y="22" width="7" height="7" rx="3" fill="#1e293b" stroke="#ffffff" strokeWidth="1.2" />
+          {/* Palm */}
+          <ellipse cx="16.5" cy="19.5" rx="6.5" ry="6.2" fill="url(#pbHandSkin)" stroke="#9a3412" strokeWidth="1" />
+          {/* Fingers */}
+          <rect x="10.2" y="10.5" width="3" height="8.5" rx="1.5" transform="rotate(-14 10.2 10.5)" fill="url(#pbHandSkin)" stroke="#9a3412" strokeWidth="0.9" />
+          <rect x="13.8" y="8.2" width="3" height="9.8" rx="1.5" transform="rotate(-4 13.8 8.2)" fill="url(#pbHandSkin)" stroke="#9a3412" strokeWidth="0.9" />
+          <rect x="17.5" y="8.6" width="3" height="9.5" rx="1.5" transform="rotate(6 17.5 8.6)" fill="url(#pbHandSkin)" stroke="#9a3412" strokeWidth="0.9" />
+          <rect x="20.8" y="10.8" width="2.8" height="8" rx="1.4" transform="rotate(16 20.8 10.8)" fill="url(#pbHandSkin)" stroke="#9a3412" strokeWidth="0.9" />
+          {/* Thumb */}
+          <rect x="7.8" y="17" width="3.2" height="6.8" rx="1.6" transform="rotate(-48 7.8 17)" fill="url(#pbHandSkin)" stroke="#9a3412" strokeWidth="0.9" />
+          {/* 3D specular highlight on palm */}
+          <ellipse cx="15.2" cy="18.2" rx="2.4" ry="1.6" fill="#ffffff" opacity="0.45" />
         </g>
-
-        {/* 3D Head with gentle bob */}
-        <g className="papabinz-head-bob">
-          {/* 3D Ears */}
-          <circle cx="17" cy="29" r="3.4" fill="url(#pb3dSkin)" />
-          <circle cx="43" cy="29" r="3.4" fill="url(#pb3dSkin)" />
-
-          {/* 3D Side Tufts of White Hair */}
-          <circle cx="16.8" cy="23.5" r="4.5" fill="url(#pb3dBeard)" />
-          <circle cx="43.2" cy="23.5" r="4.5" fill="url(#pb3dBeard)" />
-          <path
-            d="M19.5 16.5 C24 12, 36 12, 40.5 16.5"
-            stroke="url(#pb3dBeard)"
-            strokeWidth="4"
-            strokeLinecap="round"
-          />
-
-          {/* 3D Sculpted Head / Face */}
-          <ellipse cx="30" cy="27.5" rx="12.8" ry="13.8" fill="url(#pb3dSkin)" />
-          {/* Forehead 3D specular gloss */}
-          <ellipse cx="26.5" cy="19.5" rx="5.2" ry="2.6" fill="#ffffff" opacity="0.38" />
-
-          {/* Rosy 3D cheeks */}
-          <circle cx="22.2" cy="30.8" r="2.5" fill="#fb7185" opacity="0.45" />
-          <circle cx="37.8" cy="30.8" r="2.5" fill="#fb7185" opacity="0.45" />
-
-          {/* 3D Fluffy White Beard */}
-          <path
-            d="M18 30.8 C18 41.5, 23.8 46.2, 30 46.2 C36.2 46.2, 42 41.5, 42 30.8 C39.2 34, 35 35.2, 30 35.2 C25 35.2, 20.8 34, 18 30.8 Z"
-            fill="url(#pb3dBeard)"
-          />
-          {/* Beard 3D highlight */}
-          <ellipse cx="27.5" cy="40.5" rx="4.5" ry="2.2" fill="#ffffff" opacity="0.6" />
-
-          {/* 3D Mustache */}
-          <path
-            d="M22.5 34 C25.2 31.4, 28.4 32.2, 30 34 C31.6 32.2, 34.8 31.4, 37.5 34 C35.2 36, 32 36.2, 30 34.8 C28 36.2, 24.8 36, 22.5 34 Z"
-            fill="#ffffff"
-          />
-
-          {/* 3D Nose */}
-          <ellipse cx="30" cy="30.2" rx="2.3" ry="1.8" fill="#fb923c" />
-          <ellipse cx="29.3" cy="29.6" rx="0.9" ry="0.6" fill="#ffedd5" opacity="0.8" />
-
-          {/* Warm Smile */}
-          <path
-            d="M27.2 37 Q30 39.6 32.8 37"
-            stroke="#9a3412"
-            strokeWidth="1.7"
-            strokeLinecap="round"
-            fill="none"
-          />
-
-          {/* 3D Glasses with Lens Glint */}
-          <circle
-            cx="24.8"
-            cy="26.5"
-            r="4.1"
-            fill="url(#pb3dLens)"
-            stroke="#1e293b"
-            strokeWidth="1.6"
-          />
-          <circle
-            cx="35.2"
-            cy="26.5"
-            r="4.1"
-            fill="url(#pb3dLens)"
-            stroke="#1e293b"
-            strokeWidth="1.6"
-          />
-          <line x1="28.9" y1="26.5" x2="31.1" y2="26.5" stroke="#1e293b" strokeWidth="1.6" />
-          {/* Specular glints on lenses */}
-          <path d="M22.6 24.6 L24.2 23.6" stroke="#ffffff" strokeWidth="1.2" strokeLinecap="round" opacity="0.85" />
-          <path d="M33 24.6 L34.6 23.6" stroke="#ffffff" strokeWidth="1.2" strokeLinecap="round" opacity="0.85" />
-
-          {/* Sparkling Eyes */}
-          <circle cx="24.8" cy="26.8" r="1.5" fill="#0f172a" />
-          <circle cx="24.3" cy="26.2" r="0.5" fill="#ffffff" />
-          <circle cx="35.2" cy="26.8" r="1.5" fill="#0f172a" />
-          <circle cx="34.7" cy="26.2" r="0.5" fill="#ffffff" />
-
-          {/* Friendly 3D White Eyebrows */}
-          <path
-            d="M21 21.4 Q24.8 19.6 28.2 21.4"
-            stroke="#ffffff"
-            strokeWidth="2.3"
-            strokeLinecap="round"
-          />
-          <path
-            d="M31.8 21.4 Q35.2 19.6 39 21.4"
-            stroke="#ffffff"
-            strokeWidth="2.3"
-            strokeLinecap="round"
-          />
-        </g>
-      </g>
-    </svg>
+      </svg>
+    </div>
   );
 }
 
