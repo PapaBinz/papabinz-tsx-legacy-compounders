@@ -1149,6 +1149,101 @@ export async function getTsxIndexOverview(): Promise<TsxIndexResponse> {
   return payload;
 }
 
+// ===================== US MARKET INDEXES (NYSE Composite / NASDAQ Composite) =====================
+const US_INDEXES: Record<string, { yahoo: string; symbol: string; name: string }> = {
+  nyse: { yahoo: "^NYA", symbol: "^NYA", name: "NYSE Composite Index" },
+  nasdaq: { yahoo: "^IXIC", symbol: "^IXIC", name: "NASDAQ Composite Index" },
+};
+const usIndexCache = new Map<string, { data: TsxIndexResponse; expiresAt: number }>();
+
+export async function getUsIndexOverview(which: string): Promise<TsxIndexResponse | null> {
+  const cfg = US_INDEXES[which.toLowerCase()];
+  if (!cfg) return null;
+  const cached = usIndexCache.get(which);
+  if (cached && cached.expiresAt > Date.now()) return cached.data;
+  const H = { headers: { "User-Agent": "Mozilla/5.0" } };
+  const enc = encodeURIComponent(cfg.yahoo);
+  let price: number | null = null;
+  let change: number | null = null;
+  let changesPercentage: number | null = null;
+  let dayHigh: number | null = null;
+  let dayLow: number | null = null;
+  let yearHigh: number | null = null;
+  let yearLow: number | null = null;
+  let series: TsxIndexPoint[] = [];
+  let daySeries: TsxIndexPoint[] = [];
+  try {
+    const [dRes, yRes] = await Promise.all([
+      fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${enc}?range=1d&interval=5m`, H).catch(() => null),
+      fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${enc}?range=5y&interval=1d`, H).catch(() => null),
+    ]);
+    const day = dRes && dRes.ok ? ((await dRes.json()) as any)?.chart?.result?.[0] : null;
+    const yr = yRes && yRes.ok ? ((await yRes.json()) as any)?.chart?.result?.[0] : null;
+    const meta = day?.meta ?? yr?.meta;
+    if (meta) {
+      price = toFiniteNum(meta.regularMarketPrice);
+      const prev = toFiniteNum(day?.meta?.chartPreviousClose ?? meta.previousClose);
+      if (price !== null && prev !== null && prev > 0) {
+        change = Number((price - prev).toFixed(2));
+        changesPercentage = Number(((change / prev) * 100).toFixed(4));
+      }
+      dayHigh = toFiniteNum(meta.regularMarketDayHigh);
+      dayLow = toFiniteNum(meta.regularMarketDayLow);
+      yearHigh = toFiniteNum(meta.fiftyTwoWeekHigh);
+      yearLow = toFiniteNum(meta.fiftyTwoWeekLow);
+    }
+    const parse = (r: any, intraday: boolean): TsxIndexPoint[] => {
+      const ts: number[] = Array.isArray(r?.timestamp) ? r.timestamp : [];
+      const q = r?.indicators?.quote?.[0] ?? {};
+      const out: TsxIndexPoint[] = [];
+      for (let i = 0; i < ts.length; i++) {
+        const cl = toFiniteNum(q.close?.[i]);
+        if (cl === null) continue;
+        const dt = new Date(ts[i] * 1000);
+        const label = intraday
+          ? dt.toLocaleTimeString("en-CA", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hour12: false })
+          : dt.toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+        out.push({ date: label, open: toFiniteNum(q.open?.[i]), high: toFiniteNum(q.high?.[i]), low: toFiniteNum(q.low?.[i]), close: Number(cl.toFixed(2)) });
+      }
+      return out;
+    };
+    if (yr) series = parse(yr, false);
+    if (day) daySeries = parse(day, true);
+    // Make the last daily close match the live price
+    if (price !== null && series.length > 0) {
+      const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+      const last = series[series.length - 1];
+      if (last.date === today) last.close = Number(price.toFixed(2));
+    }
+  } catch (err) {
+    console.warn(`US index fetch warning (${cfg.yahoo}):`, err);
+  }
+  if (daySeries.length < 2 && price !== null) {
+    const prevClose = change !== null ? Number((price - change).toFixed(2)) : price;
+    daySeries = [
+      { date: "09:30", open: prevClose, high: prevClose, low: prevClose, close: prevClose },
+      { date: "Now", open: price, high: price, low: price, close: price },
+    ];
+  }
+  const payload: TsxIndexResponse = {
+    symbol: cfg.symbol,
+    name: cfg.name,
+    price,
+    change,
+    changesPercentage,
+    dayHigh,
+    dayLow,
+    yearHigh,
+    yearLow,
+    series,
+    daySeries,
+    fetchedAt: new Date().toISOString(),
+    source: `Yahoo Finance (${cfg.name})`,
+  };
+  usIndexCache.set(which, { data: payload, expiresAt: Date.now() + 55_000 });
+  return payload;
+}
+
 export interface CanadianSearchResult {
   symbol: string;       // e.g. SHOP.TO or BBD-B.TO
   tmxSymbol: string;    // e.g. SHOP or BBD.B

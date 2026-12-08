@@ -14,6 +14,7 @@ import {
   runHistoricalBacktest,
   getCanadianEtfsData,
   getTsxIndexOverview,
+  getUsIndexOverview,
   searchAllCanadianStocks,
   getCanadianLiveQuote,
   getAnyLiveQuote,
@@ -147,6 +148,17 @@ export async function registerRoutes(
   });
 
   // Live S&P/TSX Composite Index (^TSX) quote + daily chart series
+  // Live NYSE Composite (^NYA) and NASDAQ Composite (^IXIC)
+  app.get("/api/us-index/:which", async (req, res) => {
+    try {
+      const data = await getUsIndexOverview(String(req.params.which || ""));
+      if (!data) return res.status(404).json({ message: "Unknown index" });
+      res.json(data);
+    } catch (err: any) {
+      res.status(500).json({ message: "Failed to fetch US index", detail: err?.message || String(err) });
+    }
+  });
+
   app.get("/api/tsx-index", async (_req, res) => {
     try {
       const data = await getTsxIndexOverview();
@@ -326,10 +338,12 @@ export async function registerRoutes(
 
     try {
       // Pull the EXACT same cached data feeds the app displays (same functions as /api/universe, /api/etfs, /api/tsx-index)
-      const [tsxIdx, universe, etfData] = await Promise.all([
+      const [tsxIdx, universe, etfData, nyseIdx, nasdaqIdx] = await Promise.all([
         getTsxIndexOverview().catch(() => null),
         getUniverseData().catch(() => null),
         getCanadianEtfsData().catch(() => null),
+        getUsIndexOverview("nyse").catch(() => null),
+        getUsIndexOverview("nasdaq").catch(() => null),
       ]);
 
       // Same rounding as the app UI (Intl.NumberFormat), so numbers match to the cent
@@ -358,6 +372,14 @@ export async function registerRoutes(
         contextLines.push(
           `S&P/TSX Composite Index: ${f2(tsxIdx.price)} | Change: ${sgn(tsxIdx.change)} pts (${sgn(tsxIdx.changesPercentage)}%) | Day Range: ${f2(tsxIdx.dayLow)} - ${f2(tsxIdx.dayHigh)} | 52W Range: ${f2(tsxIdx.yearLow)} - ${f2(tsxIdx.yearHigh)}`
         );
+      }
+
+      for (const idx of [nyseIdx, nasdaqIdx]) {
+        if (idx && typeof idx.price === "number") {
+          contextLines.push(
+            `${idx.name} (${idx.symbol}, points, USD market): ${f2(idx.price)} | Change: ${sgn(idx.change)} pts (${sgn(idx.changesPercentage)}%) | Day Range: ${f2(idx.dayLow)} - ${f2(idx.dayHigh)} | 52W Range: ${f2(idx.yearLow)} - ${f2(idx.yearHigh)}`
+          );
+        }
       }
 
       const knownTickers = new Set<string>();
@@ -454,10 +476,14 @@ export async function registerRoutes(
       const stripped = question.replace(/\b(NASDAQ|NYSE|NYSEARCA|AMEX|EPA|EURONEXT|LSE|LON|TSX|TSXV|CVE)\s*:\s*[A-Za-z0-9.\-]+/gi, " ");
       const rawWords: string[] =
         stripped.match(/\b[A-Za-z0-9]{1,6}(?:[.\-][A-Za-z]{1,2})?(?:\.(?:TO|V|US|PA|L))?\b/g) ?? [];
+      const LOWER_STOP = /^(price|prix|stock|stocks|quote|share|shares|today|now|what|is|the|of|for|and|a|an|how|much|cost|yield|dividend|div|news|info|tell|me|about|vs|buy|sell|hold|le|la|les|de|du|des|cours|action|actions|aujourd|hui|combien|quel|quelle|est|of|on|in|at|to|my|please|svp|give|show|compare|vs)$/i;
+      const shortQuestion = question.trim().split(/\s+/).length <= 4;
       for (const w of rawWords) {
+        if (shortQuestion && w !== w.toUpperCase() && LOWER_STOP.test(w)) continue;
         if (/[0-9]/.test(w) && !/\.(PA|L)$/i.test(w)) continue;
         const suffixed = /\.(TO|V|US|PA|L)$/i.test(w);
-        if (!(w === w.toUpperCase() || suffixed)) continue;
+        // Short questions like "aapl" or "price ko": accept lowercase tickers too
+        if (!(w === w.toUpperCase() || suffixed || shortQuestion)) continue;
         const up = w.toUpperCase();
         const base = up.replace(/\.TO$/, "");
         if (STOP.has(base)) continue;
@@ -466,7 +492,9 @@ export async function registerRoutes(
       }
       // Company names (e.g. "Apple", "LVMH", "Vodafone"): resolve with the same global search the app uses
       if (mentioned.length < 2) {
-        const nameWords = (stripped.match(/\b[A-Z][a-zA-Z&]{3,}\b/g) ?? []).filter(
+        const nameWords = (stripped.match(shortQuestion ? /\b[A-Za-z][a-zA-Z&]{3,}\b/g : /\b[A-Z][a-zA-Z&]{3,}\b/g) ?? []).filter(
+          (w: string) => !LOWER_STOP.test(w)
+        ).filter(
           (w: string) => !STOP.has(w.toUpperCase()) && !/^(What|When|Where|Which|Should|Could|Would|Price|Stock|Share|Shares|Dividend|Yield|Today|Tell|Give|Compare|Please|Hello|Show|About|With|Does|Will|Buy|Sell|Hold)$/i.test(w)
         );
         for (const w of nameWords.slice(0, 2)) {
@@ -479,7 +507,7 @@ export async function registerRoutes(
       }
       const targets = mentioned.slice(0, 5);
       if (targets.length > 0) {
-        const extraGroups = await Promise.all(targets.map((t) => getAllListingsForTicker(t).catch(() => [])));
+        const extraGroups = await Promise.all(targets.map((t) => getAllListingsForTicker(t).catch((): Awaited<ReturnType<typeof getAllListingsForTicker>> => [])));
         // If a bare ticker only matched a Canadian CDR (or nothing), also look up the main home listing by name (e.g. LVMH -> MC.PA)
         await Promise.all(
           targets.map(async (t, i) => {
@@ -496,7 +524,13 @@ export async function registerRoutes(
             } catch { /* ignore */ }
           })
         );
-        const extra = extraGroups.flat();
+        const seenSym = new Set<string>();
+        const extra = extraGroups.flat().filter((q) => {
+          const k = `${q.symbol}|${q.exchange}`;
+          if (seenSym.has(k)) return false;
+          seenSym.add(k);
+          return true;
+        });
         const money = (v: number | null | undefined, cur: string) => {
           if (typeof v !== "number" || !Number.isFinite(v)) return "N/A";
           if (cur === "CAD") return fp(v);

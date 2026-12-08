@@ -27,6 +27,18 @@ const RANGE_TRADING_DAYS: Record<Exclude<RangeKey, "Day">, number> = {
 
 interface TsxMarketBannerProps {
   stocks: StockScreenerRow[];
+  /** API endpoint for the index (defaults to the S&P/TSX Composite) */
+  endpoint?: string;
+  /** Header label, e.g. "Toronto Stock Exchange · ^TSX" */
+  title?: string;
+  /** Short name used in the UP/DOWN badge, e.g. "TSX", "NYSE", "NASDAQ" */
+  shortName?: string;
+  /** Default index name shown under the header */
+  defaultName?: string;
+  /** Prefix for test ids */
+  testPrefix?: string;
+  /** Show the PapaBinZ 24 TSX leaders breadth bar */
+  showBreadth?: boolean;
 }
 
 function formatIndexNum(val: number | null | undefined): string {
@@ -50,12 +62,21 @@ function formatAxisDate(iso: string, range: RangeKey): string {
   return `${months[m] ?? parts[1]} ${d}`;
 }
 
-export function TsxMarketBanner({ stocks }: TsxMarketBannerProps) {
+export function TsxMarketBanner({
+  stocks,
+  endpoint = "/api/tsx-index",
+  title = "Toronto Stock Exchange · ^TSX",
+  shortName = "TSX",
+  defaultName = "S&P/TSX Composite Index",
+  testPrefix = "tsx",
+  showBreadth = true,
+}: TsxMarketBannerProps) {
   const [range, setRange] = useState<RangeKey>("3M");
 
   const { data, isLoading } = useQuery<TsxIndexResponse>({
-    queryKey: ["/api/tsx-index"],
+    queryKey: [endpoint],
     staleTime: 60_000,
+    refetchInterval: 60_000,
     refetchOnWindowFocus: false,
   });
 
@@ -104,7 +125,7 @@ export function TsxMarketBanner({ stocks }: TsxMarketBannerProps) {
   const todayIsUp = (data?.change ?? 0) >= 0;
   const chartIsUp = periodStats.isUp;
   const strokeColor = chartIsUp ? "#059669" : "#e11d48";
-  const gradientId = chartIsUp ? "tsxAreaUp" : "tsxAreaDown";
+  const gradientId = `${testPrefix}${chartIsUp ? "AreaUp" : "AreaDown"}`;
 
   const yDomain = useMemo(() => {
     if (chartData.length === 0) return ["auto", "auto"] as const;
@@ -121,7 +142,7 @@ export function TsxMarketBanner({ stocks }: TsxMarketBannerProps) {
   return (
     <Card
       className="border-border/80 bg-card/95 shadow-sm overflow-hidden"
-      data-testid="tsx-market-banner"
+      data-testid={`${testPrefix}-market-banner`}
     >
       <CardContent className="p-4 sm:p-5">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
@@ -131,7 +152,7 @@ export function TsxMarketBanner({ stocks }: TsxMarketBannerProps) {
               <div className="flex items-center gap-2">
                 <Activity className="w-4 h-4 text-primary" />
                 <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Toronto Stock Exchange · ^TSX
+                  {title}
                 </span>
               </div>
               {data?.price !== null && data?.price !== undefined && (
@@ -142,26 +163,26 @@ export function TsxMarketBanner({ stocks }: TsxMarketBannerProps) {
                       : "bg-rose-600/15 text-rose-700 dark:text-rose-300 border-rose-500/30 gap-1"
                   }
                   variant="outline"
-                  data-testid="badge-tsx-direction"
+                  data-testid={`badge-${testPrefix}-direction`}
                 >
                   {todayIsUp ? (
                     <TrendingUp className="w-3.5 h-3.5" />
                   ) : (
                     <TrendingDown className="w-3.5 h-3.5" />
                   )}
-                  <span>{todayIsUp ? "TSX UP TODAY" : "TSX DOWN TODAY"}</span>
+                  <span>{todayIsUp ? `${shortName} UP TODAY` : `${shortName} DOWN TODAY`}</span>
                 </Badge>
               )}
             </div>
 
             <div>
               <div className="text-xs font-medium text-muted-foreground">
-                {data?.name ?? "S&P/TSX Composite Index"}
+                {data?.name ?? defaultName}
               </div>
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mt-0.5">
                 <span
                   className="num text-2xl sm:text-3xl font-bold tracking-tight"
-                  data-testid="tsx-index-price"
+                  data-testid={`${testPrefix}-index-price`}
                 >
                   {isLoading ? "Loading..." : formatIndexNum(data?.price)}
                 </span>
@@ -172,7 +193,7 @@ export function TsxMarketBanner({ stocks }: TsxMarketBannerProps) {
                         ? "text-emerald-700 dark:text-emerald-400"
                         : "text-rose-600 dark:text-rose-400"
                     }`}
-                    data-testid="tsx-index-change"
+                    data-testid={`${testPrefix}-index-change`}
                   >
                     {todayIsUp ? "+" : ""}
                     {formatIndexNum(data.change)} (
@@ -200,7 +221,7 @@ export function TsxMarketBanner({ stocks }: TsxMarketBannerProps) {
             </div>
 
             {/* Live Up / Down Breadth Bar for our 24 TSX Compounders */}
-            {breadth.total > 0 && (
+            {showBreadth && breadth.total > 0 && (
               <div className="space-y-1">
                 <div className="flex items-center justify-between text-[11px]">
                   <span className="text-muted-foreground font-medium">
@@ -239,7 +260,7 @@ export function TsxMarketBanner({ stocks }: TsxMarketBannerProps) {
                         ? "text-emerald-700 dark:text-emerald-400"
                         : "text-rose-600 dark:text-rose-400"
                     }`}
-                    data-testid="tsx-period-change"
+                    data-testid={`${testPrefix}-period-change`}
                   >
                     {chartIsUp ? (
                       <TrendingUp className="w-3.5 h-3.5" />
@@ -261,7 +282,7 @@ export function TsxMarketBanner({ stocks }: TsxMarketBannerProps) {
                     variant={range === key ? "default" : "ghost"}
                     className="h-6 px-2 text-[11px] font-medium"
                     onClick={() => setRange(key)}
-                    data-testid={`btn-tsx-range-${key}`}
+                    data-testid={`btn-${testPrefix}-range-${key}`}
                   >
                     {key}
                   </Button>
@@ -269,7 +290,7 @@ export function TsxMarketBanner({ stocks }: TsxMarketBannerProps) {
               </div>
             </div>
 
-            <div className="h-[145px] w-full" data-testid="tsx-index-chart">
+            <div className="h-[145px] w-full" data-testid={`${testPrefix}-index-chart`}>
               {chartData.length > 1 ? (
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart
@@ -314,7 +335,7 @@ export function TsxMarketBanner({ stocks }: TsxMarketBannerProps) {
                         fontSize: "12px",
                       }}
                       labelFormatter={(label) => `Date: ${label}`}
-                      formatter={(val: number) => [formatIndexNum(val), "S&P/TSX Close"]}
+                      formatter={(val: number) => [formatIndexNum(val), `${shortName} Close`]}
                     />
                     <Area
                       type="monotone"
@@ -328,7 +349,7 @@ export function TsxMarketBanner({ stocks }: TsxMarketBannerProps) {
                 </ResponsiveContainer>
               ) : (
                 <div className="h-full flex items-center justify-center text-xs text-muted-foreground rounded-md border border-dashed">
-                  {isLoading ? "Loading S&P/TSX Composite chart..." : "TSX chart data unavailable"}
+                  {isLoading ? `Loading ${defaultName} chart...` : `${shortName} chart data unavailable`}
                 </div>
               )}
             </div>

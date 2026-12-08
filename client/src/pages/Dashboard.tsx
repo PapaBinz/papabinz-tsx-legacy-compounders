@@ -637,6 +637,24 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
         ) : (
           <>
         <TsxMarketBanner stocks={stocks} />
+        <TsxMarketBanner
+          stocks={stocks}
+          endpoint="/api/us-index/nyse"
+          title="New York Stock Exchange · ^NYA"
+          shortName="NYSE"
+          defaultName="NYSE Composite Index"
+          testPrefix="nyse"
+          showBreadth={false}
+        />
+        <TsxMarketBanner
+          stocks={stocks}
+          endpoint="/api/us-index/nasdaq"
+          title="NASDAQ Stock Market · ^IXIC"
+          shortName="NASDAQ"
+          defaultName="NASDAQ Composite Index"
+          testPrefix="nasdaq"
+          showBreadth={false}
+        />
         <Tabs
           value={activeTab}
           onValueChange={(val) => {
