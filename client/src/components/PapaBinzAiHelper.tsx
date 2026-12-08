@@ -120,22 +120,11 @@ export function PapaBinzAiButton({
         title="Ask PapaBinZ AI about TSX stocks, your portfolio, finance, or any topic (100% Free)"
         aria-label="Open PapaBinZ AI Helper"
         data-testid="btn-papabinz-ai"
-        className={`relative inline-flex items-center gap-2 pl-1.5 pr-4 py-1 rounded-full btn-papabinz-red-flash text-white border-2 border-white/95 cursor-pointer shrink-0 transition-transform hover:scale-105 active:scale-95 shadow-[inset_0_2px_4px_rgba(255,255,255,0.45),inset_0_-3px_6px_rgba(127,29,29,0.7)] ${
+        className={`relative inline-flex items-center justify-center w-14 h-14 p-0.5 rounded-full btn-papabinz-red-flash border-2 border-white/95 cursor-pointer shrink-0 transition-transform hover:scale-105 active:scale-95 shadow-[0_4px_14px_rgba(220,38,38,0.45),inset_0_2px_4px_rgba(255,255,255,0.5)] overflow-visible ${
           isOpen ? "ring-4 ring-offset-2 ring-red-400 scale-105" : ""
         }`}
       >
-        {/* 3D Glossy Medallion Frame for Waving Old Man */}
-        <div className="relative flex items-center justify-center w-12 h-12 rounded-full bg-gradient-to-br from-white/35 via-red-400/20 to-red-950/60 border border-white/50 shadow-[inset_0_2px_5px_rgba(255,255,255,0.6),0_3px_8px_rgba(0,0,0,0.4)] overflow-visible">
-          <WavingOldManSvg className="w-12 h-12" />
-        </div>
-        <div className="flex flex-col items-start text-left leading-tight">
-          <span className="text-xs sm:text-sm font-extrabold tracking-tight drop-shadow-[0_2px_3px_rgba(0,0,0,0.65)]">
-            PapaBinZ AI
-          </span>
-          <span className="text-[10px] font-bold text-yellow-200 tracking-wide uppercase drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]">
-            3D · Free Helper
-          </span>
-        </div>
+        <WavingOldManSvg className="w-full h-full" />
       </button>
     </div>
   );
