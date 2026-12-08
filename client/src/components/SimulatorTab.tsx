@@ -800,7 +800,7 @@ export function SimulatorTab({
                       setShowSuggestions(true);
                     }}
                     onFocus={() => setShowSuggestions(true)}
-                    placeholder="Enter a Ticker (e.g. SHOP, ZEB, VDY, HHIC, RY, XEQT...)"
+                    placeholder="Enter a Ticker: TSX, TSXV, NYSE, NASDAQ, EPA, LSE (e.g. RY, ZEB, AAPL, MC.PA, VOD.L)"
                     className="pl-8 h-9 text-xs"
                     data-testid="input-basket-ticker"
                   />

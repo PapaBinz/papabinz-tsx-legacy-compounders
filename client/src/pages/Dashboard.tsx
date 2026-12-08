@@ -884,8 +884,8 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                 <button
                   type="button"
                   onClick={() => handleToggleQuickPanel("canada-search")}
-                  title="Search all Canadian stocks and ETFs (legacy and recent)"
-                  aria-label="Search all Canadian stocks and ETFs"
+                  title="Search stocks and ETFs on TSX, TSXV, NYSE, NASDAQ, EPA and LSE"
+                  aria-label="Search stocks and ETFs on all supported exchanges"
                   data-testid="btn-maple-canada-search"
                   className={`relative z-10 w-[58px] h-[58px] flex items-center justify-center cursor-pointer shrink-0 transition-transform hover:scale-105 active:scale-95 focus:outline-none ${
                     quickPanel === "canada-search"

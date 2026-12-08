@@ -1028,7 +1028,7 @@ export function PersonalPortfolioPanel({
                   setShowSuggestions(true);
                 }}
                 onFocus={() => setShowSuggestions(true)}
-                placeholder="Ticker or company (e.g. RY, ENB, ZEB, HHIC...)"
+                placeholder="Ticker or company: TSX, TSXV, NYSE, NASDAQ, EPA, LSE (e.g. RY, AAPL, MC.PA, VOD.L)"
                 className="pl-8 h-9 text-xs"
                 data-testid="input-portfolio-ticker"
               />

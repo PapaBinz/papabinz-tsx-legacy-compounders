@@ -42,7 +42,7 @@ export async function searchCanadianTickers(
     const remote: CanadianSearchSuggestion[] = (json.results ?? []).map(
       (r: any) => ({
         symbol: r.symbol,
-        shortTicker: r.tmxSymbol || r.symbol.replace(/\.(TO|V|NE|CN)$/i, ""),
+        shortTicker: /\.(US|PA|L)$/i.test(r.symbol) ? r.symbol : r.tmxSymbol || r.symbol.replace(/\.(TO|V|NE|CN)$/i, ""),
         name: r.name,
         exchange: r.exchange || "TSX",
         fromUniverse: false,
@@ -61,20 +61,32 @@ export async function searchCanadianTickers(
 export async function fetchCustomCanadianStock(
   rawSymbol: string
 ): Promise<StockScreenerRow> {
-  const cleaned = rawSymbol.trim().toUpperCase();
-  const bare = cleaned.replace(/\.(TO|V|NE|CN)$/i, "");
+  const cleaned = rawSymbol.trim().toUpperCase().replace(/\s+/g, "");
+  const isGlobalInput = /\.(US|PA|L)$/i.test(cleaned) || /^(NASDAQ|NYSE|NYSEARCA|AMEX|EPA|EURONEXT|LSE|LON):/i.test(cleaned);
+  const requestSym = isGlobalInput || /^(TSX|TSXV|CVE):/i.test(cleaned) || /\.(V|NE|CN)$/i.test(cleaned)
+    ? cleaned
+    : cleaned.replace(/\.TO$/i, "");
   const res = await fetch(
-    `${API_BASE}/api/canadian-quote/${encodeURIComponent(bare)}`
+    `${API_BASE}/api/canadian-quote/${encodeURIComponent(requestSym)}`
   );
   if (!res.ok) {
-    throw new Error(`Ticker "${cleaned}" was not found on Canadian exchanges.`);
+    throw new Error(
+      `Ticker "${cleaned}" was not found on supported exchanges (TSX, TSXV, NYSE, NASDAQ, EPA, LSE).`
+    );
   }
   const q = await res.json();
-  const shortTicker = (q.tmxSymbol || bare).toUpperCase();
-  const symbol =
-    shortTicker.includes(".") && /\.(TO|V|NE|CN)$/i.test(shortTicker)
-      ? shortTicker
-      : `${shortTicker}.TO`;
+  const isGlobal = /\.(US|PA|L)$/i.test(String(q.symbol || ""));
+  let shortTicker: string;
+  let symbol: string;
+  if (isGlobal) {
+    shortTicker = String(q.symbol).toUpperCase();
+    symbol = shortTicker;
+  } else {
+    shortTicker = String(q.tmxSymbol || requestSym).toUpperCase();
+    if (/\.V$/i.test(String(q.symbol || "")) && !/\.V$/i.test(shortTicker)) shortTicker = String(q.symbol).toUpperCase();
+    symbol = /\.(TO|V|NE|CN)$/i.test(shortTicker) ? shortTicker : `${shortTicker}.TO`;
+  }
+  const quoteCurrency: string = q.currency || q.dividendCurrency || "CAD";
 
   const yieldPct =
     typeof q.dividendYield === "number" && Number.isFinite(q.dividendYield)
@@ -115,10 +127,14 @@ export async function fetchCustomCanadianStock(
     dividendKingOrAristocrat: "Custom TSX / ETF",
     dividendFrequency: "Quarterly",
     dividendPayMonths: "Variable",
-    moatSummary: "Canadian stock or ETF added manually by user.",
-    fiftyYearThesis: "Custom Canadian security added to Screener and Simulator.",
+    moatSummary: isGlobal
+      ? `${q.exchange || "Global"} stock or ETF added manually by user (prices in ${quoteCurrency}).`
+      : "Canadian stock or ETF added manually by user.",
+    fiftyYearThesis: isGlobal
+      ? `Custom ${q.exchange || "global"} security added to Screener and Simulator.`
+      : "Custom Canadian security added to Screener and Simulator.",
     price,
-    currency: q.dividendCurrency || "CAD",
+    currency: quoteCurrency,
     change: typeof q.change === "number" ? q.change : null,
     changesPercentage:
       typeof q.changesPercentage === "number" ? q.changesPercentage : null,
@@ -131,7 +147,7 @@ export async function fetchCustomCanadianStock(
     estAnnualDividend: estAnnualDiv,
     declaredDividendAmount:
       typeof q.dividendAmount === "number" ? q.dividendAmount : null,
-    declaredDividendCurrency: q.dividendCurrency ?? "CAD",
+    declaredDividendCurrency: q.dividendCurrency ?? quoteCurrency,
     exDividendDate: exDate,
     exDividendIsUpcoming,
     dividendPayDate: payDate,

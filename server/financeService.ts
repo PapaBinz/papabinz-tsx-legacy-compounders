@@ -1177,6 +1177,8 @@ export interface CanadianLiveQuote {
   yearLow: number | null;
   tmxUrl: string;
   fetchedAt: string;
+  exchange?: string;   // TSX, TSXV, NYSE, NASDAQ, Euronext Paris (EPA), London (LSE)
+  currency?: string;   // CAD, USD, EUR, GBP
 }
 
 function toTmxSymbol(raw: string): string {
@@ -1195,7 +1197,7 @@ export async function searchAllCanadianStocks(rawQuery: string): Promise<Canadia
   try {
     const url = `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(
       q
-    )}&quotesCount=20&newsCount=0&region=CA`;
+    )}&quotesCount=20&newsCount=0`;
     const res = await fetch(url, {
       headers: { "User-Agent": "Mozilla/5.0" },
     });
@@ -1217,7 +1219,28 @@ export async function searchAllCanadianStocks(rawQuery: string): Promise<Canadia
         const isCanadian =
           ["TOR", "VAN", "CNQ", "NEO", "TSX", "TSXV"].includes(exch) ||
           /\.(TO|V|CN|NE)$/i.test(sym);
-        if (!isCanadian || !sym) continue;
+        if (!sym) continue;
+        if (!isCanadian) {
+          const qt = (item.quoteType || "").toUpperCase();
+          if (qt && qt !== "EQUITY" && qt !== "ETF") continue;
+          const isUs = ["NMS", "NGM", "NCM", "NYQ", "NYS", "PCX", "ASE", "BTS"].includes(exch) && !sym.includes(".");
+          const isParis = exch === "PAR" || /\.PA$/i.test(sym);
+          const isLondon = exch === "LSE" || /\.L$/i.test(sym);
+          if (!isUs && !isParis && !isLondon) continue;
+          const canonical = isUs ? `${sym.toUpperCase()}.US` : sym.toUpperCase();
+          if (seen.has(canonical)) continue;
+          seen.add(canonical);
+          results.push({
+            symbol: canonical,
+            tmxSymbol: canonical,
+            name: item.longname || item.shortname || canonical,
+            exchange: yahooExchangeLabel(exch, sym),
+            quoteType: item.quoteType || "EQUITY",
+            sector: item.sector,
+            tmxUrl: `https://finance.yahoo.com/quote/${encodeURIComponent(sym)}`,
+          });
+          continue;
+        }
         const tmxSymbol = toTmxSymbol(sym);
         const key = `${tmxSymbol}:${exch}`;
         if (seen.has(key)) continue;
@@ -1245,6 +1268,19 @@ export async function searchAllCanadianStocks(rawQuery: string): Promise<Canadia
   }
 
   // If user typed a short ticker directly and nothing came back, try TMX Money direct quote lookup
+  if (results.length === 0 && /^[A-Za-z0-9.:-]{1,16}$/.test(q) && resolveGlobalSymbol(q)?.kind === "yahoo") {
+    const g = await getAnyLiveQuote(q);
+    if (g && g.price !== null) {
+      results.push({
+        symbol: g.symbol,
+        tmxSymbol: g.symbol,
+        name: g.name,
+        exchange: g.exchange || "Global",
+        quoteType: "EQUITY",
+        tmxUrl: g.tmxUrl,
+      });
+    }
+  }
   if (results.length === 0 && /^[A-Za-z0-9.-]{1,10}$/.test(q)) {
     const direct = await getCanadianLiveQuote(q);
     if (direct && direct.price !== null) {
@@ -1331,6 +1367,178 @@ export async function getCanadianLiveQuote(rawSymbol: string): Promise<CanadianL
   }
 }
 
+// ===================== GLOBAL EXCHANGES (TSX / TSXV / NYSE / NASDAQ / EPA / LSE) =====================
+
+export type ResolvedSymbol =
+  | { kind: "tmx"; tmx: string; canonical: string; exchange: "TSX" | "TSXV" | "Cboe Canada" | "CSE" }
+  | { kind: "yahoo"; yahoo: string; canonical: string }
+  | { kind: "auto"; bare: string };
+
+/**
+ * Canonical symbols used across the app:
+ *   TSX  -> RY (or RY.TO)      TSXV -> ABC.V
+ *   US   -> AAPL.US  (NYSE / NASDAQ / NYSE Arca)
+ *   EPA  -> MC.PA    LSE -> VOD.L
+ * Prefixed forms like NASDAQ:AAPL, NYSE:KO, EPA:MC, LSE:VOD, TSXV:XYZ are also accepted.
+ */
+export function resolveGlobalSymbol(raw: string): ResolvedSymbol | null {
+  let s = (raw || "").trim().toUpperCase().replace(/\s+/g, "");
+  if (!s) return null;
+  const pre = s.match(/^(NASDAQ|NYSE|NYSEARCA|ARCA|AMEX|NYSEAMERICAN|US|EPA|EURONEXT|PAR|PARIS|LSE|LON|LONDON|TSX|TSE|TO|TSXV|CVE|V):(.+)$/);
+  if (pre) {
+    const ex = pre[1];
+    const t = pre[2].replace(/\.(TO|V|US|PA|L)$/, "");
+    if (["NASDAQ", "NYSE", "NYSEARCA", "ARCA", "AMEX", "NYSEAMERICAN", "US"].includes(ex)) {
+      const y = t.replace(/\./g, "-");
+      return { kind: "yahoo", yahoo: y, canonical: `${y}.US` };
+    }
+    if (["EPA", "EURONEXT", "PAR", "PARIS"].includes(ex)) return { kind: "yahoo", yahoo: `${t}.PA`, canonical: `${t}.PA` };
+    if (["LSE", "LON", "LONDON"].includes(ex)) return { kind: "yahoo", yahoo: `${t}.L`, canonical: `${t}.L` };
+    if (["TSXV", "CVE", "V"].includes(ex)) return { kind: "tmx", tmx: toTmxSymbol(t), canonical: `${t}.V`, exchange: "TSXV" };
+    return { kind: "tmx", tmx: toTmxSymbol(t), canonical: t, exchange: "TSX" };
+  }
+  if (/\.US$/.test(s)) {
+    const y = s.slice(0, -3).replace(/\./g, "-");
+    return { kind: "yahoo", yahoo: y, canonical: `${y}.US` };
+  }
+  if (/\.(PA|L)$/.test(s)) return { kind: "yahoo", yahoo: s, canonical: s };
+  if (/\.V$/.test(s)) return { kind: "tmx", tmx: toTmxSymbol(s), canonical: s, exchange: "TSXV" };
+  if (/\.NE$/.test(s)) return { kind: "tmx", tmx: toTmxSymbol(s), canonical: s, exchange: "Cboe Canada" };
+  if (/\.CN$/.test(s)) return { kind: "tmx", tmx: toTmxSymbol(s), canonical: s, exchange: "CSE" };
+  if (/\.TO$/.test(s)) return { kind: "tmx", tmx: toTmxSymbol(s), canonical: s.slice(0, -3), exchange: "TSX" };
+  return { kind: "auto", bare: s };
+}
+
+export function yahooExchangeLabel(code: string | undefined, sym: string): string {
+  const c = (code || "").toUpperCase();
+  if (["NMS", "NGM", "NCM", "NAS", "NASDAQ"].includes(c)) return "NASDAQ";
+  if (["NYQ", "NYS", "NYSE"].includes(c)) return "NYSE";
+  if (["PCX", "ARCA"].includes(c)) return "NYSE Arca";
+  if (["ASE", "AMEX"].includes(c)) return "NYSE American";
+  if (c === "PAR" || /\.PA$/i.test(sym)) return "Euronext Paris (EPA)";
+  if (c === "LSE" || c === "IOB" || /\.L$/i.test(sym)) return "London (LSE)";
+  if (c === "TOR" || /\.TO$/i.test(sym)) return "TSX";
+  if (c === "VAN" || /\.V$/i.test(sym)) return "TSXV";
+  return c || "Global";
+}
+
+const globalQuoteCache = new Map<string, { data: CanadianLiveQuote | null; expiresAt: number }>();
+
+/** Live quote from Yahoo Finance for NYSE / NASDAQ / Euronext Paris / London listings */
+export async function getYahooGlobalQuote(yahooSym: string, canonical: string): Promise<CanadianLiveQuote | null> {
+  const cached = globalQuoteCache.get(canonical);
+  if (cached && cached.expiresAt > Date.now()) return cached.data;
+  const H = { headers: { "User-Agent": "Mozilla/5.0" } };
+  try {
+    const [dayRes, yrRes] = await Promise.all([
+      fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSym)}?range=1d&interval=5m`, H).catch(() => null),
+      fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSym)}?range=1y&interval=1d&events=div`, H).catch(() => null),
+    ]);
+    const day = dayRes && dayRes.ok ? ((await dayRes.json()) as any)?.chart?.result?.[0] : null;
+    const yr = yrRes && yrRes.ok ? ((await yrRes.json()) as any)?.chart?.result?.[0] : null;
+    const meta = day?.meta ?? yr?.meta;
+    if (!meta) {
+      globalQuoteCache.set(canonical, { data: null, expiresAt: Date.now() + 60_000 });
+      return null;
+    }
+    const rawCur = String(meta.currency || "USD");
+    const pence = rawCur === "GBp" || rawCur === "GBX";
+    const k = pence ? 0.01 : 1;
+    const currency = pence ? "GBP" : rawCur.toUpperCase();
+    const sc = (v: unknown) => {
+      const n = toFiniteNum(v);
+      return n === null ? null : Number((n * k).toFixed(4));
+    };
+    const price = sc(meta.regularMarketPrice);
+    if (price === null) return null;
+    const prev = sc(day?.meta?.chartPreviousClose ?? meta.previousClose);
+    const change = prev !== null && prev > 0 ? Number((price - prev).toFixed(4)) : null;
+    const changesPercentage = change !== null && prev ? (change / prev) * 100 : null;
+
+    // Trailing 12-month dividends -> yield
+    let ttmDiv = 0;
+    let lastDiv: number | null = null;
+    let lastDivDate: string | null = null;
+    const divs = yr?.events?.dividends ? Object.values(yr.events.dividends as Record<string, any>) : [];
+    const cutoff = Date.now() / 1000 - 365 * 86400;
+    for (const d of divs.sort((a: any, b: any) => a.date - b.date)) {
+      const amt = toFiniteNum(d?.amount);
+      if (amt === null) continue;
+      const a = amt * k;
+      if (d.date >= cutoff) ttmDiv += a;
+      lastDiv = Number(a.toFixed(4));
+      lastDivDate = new Date(d.date * 1000).toISOString().slice(0, 10);
+    }
+    const dividendYield = ttmDiv > 0 ? Number(((ttmDiv / price) * 100).toFixed(2)) : null;
+
+    const exchange = yahooExchangeLabel(meta.exchangeName, yahooSym);
+    const q: CanadianLiveQuote = {
+      symbol: canonical,
+      tmxSymbol: canonical,
+      name: meta.longName || meta.shortName || canonical,
+      price,
+      change,
+      changesPercentage,
+      marketCap: null,
+      peRatio: null,
+      dividendYield,
+      dividendAmount: lastDiv,
+      dividendCurrency: currency,
+      exDividendDate: lastDivDate,
+      dividendPayDate: null,
+      yearHigh: sc(meta.fiftyTwoWeekHigh),
+      yearLow: sc(meta.fiftyTwoWeekLow),
+      tmxUrl: `https://finance.yahoo.com/quote/${encodeURIComponent(yahooSym)}`,
+      fetchedAt: new Date().toISOString(),
+      exchange,
+      currency,
+    };
+    globalQuoteCache.set(canonical, { data: q, expiresAt: Date.now() + 55_000 });
+    return q;
+  } catch (err) {
+    console.warn(`Global quote warning (${yahooSym}):`, err);
+    return null;
+  }
+}
+
+/** Live quote for ANY supported exchange. Bare tickers try TSX first, then US (NYSE/NASDAQ). */
+export async function getAnyLiveQuote(raw: string): Promise<CanadianLiveQuote | null> {
+  const r = resolveGlobalSymbol(raw);
+  if (!r) return null;
+  if (r.kind === "yahoo") return getYahooGlobalQuote(r.yahoo, r.canonical);
+  if (r.kind === "tmx") {
+    const q = await getCanadianLiveQuote(r.tmx);
+    return q ? { ...q, symbol: r.canonical, exchange: r.exchange, currency: q.currency ?? "CAD" } : null;
+  }
+  const [tmx, us] = await Promise.all([
+    getCanadianLiveQuote(r.bare).catch(() => null),
+    getYahooGlobalQuote(r.bare.replace(/\./g, "-"), `${r.bare.replace(/\./g, "-")}.US`).catch(() => null),
+  ]);
+  const isCdr = tmx && /\bCDR\b|Canadian Depositary/i.test(tmx.name);
+  if (tmx && !isCdr) return { ...tmx, exchange: "TSX", currency: "CAD" };
+  if (us) return us;
+  return tmx ? { ...tmx, exchange: "Cboe Canada (CDR)", currency: "CAD" } : null;
+}
+
+/** For the AI: every live listing that matches a bare ticker (e.g. TSX and NYSE) */
+export async function getAllListingsForTicker(raw: string): Promise<CanadianLiveQuote[]> {
+  const r = resolveGlobalSymbol(raw);
+  if (!r) return [];
+  if (r.kind !== "auto") {
+    const q = await getAnyLiveQuote(raw);
+    return q ? [q] : [];
+  }
+  const y = r.bare.replace(/\./g, "-");
+  const [tmx, us] = await Promise.all([
+    getCanadianLiveQuote(r.bare).catch(() => null),
+    getYahooGlobalQuote(y, `${y}.US`).catch(() => null),
+  ]);
+  const out: CanadianLiveQuote[] = [];
+  if (tmx && tmx.price !== null) out.push({ ...tmx, exchange: /\bCDR\b/i.test(tmx.name) ? "Cboe Canada (CDR)" : "TSX", currency: "CAD" });
+  if (us && us.price !== null) out.push(us);
+  return out;
+}
+
 export interface PortfolioHoldingInput {
   symbol: string;
   amountCad: number;
@@ -1379,7 +1587,8 @@ const portfolioTickerCache = new Map<string, TickerHistoryCacheItem>();
 
 function toYahooCanadianSymbol(raw: string): string {
   const s = raw.trim().toUpperCase();
-  if (/\.(TO|V|NE|CN)$/i.test(s)) return s;
+  if (/\.US$/i.test(s)) return s.slice(0, -3);
+  if (/\.(TO|V|NE|CN|PA|L)$/i.test(s)) return s;
   return `${s}.TO`;
 }
 
@@ -1488,8 +1697,26 @@ async function fetchSingleTickerHistory(rawSymbol: string): Promise<TickerHistor
       }
     }
 
-    // Fallback to TMX live quote if Yahoo did not return a price
-    if (quote.price === null) {
+    // London quotes come in pence (GBp): convert everything to GBP so ratios & prices stay consistent
+    if (/\.L$/i.test(yahooSym) && quote.price !== null && quote.price > 0) {
+      const scaleKeys = ["price", "change", "dayHigh", "dayLow", "yearHigh", "yearLow"] as const;
+      const raw = (await fetch(
+        `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSym)}?range=1d&interval=1d`,
+        { headers: { "User-Agent": "Mozilla/5.0" } }
+      ).then((r) => r.json()).catch(() => null)) as any;
+      const cur = raw?.chart?.result?.[0]?.meta?.currency;
+      if (cur === "GBp" || cur === "GBX") {
+        for (const key of scaleKeys) {
+          const v = quote[key];
+          if (typeof v === "number") (quote as any)[key] = v / 100;
+        }
+        dailyMap.forEach((v, d) => dailyMap.set(d, v / 100));
+        intradayMap.forEach((v, t) => intradayMap.set(t, v / 100));
+      }
+    }
+
+    // Fallback to TMX live quote if Yahoo did not return a price (Canadian listings only)
+    if (quote.price === null && !/\.(US|PA|L)$/i.test(rawSymbol.trim())) {
       const tmx = await getCanadianLiveQuote(rawSymbol);
       if (tmx && tmx.price !== null) {
         quote = {

@@ -34,6 +34,13 @@ interface CanadianLiveQuote {
   yearLow: number | null;
   tmxUrl: string;
   fetchedAt: string;
+  exchange?: string;
+  currency?: string;
+}
+
+function fmtMoney(v: number, cur?: string): string {
+  if (!cur || cur === "CAD") return formatCAD(v, 2);
+  return `${new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v)} ${cur}`;
 }
 
 const API_BASE = "__PORT_5000__".startsWith("__") ? "" : "__PORT_5000__";
@@ -80,7 +87,7 @@ export function CanadaSearchPanel({ onClose }: CanadaSearchPanelProps) {
       );
       if (!res.ok) {
         setSelectedQuote(null);
-        setQuoteError(`Live quote not found on TMX Money for ${symbolOrTmx}.`);
+        setQuoteError(`Live quote not found for ${symbolOrTmx}.`);
       } else {
         const data = (await res.json()) as CanadianLiveQuote;
         setSelectedQuote(data);
@@ -144,10 +151,10 @@ export function CanadaSearchPanel({ onClose }: CanadaSearchPanelProps) {
             >
               <path d="M32 3l4.6 12.6 8.3-4.3-2.5 11.7 11.9-2.8-5.4 9.7 9.1 4.1-13.2 6.8 2.4 7.7-12.7-2.7.5 15.2h-6l.5-15.2-12.7 2.7 2.4-7.7L6 34l9.1-4.1-5.4-9.7 11.9 2.8-2.5-11.7 8.3 4.3L32 3z" />
             </svg>
-            <span>Universal Search — All Canadian Stocks &amp; ETFs (TSX, TSXV, NEO, CSE)</span>
+            <span>Universal Search — Stocks &amp; ETFs (TSX, TSXV, NYSE, NASDAQ, EPA, LSE)</span>
           </h3>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Type the ticker or name of any Canadian stock or ETF, legacy or recent, to view its live quote and TMX Money page. For informational purposes only.
+            Type the ticker or name of any stock or ETF listed on TSX, TSXV, NYSE, NASDAQ, Euronext Paris (EPA) or London (LSE) to view its live quote in its own currency. For informational purposes only.
           </p>
         </div>
         <Button
@@ -168,7 +175,7 @@ export function CanadaSearchPanel({ onClose }: CanadaSearchPanelProps) {
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Enter any Canadian stock or ETF ticker/name (e.g. SHOP, RY, Bombardier, Air Canada, HHIC...)"
+              placeholder="Any stock or ETF on TSX, TSXV, NYSE, NASDAQ, EPA or LSE (e.g. RY, AAPL, KO, MC.PA, VOD.L, Apple...)"
               className="pl-9 h-10 text-sm"
               data-testid="input-canada-search"
             />
@@ -232,7 +239,7 @@ export function CanadaSearchPanel({ onClose }: CanadaSearchPanelProps) {
                   <span className="font-bold text-base sm:text-lg">{selectedQuote.name}</span>
                 </div>
                 <div className="text-xs text-muted-foreground mt-1">
-                  Live quote via TMX Money ·{" "}
+                  {selectedQuote.exchange ? `${selectedQuote.exchange} · ${selectedQuote.currency ?? "CAD"}` : "TSX · CAD"} · Live quote ·{" "}
                   {selectedQuote.exDividendDate
                     ? `Ex-Dividend: ${formatShortDate(selectedQuote.exDividendDate)}`
                     : "Real-time data"}
@@ -243,7 +250,7 @@ export function CanadaSearchPanel({ onClose }: CanadaSearchPanelProps) {
               </div>
               <div className="text-right">
                 <div className="num text-2xl font-bold">
-                  {selectedQuote.price !== null ? formatCAD(selectedQuote.price, 2) : "—"}
+                  {selectedQuote.price !== null ? fmtMoney(selectedQuote.price, selectedQuote.currency) : "—"}
                 </div>
                 <div
                   className={`num text-xs font-semibold ${
@@ -273,7 +280,7 @@ export function CanadaSearchPanel({ onClose }: CanadaSearchPanelProps) {
                 <div className="text-muted-foreground">52-Week Range</div>
                 <div className="num font-bold mt-0.5">
                   {selectedQuote.yearLow !== null && selectedQuote.yearHigh !== null
-                    ? `${formatCAD(selectedQuote.yearLow, 2)} – ${formatCAD(selectedQuote.yearHigh, 2)}`
+                    ? `${fmtMoney(selectedQuote.yearLow, selectedQuote.currency)} – ${fmtMoney(selectedQuote.yearHigh, selectedQuote.currency)}`
                     : "—"}
                 </div>
               </div>
@@ -299,7 +306,7 @@ export function CanadaSearchPanel({ onClose }: CanadaSearchPanelProps) {
                 className="inline-flex items-center gap-1.5 h-9 px-4 rounded-md bg-red-600 hover:bg-red-700 text-white text-xs font-semibold shadow-sm transition-colors"
                 data-testid="btn-open-tmx-live-quote"
               >
-                <span>Open {selectedQuote.tmxSymbol} on TMX Money</span>
+                <span>Open {selectedQuote.tmxSymbol} on {/finance\.yahoo\.com/.test(selectedQuote.tmxUrl) ? "Yahoo Finance" : "TMX Money"}</span>
                 <ExternalLink className="w-3.5 h-3.5" />
               </a>
             </div>
@@ -309,7 +316,7 @@ export function CanadaSearchPanel({ onClose }: CanadaSearchPanelProps) {
         {/* Search Results Table */}
         {hasSearched && !searching && results.length === 0 && (
           <div className="rounded-lg border p-4 text-center text-xs text-muted-foreground">
-            No Canadian securities found for &ldquo;{query}&rdquo;. Try a TSX symbol (e.g. SHOP, RY, AC, BBD.B, CSU, XEQT) or company name.
+            No securities found for &ldquo;{query}&rdquo;. Try a symbol (e.g. RY, SHOP, AAPL, KO, MC.PA, VOD.L) or company name.
           </div>
         )}
 
@@ -319,7 +326,7 @@ export function CanadaSearchPanel({ onClose }: CanadaSearchPanelProps) {
               <thead>
                 <tr className="border-b bg-muted/40 text-xs text-muted-foreground">
                   <th className="text-left py-2 px-3 font-medium">Ticker</th>
-                  <th className="text-left py-2 px-3 font-medium">Canadian Company / ETF</th>
+                  <th className="text-left py-2 px-3 font-medium">Company / ETF</th>
                   <th className="text-left py-2 px-3 font-medium">Exchange</th>
                   <th className="text-right py-2 px-3 font-medium">Actions</th>
                 </tr>

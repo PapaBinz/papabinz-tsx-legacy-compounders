@@ -16,6 +16,8 @@ import {
   getTsxIndexOverview,
   searchAllCanadianStocks,
   getCanadianLiveQuote,
+  getAnyLiveQuote,
+  getAllListingsForTicker,
   getPersonalPortfolioAnalytics,
 } from "./financeService";
 
@@ -180,9 +182,9 @@ export async function registerRoutes(
   app.get("/api/canadian-quote/:symbol", async (req, res) => {
     try {
       const sym = decodeURIComponent(req.params.symbol || "").trim();
-      const quote = await getCanadianLiveQuote(sym);
+      const quote = await getAnyLiveQuote(sym);
       if (!quote) {
-        return res.status(404).json({ message: "Canadian quote not found" });
+        return res.status(404).json({ message: "Quote not found on supported exchanges" });
       }
       res.json(quote);
     } catch (err: any) {
@@ -441,30 +443,59 @@ export async function registerRoutes(
         }
       }
 
-      // Any other Canadian ticker mentioned in the question: fetch the same live TMX quote the app's ticker search uses
-      const STOP = new Set(["I", "A", "AI", "TSX", "ETF", "ETFS", "TFSA", "RRSP", "FHSA", "RRIF", "CELI", "REER", "USA", "US", "CAD", "USD", "ROC", "NAV", "MER", "PE", "EPS", "VS", "OK", "THE", "AND", "OR", "IS", "IT", "MY", "ME", "DE", "LA", "LE", "LES", "ET", "UN", "DU", "EST", "QUI", "QUE", "CE", "SP", "S&P", "CEO", "GDP", "PIB", "BMO", "CIBC"]);
+      // Any other ticker mentioned (TSX, TSXV, NYSE, NASDAQ, EPA, LSE): fetch the same live quote the app's ticker search uses
+      const STOP = new Set(["I", "A", "AI", "TSX", "TSXV", "NYSE", "NASDAQ", "EPA", "LSE", "LON", "ETF", "ETFS", "TFSA", "RRSP", "FHSA", "RRIF", "CELI", "REER", "USA", "US", "UK", "EU", "CAD", "USD", "EUR", "GBP", "ROC", "NAV", "MER", "PE", "EPS", "VS", "OK", "THE", "AND", "OR", "IS", "IT", "MY", "ME", "DE", "LA", "LE", "LES", "ET", "UN", "DU", "EST", "QUI", "QUE", "CE", "SP", "S&P", "CEO", "GDP", "PIB", "BMO", "CIBC", "WHAT", "HOW", "PRICE"]);
+      const mentioned: string[] = [];
+      const addSym = (x: string) => { if (!mentioned.includes(x)) mentioned.push(x); };
+      // Prefixed forms: NASDAQ:AAPL, EPA:MC, LSE:VOD ...
+      for (const m of question.matchAll(/\b(NASDAQ|NYSE|NYSEARCA|AMEX|EPA|EURONEXT|LSE|LON|TSX|TSXV|CVE)\s*:\s*([A-Za-z0-9]{1,6}(?:[.\-][A-Za-z]{1,2})?)\b/gi)) {
+        addSym(`${m[1].toUpperCase()}:${m[2].toUpperCase()}`);
+      }
+      const stripped = question.replace(/\b(NASDAQ|NYSE|NYSEARCA|AMEX|EPA|EURONEXT|LSE|LON|TSX|TSXV|CVE)\s*:\s*[A-Za-z0-9.\-]+/gi, " ");
       const rawWords: string[] =
-        question.match(/\b[A-Za-z]{1,5}(?:[.\-][A-Za-z]{1,2})?(?:\.TO)?\b/g) ?? [];
-      const mentioned: string[] = Array.from(
-        new Set<string>(
-          rawWords
-            .filter((w: string) => w === w.toUpperCase() || /\.TO$/i.test(w))
-            .map((w: string) => w.toUpperCase().replace(/\.TO$/, ""))
-            .filter((w: string) => !STOP.has(w) && !knownTickers.has(w))
-        )
-      ).slice(0, 4);
-      if (mentioned.length > 0) {
-        const extra = await Promise.all(mentioned.map((t) => getCanadianLiveQuote(t).catch(() => null)));
+        stripped.match(/\b[A-Za-z0-9]{1,6}(?:[.\-][A-Za-z]{1,2})?(?:\.(?:TO|V|US|PA|L))?\b/g) ?? [];
+      for (const w of rawWords) {
+        if (/[0-9]/.test(w) && !/\.(PA|L)$/i.test(w)) continue;
+        const suffixed = /\.(TO|V|US|PA|L)$/i.test(w);
+        if (!(w === w.toUpperCase() || suffixed)) continue;
+        const up = w.toUpperCase();
+        const base = up.replace(/\.TO$/, "");
+        if (STOP.has(base)) continue;
+        if (knownTickers.has(base)) continue;
+        addSym(base);
+      }
+      // Company names (e.g. "Apple", "LVMH", "Vodafone"): resolve with the same global search the app uses
+      if (mentioned.length < 2) {
+        const nameWords = (stripped.match(/\b[A-Z][a-zA-Z&]{3,}\b/g) ?? []).filter(
+          (w: string) => !STOP.has(w.toUpperCase()) && !/^(What|When|Where|Which|Should|Could|Would|Price|Stock|Share|Shares|Dividend|Yield|Today|Tell|Give|Compare|Please|Hello|Show|About|With|Does|Will|Buy|Sell|Hold)$/i.test(w)
+        );
+        for (const w of nameWords.slice(0, 2)) {
+          try {
+            const hits = await searchAllCanadianStocks(w);
+            const top = hits[0];
+            if (top && !knownTickers.has(top.symbol.toUpperCase().replace(/\.TO$/, ""))) addSym(top.symbol);
+          } catch { /* ignore */ }
+        }
+      }
+      const targets = mentioned.slice(0, 5);
+      if (targets.length > 0) {
+        const extra = (await Promise.all(targets.map((t) => getAllListingsForTicker(t).catch(() => [])))).flat();
+        const money = (v: number | null | undefined, cur: string) => {
+          if (typeof v !== "number" || !Number.isFinite(v)) return "N/A";
+          if (cur === "CAD") return fp(v);
+          return `${new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v)} ${cur}`;
+        };
         const extraLines = extra
-          .filter((q): q is NonNullable<typeof q> => !!q && typeof q.price === "number")
-          .map(
-            (q) =>
-              `${q.symbol} | ${q.name} | ${fp(q.price)} | ${sgn(q.change)} | ${sgn(q.changesPercentage)}% | Yield ${f2(q.dividendYield)}% | Div ${fd(q.dividendAmount)} | Ex-Div ${q.exDividendDate ?? "N/A"} | 52W ${fp(q.yearLow)}-${fp(q.yearHigh)} | P/E ${f2(q.peRatio)}`
-          );
+          .filter((q) => typeof q.price === "number")
+          .map((q) => {
+            const cur = q.currency || "CAD";
+            return `${q.symbol} | ${q.name} | ${q.exchange ?? "TSX"} | ${cur} | ${money(q.price, cur)} | ${sgn(q.change)} | ${sgn(q.changesPercentage)}% | Yield ${f2(q.dividendYield)}% | Last Div ${q.dividendAmount !== null && q.dividendAmount !== undefined ? money(q.dividendAmount, cur) : "N/A"} | Ex-Div ${q.exDividendDate ?? "N/A"} | 52W ${money(q.yearLow, cur)}-${money(q.yearHigh, cur)} | P/E ${f2(q.peRatio)}`;
+          });
         if (extraLines.length > 0) {
           contextLines.push("");
-          contextLines.push("EXTRA LIVE TMX QUOTES (Ticker | Name | Price CAD | Change $ | Change % | Yield | Div | Ex-Div | 52W | P/E):");
+          contextLines.push("EXTRA LIVE QUOTES, ALL EXCHANGES (Ticker | Name | Exchange | Currency | Price | Change | Change % | Yield | Last Div | Ex-Div | 52W | P/E):");
           contextLines.push(...extraLines);
+          contextLines.push("When a ticker appears on several exchanges above (e.g. TSX and NYSE), mention both listings with their own currency.");
         }
       }
 
@@ -484,7 +515,8 @@ export async function registerRoutes(
         "- PRICE ACCURACY (critical): Every stock price, ETF price, index level, change, yield, dividend amount, date, and score you mention MUST be copied exactly from the LIVE APP DATA below, with the same decimals. These are the exact numbers shown in the PapaBinZ app.",
         "- Never use prices or figures from your own memory or training data. Never estimate, round differently, or invent a number.",
         "- If a ticker or figure is not in the LIVE APP DATA, say clearly that the live number is not available in the app right now instead of guessing.",
-        "- When you quote a price, mention it is the live app price (CAD) as of the data snapshot time.",
+        "- When you quote a price, mention it is the live app price as of the data snapshot time.",
+        "- Supported exchanges: TSX, TSXV, NYSE, NASDAQ, Euronext Paris (EPA) and London (LSE). Always state the exchange and the currency (CAD, USD, EUR or GBP) of every price. Never call a USD, EUR or GBP price CAD, and never convert currencies unless asked.",
         "- Never use the words 'Warren Buffett', 'Buffett', or 'Strong Buy' (use 'PapaBinZ', 'Quality & Value', or 'Strong Value' instead).",
         "- Include a brief reminder when giving investment context that this is for informational purposes only and not personal financial advice.",
         "",
