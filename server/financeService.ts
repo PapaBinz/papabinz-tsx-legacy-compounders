@@ -1331,3 +1331,395 @@ export async function getCanadianLiveQuote(rawSymbol: string): Promise<CanadianL
   }
 }
 
+export interface PortfolioHoldingInput {
+  symbol: string;
+  amountCad: number;
+  status?: "owned" | "future";
+}
+
+export interface PortfolioTickerLiveQuote {
+  symbol: string;
+  price: number | null;
+  change: number | null;
+  changesPercentage: number | null;
+  dayHigh: number | null;
+  dayLow: number | null;
+  yearHigh: number | null;
+  yearLow: number | null;
+}
+
+export interface PersonalPortfolioAnalyticsResponse {
+  totalValue: number;
+  todayChangeCad: number;
+  todayChangePct: number;
+  dayLowValue: number;
+  dayHighValue: number;
+  yearLowValue: number;
+  yearHighValue: number;
+  breadth: {
+    up: number;
+    down: number;
+    flat: number;
+    total: number;
+  };
+  series: TsxIndexPoint[];
+  daySeries: TsxIndexPoint[];
+  quotes: Record<string, PortfolioTickerLiveQuote>;
+  fetchedAt: string;
+}
+
+interface TickerHistoryCacheItem {
+  quote: PortfolioTickerLiveQuote;
+  dailyMap: Map<string, number>;
+  intradayMap: Map<string, number>;
+  expiresAt: number;
+}
+
+const portfolioTickerCache = new Map<string, TickerHistoryCacheItem>();
+
+function toYahooCanadianSymbol(raw: string): string {
+  const s = raw.trim().toUpperCase();
+  if (/\.(TO|V|NE|CN)$/i.test(s)) return s;
+  return `${s}.TO`;
+}
+
+async function fetchSingleTickerHistory(rawSymbol: string): Promise<TickerHistoryCacheItem> {
+  const yahooSym = toYahooCanadianSymbol(rawSymbol);
+  const cached = portfolioTickerCache.get(yahooSym);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached;
+  }
+
+  const dailyMap = new Map<string, number>();
+  const intradayMap = new Map<string, number>();
+  let quote: PortfolioTickerLiveQuote = {
+    symbol: rawSymbol.toUpperCase(),
+    price: null,
+    change: null,
+    changesPercentage: null,
+    dayHigh: null,
+    dayLow: null,
+    yearHigh: null,
+    yearLow: null,
+  };
+
+  try {
+    const [dailyResp, intraResp] = await Promise.all([
+      fetch(
+        `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSym)}?range=5y&interval=1d`,
+        { headers: { "User-Agent": "Mozilla/5.0" } }
+      ).catch(() => null),
+      fetch(
+        `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSym)}?range=1d&interval=5m`,
+        { headers: { "User-Agent": "Mozilla/5.0" } }
+      ).catch(() => null),
+    ]);
+
+    if (dailyResp && dailyResp.ok) {
+      const json = (await dailyResp.json()) as any;
+      const result = json?.chart?.result?.[0];
+      const meta = result?.meta;
+      const ts: number[] = Array.isArray(result?.timestamp) ? result.timestamp : [];
+      const closes: Array<number | null> = result?.indicators?.quote?.[0]?.close ?? [];
+
+      let lastValidClose: number | null = null;
+      let prevValidClose: number | null = null;
+      for (let i = 0; i < ts.length; i++) {
+        const cl = toFiniteNum(closes[i]);
+        if (cl !== null && cl > 0) {
+          const iso = new Date(ts[i] * 1000).toISOString().slice(0, 10);
+          dailyMap.set(iso, cl);
+          prevValidClose = lastValidClose;
+          lastValidClose = cl;
+        }
+      }
+
+      const price = toFiniteNum(meta?.regularMarketPrice) ?? lastValidClose;
+      const prevClose =
+        toFiniteNum(meta?.previousClose) ??
+        toFiniteNum(meta?.regularMarketPreviousClose) ??
+        prevValidClose;
+      const change =
+        price !== null && prevClose !== null && prevClose > 0 ? price - prevClose : null;
+      const changesPercentage =
+        change !== null && prevClose !== null && prevClose > 0
+          ? (change / prevClose) * 100
+          : null;
+
+      quote = {
+        symbol: rawSymbol.toUpperCase(),
+        price,
+        change,
+        changesPercentage,
+        dayHigh: toFiniteNum(meta?.regularMarketDayHigh) ?? price,
+        dayLow: toFiniteNum(meta?.regularMarketDayLow) ?? price,
+        yearHigh: toFiniteNum(meta?.fiftyTwoWeekHigh) ?? price,
+        yearLow: toFiniteNum(meta?.fiftyTwoWeekLow) ?? price,
+      };
+    }
+
+    if (intraResp && intraResp.ok) {
+      const json = (await intraResp.json()) as any;
+      const result = json?.chart?.result?.[0];
+      const meta = result?.meta;
+      const ts: number[] = Array.isArray(result?.timestamp) ? result.timestamp : [];
+      const closes: Array<number | null> = result?.indicators?.quote?.[0]?.close ?? [];
+
+      for (let i = 0; i < ts.length; i++) {
+        const cl = toFiniteNum(closes[i]);
+        if (cl !== null && cl > 0) {
+          const label = new Date(ts[i] * 1000).toLocaleTimeString("en-CA", {
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: false,
+            timeZone: "America/Toronto",
+          });
+          intradayMap.set(label, cl);
+        }
+      }
+
+      // Refresh today's exact previousClose & change from 1D chart metadata when available
+      const intraPrev = toFiniteNum(meta?.chartPreviousClose) ?? toFiniteNum(meta?.previousClose);
+      const intraPrice = toFiniteNum(meta?.regularMarketPrice) ?? quote.price;
+      if (intraPrice !== null && intraPrev !== null && intraPrev > 0) {
+        quote.price = intraPrice;
+        quote.change = intraPrice - intraPrev;
+        quote.changesPercentage = ((intraPrice - intraPrev) / intraPrev) * 100;
+      }
+    }
+
+    // Fallback to TMX live quote if Yahoo did not return a price
+    if (quote.price === null) {
+      const tmx = await getCanadianLiveQuote(rawSymbol);
+      if (tmx && tmx.price !== null) {
+        quote = {
+          symbol: rawSymbol.toUpperCase(),
+          price: tmx.price,
+          change: tmx.change,
+          changesPercentage: tmx.changesPercentage,
+          dayHigh: tmx.price,
+          dayLow: tmx.price,
+          yearHigh: tmx.yearHigh ?? tmx.price,
+          yearLow: tmx.yearLow ?? tmx.price,
+        };
+      }
+    }
+  } catch (err) {
+    console.warn(`Portfolio ticker history warning (${rawSymbol}):`, err);
+  }
+
+  const entry: TickerHistoryCacheItem = {
+    quote,
+    dailyMap,
+    intradayMap,
+    expiresAt: Date.now() + 5 * 60_000,
+  };
+  portfolioTickerCache.set(yahooSym, entry);
+  return entry;
+}
+
+export async function getPersonalPortfolioAnalytics(
+  holdings: PortfolioHoldingInput[]
+): Promise<PersonalPortfolioAnalyticsResponse> {
+  const cleanHoldings = holdings
+    .filter((h) => h && typeof h.symbol === "string" && h.symbol.trim().length > 0)
+    .slice(0, 40)
+    .map((h) => ({
+      symbol: h.symbol.trim().toUpperCase(),
+      amountCad: Math.max(0, Number(h.amountCad) || 0),
+      status: h.status === "future" ? "future" : "owned",
+    }));
+
+  // Fetch unique symbols in batches of 6
+  const uniqueSymbols = Array.from(new Set(cleanHoldings.map((h) => h.symbol)));
+  const historyBySymbol = new Map<string, TickerHistoryCacheItem>();
+
+  for (let i = 0; i < uniqueSymbols.length; i += 6) {
+    const batch = uniqueSymbols.slice(i, i + 6);
+    const results = await Promise.all(batch.map((sym) => fetchSingleTickerHistory(sym)));
+    batch.forEach((sym, idx) => {
+      historyBySymbol.set(sym, results[idx]);
+    });
+  }
+
+  // Prefer owned holdings with > $0 for portfolio curve; fallback to all holdings if none owned
+  const ownedWithAmt = cleanHoldings.filter((h) => h.status === "owned" && h.amountCad > 0);
+  const activeHoldings =
+    ownedWithAmt.length > 0
+      ? ownedWithAmt
+      : cleanHoldings.filter((h) => h.amountCad > 0);
+
+  const totalValue = activeHoldings.reduce((sum, h) => sum + h.amountCad, 0);
+
+  let prevTotalValue = 0;
+  let dayLowValue = 0;
+  let dayHighValue = 0;
+  let yearLowValue = 0;
+  let yearHighValue = 0;
+
+  for (const h of activeHoldings) {
+    const item = historyBySymbol.get(h.symbol);
+    const q = item?.quote;
+    const price = q?.price ?? null;
+    if (price && price > 0) {
+      const pct = q?.changesPercentage ?? 0;
+      const prevAmt = pct > -99 ? h.amountCad / (1 + pct / 100) : h.amountCad;
+      prevTotalValue += prevAmt;
+      dayLowValue += h.amountCad * ((q?.dayLow ?? price) / price);
+      dayHighValue += h.amountCad * ((q?.dayHigh ?? price) / price);
+      yearLowValue += h.amountCad * ((q?.yearLow ?? price) / price);
+      yearHighValue += h.amountCad * ((q?.yearHigh ?? price) / price);
+    } else {
+      prevTotalValue += h.amountCad;
+      dayLowValue += h.amountCad;
+      dayHighValue += h.amountCad;
+      yearLowValue += h.amountCad;
+      yearHighValue += h.amountCad;
+    }
+  }
+
+  const todayChangeCad = totalValue - prevTotalValue;
+  const todayChangePct =
+    prevTotalValue > 0 ? (todayChangeCad / prevTotalValue) * 100 : 0;
+
+  // Breadth across unique tickers in the portfolio
+  let up = 0;
+  let down = 0;
+  let flat = 0;
+  const quotes: Record<string, PortfolioTickerLiveQuote> = {};
+  for (const sym of uniqueSymbols) {
+    const q = historyBySymbol.get(sym)?.quote;
+    if (!q) continue;
+    quotes[sym] = q;
+    if (q.changesPercentage === null || q.changesPercentage === undefined) continue;
+    if (q.changesPercentage > 0.005) up++;
+    else if (q.changesPercentage < -0.005) down++;
+    else flat++;
+  }
+
+  // Build unified daily date axis across all active holdings
+  const allDatesSet = new Set<string>();
+  for (const h of activeHoldings) {
+    const item = historyBySymbol.get(h.symbol);
+    if (!item) continue;
+    item.dailyMap.forEach((_v, dt) => allDatesSet.add(dt));
+  }
+  const sortedDates = Array.from(allDatesSet).sort();
+
+  // Precompute earliest & latest price per holding so newer ETFs smoothly hold initial value before inception
+  const holdingMeta = activeHoldings.map((h) => {
+    const item = historyBySymbol.get(h.symbol);
+    const map = item?.dailyMap ?? new Map<string, number>();
+    const dates = Array.from(map.keys()).sort();
+    const earliestPrice = dates.length > 0 ? map.get(dates[0])! : null;
+    const latestPrice =
+      item?.quote.price ??
+      (dates.length > 0 ? map.get(dates[dates.length - 1])! : null);
+    return {
+      holding: h,
+      map,
+      earliestPrice,
+      latestPrice,
+      lastSeen: earliestPrice,
+    };
+  });
+
+  const series: TsxIndexPoint[] = [];
+  for (const dt of sortedDates) {
+    let portfolioVal = 0;
+    for (const hm of holdingMeta) {
+      const p = hm.map.get(dt);
+      if (p !== undefined) {
+        hm.lastSeen = p;
+      }
+      const refPrice = hm.lastSeen ?? hm.earliestPrice;
+      if (refPrice && hm.latestPrice && hm.latestPrice > 0) {
+        portfolioVal += hm.holding.amountCad * (refPrice / hm.latestPrice);
+      } else {
+        portfolioVal += hm.holding.amountCad;
+      }
+    }
+    series.push({
+      date: dt,
+      close: Math.round(portfolioVal * 100) / 100,
+    });
+  }
+
+  // Ensure the final daily point matches exact current totalValue
+  if (series.length > 0 && totalValue > 0) {
+    series[series.length - 1].close = Math.round(totalValue * 100) / 100;
+  }
+
+  // Build unified intraday (Day) time axis
+  const allTimesSet = new Set<string>();
+  for (const h of activeHoldings) {
+    const item = historyBySymbol.get(h.symbol);
+    if (!item) continue;
+    item.intradayMap.forEach((_v, tm) => allTimesSet.add(tm));
+  }
+  const sortedTimes = Array.from(allTimesSet).sort();
+
+  const intraMeta = activeHoldings.map((h) => {
+    const item = historyBySymbol.get(h.symbol);
+    const map = item?.intradayMap ?? new Map<string, number>();
+    const times = Array.from(map.keys()).sort();
+    const earliestPrice = times.length > 0 ? map.get(times[0])! : null;
+    const latestPrice =
+      item?.quote.price ??
+      (times.length > 0 ? map.get(times[times.length - 1])! : null);
+    return {
+      holding: h,
+      map,
+      earliestPrice,
+      latestPrice,
+      lastSeen: earliestPrice,
+    };
+  });
+
+  const daySeries: TsxIndexPoint[] = [];
+  for (const tm of sortedTimes) {
+    let portfolioVal = 0;
+    for (const hm of intraMeta) {
+      const p = hm.map.get(tm);
+      if (p !== undefined) {
+        hm.lastSeen = p;
+      }
+      const refPrice = hm.lastSeen ?? hm.earliestPrice;
+      if (refPrice && hm.latestPrice && hm.latestPrice > 0) {
+        portfolioVal += hm.holding.amountCad * (refPrice / hm.latestPrice);
+      } else {
+        portfolioVal += hm.holding.amountCad;
+      }
+    }
+    daySeries.push({
+      date: tm,
+      close: Math.round(portfolioVal * 100) / 100,
+    });
+  }
+
+  if (daySeries.length > 0 && totalValue > 0) {
+    daySeries[daySeries.length - 1].close = Math.round(totalValue * 100) / 100;
+  }
+
+  return {
+    totalValue: Math.round(totalValue * 100) / 100,
+    todayChangeCad: Math.round(todayChangeCad * 100) / 100,
+    todayChangePct: Math.round(todayChangePct * 100) / 100,
+    dayLowValue: Math.round(dayLowValue * 100) / 100,
+    dayHighValue: Math.round(dayHighValue * 100) / 100,
+    yearLowValue: Math.round(yearLowValue * 100) / 100,
+    yearHighValue: Math.round(yearHighValue * 100) / 100,
+    breadth: {
+      up,
+      down,
+      flat,
+      total: up + down + flat,
+    },
+    series,
+    daySeries,
+    quotes,
+    fetchedAt: new Date().toISOString(),
+  };
+}
+
+

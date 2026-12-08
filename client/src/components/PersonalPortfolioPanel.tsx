@@ -24,6 +24,11 @@ import {
   type CanadianSearchSuggestion,
 } from "@/lib/customTicker";
 import { useToast } from "@/hooks/use-toast";
+import { API_BASE } from "@/lib/presence";
+import {
+  PersonalPortfolioChartBanner,
+  type PersonalPortfolioAnalyticsData,
+} from "@/components/PersonalPortfolioChartBanner";
 
 export type PortfolioItemStatus = "future" | "owned";
 
@@ -115,6 +120,58 @@ export function PersonalPortfolioPanel({
   const [adding, setAdding] = useState(false);
   const [suggestions, setSuggestions] = useState<CanadianSearchSuggestion[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
+
+  // Live portfolio analytics & interactive chart state
+  const [analytics, setAnalytics] = useState<PersonalPortfolioAnalyticsData | null>(null);
+  const [analyticsLoading, setAnalyticsLoading] = useState(false);
+  const [refreshNonce, setRefreshNonce] = useState(0);
+
+  const holdingsSignature = useMemo(
+    () =>
+      items
+        .map((it) => `${it.symbol}:${it.amountCad}:${it.status}`)
+        .sort()
+        .join("|"),
+    [items]
+  );
+
+  useEffect(() => {
+    if (items.length === 0) {
+      setAnalytics(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      setAnalyticsLoading(true);
+      try {
+        const res = await fetch(`${API_BASE}/api/portfolio-analytics`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            holdings: items.map((it) => ({
+              symbol: it.symbol,
+              amountCad: it.amountCad,
+              status: it.status,
+            })),
+          }),
+        });
+        if (!res.ok) return;
+        const json = (await res.json()) as PersonalPortfolioAnalyticsData;
+        if (!cancelled) {
+          setAnalytics(json);
+        }
+      } catch {
+        // ignore network blip
+      } finally {
+        if (!cancelled) setAnalyticsLoading(false);
+      }
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [holdingsSignature, refreshNonce]);
 
   const persist = (next: PersonalPortfolioItem[]) => {
     setItems(next);
@@ -321,6 +378,20 @@ export function PersonalPortfolioPanel({
       </CardHeader>
 
       <CardContent className="pt-4 space-y-4">
+        {/* Live Personal Portfolio Overview & Interactive Chart (TSX Banner Style) */}
+        {items.length > 0 && (
+          <PersonalPortfolioChartBanner
+            analytics={analytics}
+            loading={analyticsLoading}
+            tickerCount={items.length}
+            ownedCount={summary.ownedCount}
+            fallbackTotalValue={
+              summary.ownedTotal > 0 ? summary.ownedTotal : summary.combinedTotal
+            }
+            onRefresh={() => setRefreshNonce((n) => n + 1)}
+          />
+        )}
+
         {/* Add Ticker Form */}
         <form
           onSubmit={(e) => {
@@ -562,7 +633,10 @@ export function PersonalPortfolioPanel({
               const live = stocks.find(
                 (s) => s.symbol === it.symbol || s.shortTicker === it.shortTicker
               );
-              const price = live?.price ?? it.lastPrice ?? null;
+              const liveQuote = analytics?.quotes?.[it.symbol.toUpperCase()];
+              const price = liveQuote?.price ?? live?.price ?? it.lastPrice ?? null;
+              const dayPct =
+                liveQuote?.changesPercentage ?? live?.changesPercentage ?? null;
               const yld = live?.dividendYieldTTM ?? it.dividendYieldTTM ?? null;
               const exDiv = live?.exDividendDate ?? it.exDividendDate ?? null;
               const payoutMonths = live?.payoutMonths ?? it.payoutMonths ?? null;
@@ -645,6 +719,18 @@ export function PersonalPortfolioPanel({
                       <strong className="num text-foreground">
                         {price !== null ? formatCAD(price) : "—"}
                       </strong>
+                      {dayPct !== null && (
+                        <span
+                          className={`num font-semibold ml-1.5 ${
+                            dayPct >= 0
+                              ? "text-emerald-600 dark:text-emerald-400"
+                              : "text-rose-600 dark:text-rose-400"
+                          }`}
+                        >
+                          ({dayPct >= 0 ? "+" : ""}
+                          {dayPct.toFixed(2)}%)
+                        </span>
+                      )}
                     </span>
                     <span>
                       Yield:{" "}

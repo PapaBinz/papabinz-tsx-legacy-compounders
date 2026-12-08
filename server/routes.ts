@@ -16,6 +16,7 @@ import {
   getTsxIndexOverview,
   searchAllCanadianStocks,
   getCanadianLiveQuote,
+  getPersonalPortfolioAnalytics,
 } from "./financeService";
 
 const backtestRequestSchema = z.object({
@@ -188,6 +189,21 @@ export async function registerRoutes(
       console.error("Error fetching /api/canadian-quote:", err);
       res.status(500).json({
         message: "Failed to fetch live Canadian quote",
+        detail: err?.message || String(err),
+      });
+    }
+  });
+
+  // Live Personal Portfolio analytics: weighted live value, daily gain/loss, breadth, and 5Y/1D history
+  app.post("/api/portfolio-analytics", async (req, res) => {
+    try {
+      const rawHoldings = Array.isArray(req.body?.holdings) ? req.body.holdings : [];
+      const data = await getPersonalPortfolioAnalytics(rawHoldings);
+      res.json(data);
+    } catch (err: any) {
+      console.error("Error fetching /api/portfolio-analytics:", err);
+      res.status(500).json({
+        message: "Failed to compute personal portfolio analytics",
         detail: err?.message || String(err),
       });
     }
