@@ -120,6 +120,27 @@ export function PapaBinzAiButton({
   );
 }
 
+/** Light formatter: **bold**, strips stray markdown symbols and table pipes */
+function renderRichText(text: string) {
+  const clean = text
+    .replace(/^[ \t]*\|?[ \t]*:?-{3,}.*\n?/gm, "")
+    .replace(/^[ \t]*\|(.*)\|[ \t]*$/gm, (_m, row: string) =>
+      row.split("|").map((c) => c.trim()).filter(Boolean).join(" · ")
+    )
+    .replace(/^#{1,6}\s*/gm, "")
+    .replace(/^[ \t]*[-*][ \t]+/gm, "• ")
+    .replace(/(^|[^*])\*(?!\*)([^*\n]+)\*(?!\*)/g, "$1$2")
+    .replace(/\n{3,}/g, "\n\n");
+  const parts = clean.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, i) =>
+    part.startsWith("**") && part.endsWith("**") ? (
+      <strong key={i} className="font-bold">{part.slice(2, -2)}</strong>
+    ) : (
+      <span key={i}>{part}</span>
+    )
+  );
+}
+
 interface ChatMessage {
   id: string;
   role: "assistant" | "user";
@@ -566,7 +587,7 @@ export function PapaBinzAiChatModal({
                   : "bg-muted/70 text-foreground border"
               }`}
             >
-              {m.text}
+              {m.role === "assistant" ? renderRichText(m.text) : m.text}
               {m.role === "assistant" && m.webQuery && (
                 <div className="mt-2 pt-2 border-t border-border/60">
                   <a
@@ -606,7 +627,7 @@ export function PapaBinzAiChatModal({
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask about any TSX stock, your portfolio, or any topic..."
+          placeholder="Ask anything..."
           className="h-9 text-xs flex-1"
           data-testid="input-papabinz-ai-question"
         />
