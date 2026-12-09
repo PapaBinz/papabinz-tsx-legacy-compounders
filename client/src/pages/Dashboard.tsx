@@ -31,7 +31,7 @@ import {
   PersonalPortfolioPanel,
   usePersonalPortfolioCount,
 } from "@/components/PersonalPortfolioPanel";
-import { PapaBinzAiButton, PapaBinzAiChatModal } from "@/components/PapaBinzAiHelper";
+import { FloatingPapaBinzAiButton, PapaBinzAiChatModal } from "@/components/PapaBinzAiHelper";
 import { RiskBadge, RiskScaleLegend, computeStockRisk } from "@/components/RiskBadge";
 import { StockDetailModal } from "@/components/StockDetailModal";
 import { TopPickTab } from "@/components/TopPickTab";
@@ -622,12 +622,6 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                 />
                 <span>{isRefreshing ? "Refreshing..." : "Refresh Prices"}</span>
               </Button>
-              <div className="ml-auto">
-                <PapaBinzAiButton
-                  onClick={() => setAiHelperOpen((v) => !v)}
-                  isOpen={aiHelperOpen}
-                />
-              </div>
             </div>
             <PersonalPortfolioPanel
               stocks={allSimulatorStocks}
@@ -698,10 +692,6 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                   <ChevronDown className="w-4 h-4" />
                 )}
               </Button>
-              <PapaBinzAiButton
-                onClick={() => setAiHelperOpen((v) => !v)}
-                isOpen={aiHelperOpen}
-              />
               </div>
 
               {data?.benchmark && (
@@ -1718,6 +1708,12 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
         onClose={() => setInspectSymbol(null)}
         inBasket={inspectSymbol ? basketSet.has(inspectSymbol) : false}
         onToggleBasket={toggleBasketStock}
+      />
+
+      {/* Floating PapaBinZ AI face: always visible, draggable */}
+      <FloatingPapaBinzAiButton
+        onClick={() => setAiHelperOpen((v) => !v)}
+        isOpen={aiHelperOpen}
       />
 
       {/* Free PapaBinZ AI Helper Chat Modal */}

@@ -120,6 +120,141 @@ export function PapaBinzAiButton({
   );
 }
 
+/**
+ * Floating PapaBinZ AI face button: always visible (fixed on screen),
+ * defaults to the right edge, can be dragged anywhere. Position is saved
+ * privately in this browser. Double-click resets to the default spot.
+ */
+const FAB_POS_KEY = "papabinz_ai_fab_pos_v1";
+const FAB_SIZE = 64;
+
+function clampFab(x: number, y: number) {
+  const w = typeof window !== "undefined" ? window.innerWidth : 1024;
+  const h = typeof window !== "undefined" ? window.innerHeight : 768;
+  return {
+    x: Math.min(Math.max(8, x), Math.max(8, w - FAB_SIZE - 8)),
+    y: Math.min(Math.max(8, y), Math.max(8, h - FAB_SIZE - 8)),
+  };
+}
+
+function defaultFabPos() {
+  const w = typeof window !== "undefined" ? window.innerWidth : 1024;
+  const h = typeof window !== "undefined" ? window.innerHeight : 768;
+  return clampFab(w - FAB_SIZE - 16, Math.round(h * 0.55));
+}
+
+export function FloatingPapaBinzAiButton({
+  onClick,
+  isOpen,
+}: {
+  onClick: () => void;
+  isOpen: boolean;
+}) {
+  const [pos, setPos] = useState<{ x: number; y: number }>(() => {
+    try {
+      const raw = localStorage.getItem(FAB_POS_KEY);
+      if (raw) {
+        const p = JSON.parse(raw);
+        if (typeof p?.x === "number" && typeof p?.y === "number") return clampFab(p.x, p.y);
+      }
+    } catch {}
+    return defaultFabPos();
+  });
+  const drag = useRef<{ dx: number; dy: number; sx: number; sy: number; moved: boolean } | null>(null);
+  const [dragging, setDragging] = useState(false);
+
+  useEffect(() => {
+    const fix = () => setPos((p) => clampFab(p.x, p.y));
+    window.addEventListener("resize", fix);
+    return () => window.removeEventListener("resize", fix);
+  }, []);
+
+  const save = (p: { x: number; y: number }) => {
+    try {
+      localStorage.setItem(FAB_POS_KEY, JSON.stringify(p));
+    } catch {}
+  };
+
+  const onPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    drag.current = { dx: e.clientX - pos.x, dy: e.clientY - pos.y, sx: e.clientX, sy: e.clientY, moved: false };
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {}
+  };
+  const onPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const d = drag.current;
+    if (!d) return;
+    if (!d.moved && Math.abs(e.clientX - d.sx) + Math.abs(e.clientY - d.sy) < 6) return;
+    if (!d.moved) {
+      d.moved = true;
+      setDragging(true);
+    }
+    setPos(clampFab(e.clientX - d.dx, e.clientY - d.dy));
+  };
+  const onPointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const d = drag.current;
+    drag.current = null;
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {}
+    if (d?.moved) {
+      setDragging(false);
+      setPos((p) => {
+        save(p);
+        return p;
+      });
+    } else {
+      onClick();
+    }
+  };
+
+  return (
+    <div
+      className="fixed z-40 group select-none"
+      style={{ left: pos.x, top: pos.y, width: FAB_SIZE, height: FAB_SIZE, touchAction: "none" }}
+      data-testid="papabinz-ai-fab"
+    >
+      {!isOpen && !dragging && (
+        <div
+          className="pointer-events-none absolute -top-11 right-0 z-30 whitespace-nowrap rounded-xl border border-red-400/50 bg-slate-900 text-white px-3 py-1.5 text-[11px] font-semibold shadow-xl transition-all duration-200 opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0"
+          data-testid="papabinz-ai-welcome-tooltip"
+        >
+          <span>Hi, I am PapaBinZ AI !</span>
+        </div>
+      )}
+      <button
+        type="button"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={() => {
+          drag.current = null;
+          setDragging(false);
+        }}
+        onDoubleClick={() => {
+          const p = defaultFabPos();
+          setPos(p);
+          save(p);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onClick();
+          }
+        }}
+        aria-label="Open PapaBinZ AI Helper (drag to move)"
+        title="PapaBinZ AI - click to chat, drag to move"
+        data-testid="btn-papabinz-ai"
+        className={`relative inline-flex items-center justify-center w-full h-full p-0.5 rounded-full btn-papabinz-red-flash border-2 border-white/95 shadow-[0_6px_18px_rgba(0,0,0,0.45),0_4px_14px_rgba(220,38,38,0.45)] overflow-visible ${
+          dragging ? "cursor-grabbing scale-110" : "cursor-pointer hover:scale-105"
+        } transition-transform ${isOpen ? "ring-4 ring-offset-2 ring-red-400" : ""}`}
+      >
+        <WavingOldManSvg className="w-full h-full pointer-events-none" />
+      </button>
+    </div>
+  );
+}
+
 /** Light formatter: **bold**, strips stray markdown symbols and table pipes */
 function renderRichText(text: string) {
   const clean = text
