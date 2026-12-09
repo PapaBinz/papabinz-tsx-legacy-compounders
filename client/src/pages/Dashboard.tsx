@@ -588,7 +588,15 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
               onClick={() => {
                 setQuickPanel("none");
                 setActiveTab("simulator");
-                jumpToTabContent();
+                // Jump straight to the Active Basket card (waits for the tab to render).
+                let tries = 0;
+                const go = () => {
+                  const el = document.getElementById("active-basket-card");
+                  if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+                  else if (tries++ < 15) setTimeout(go, 60);
+                  else jumpToTabContent();
+                };
+                setTimeout(go, 80);
               }}
               className="gap-1.5 text-xs"
               data-testid="button-header-basket"

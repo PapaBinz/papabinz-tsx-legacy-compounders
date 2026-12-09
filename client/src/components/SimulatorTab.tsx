@@ -750,7 +750,7 @@ export function SimulatorTab({
         </Card>
 
         {/* Right: Active TSX Portfolio Basket */}
-        <Card className="lg:col-span-7">
+        <Card id="active-basket-card" className="lg:col-span-7 scroll-mt-28">
           <CardHeader className="pb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <CardTitle className="text-base">
