@@ -66,6 +66,7 @@ import {
   Crown,
   ExternalLink,
   Landmark,
+  Globe,
   BarChart3,
   Briefcase,
   Eye,
@@ -896,32 +897,19 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                 <button
                   type="button"
                   onClick={() => handleToggleQuickPanel("canada-search")}
-                  title="Search stocks and ETFs on TSX, TSXV, NYSE, NASDAQ, EPA and LSE"
-                  aria-label="Search stocks and ETFs on all supported exchanges"
+                  title="World Search Stocks: TSX, TSXV, NYSE, NASDAQ, EPA and LSE"
+                  aria-label="World Search Stocks on all supported exchanges"
                   data-testid="btn-maple-canada-search"
-                  className={`relative z-10 w-[58px] h-[58px] flex items-center justify-center cursor-pointer shrink-0 transition-transform hover:scale-105 active:scale-95 focus:outline-none ${
+                  className={`w-[76px] h-[76px] rounded-full text-white font-extrabold flex flex-col items-center justify-center leading-none border-2 border-white/90 cursor-pointer shrink-0 transition-transform hover:scale-105 active:scale-95 bg-[radial-gradient(circle_at_30%_25%,#38bdf8,#2563eb_55%,#1e3a8a)] shadow-[0_0_18px_4px_rgba(56,189,248,0.55)] ${
                     quickPanel === "canada-search"
-                      ? "scale-105 drop-shadow-[0_0_12px_rgba(220,38,38,0.85)]"
-                      : "drop-shadow-[0_3px_6px_rgba(220,38,38,0.45)]"
+                      ? "ring-4 ring-offset-2 ring-sky-400 scale-105"
+                      : ""
                   }`}
                 >
-                  <svg
-                    viewBox="0 0 100 100"
-                    className="w-[58px] h-[58px]"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M50 4 L57 25 L71 17 L66 36 L86 31 L77 47 L93 54 L71 65 L75 77 L54 73 L55 96 L45 96 L46 73 L25 77 L29 65 L7 54 L23 47 L14 31 L34 36 L29 17 L43 25 Z"
-                      fill="#dc2626"
-                      stroke="#991b1b"
-                      strokeWidth="2.5"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                  <span className="absolute inset-0 flex flex-col items-center justify-center pb-1.5 text-white font-extrabold leading-none pointer-events-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.7)]">
-                    <span className="text-[9px] tracking-tight">ALL</span>
-                    <span className="text-[8px] tracking-tight mt-0.5">CANADA</span>
-                  </span>
+                  <Globe className="w-5 h-5 mb-1 drop-shadow" />
+                  <span className="text-[10px] tracking-tight drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">WORLD</span>
+                  <span className="text-[8.5px] tracking-tight mt-0.5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">SEARCH</span>
+                  <span className="text-[8.5px] tracking-tight mt-0.5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">STOCKS</span>
                 </button>
                 <button
                   type="button"
