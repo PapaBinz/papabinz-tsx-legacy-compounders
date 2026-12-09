@@ -166,13 +166,27 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
   }, []);
 
   const handleToggleQuickPanel = (panel: Exclude<QuickPanelType, "none">) => {
-    setQuickPanel((prev) => {
-      const next = prev === panel ? "none" : panel;
-      if (next === "personal-portfolio") {
-        window.scrollTo({ top: 0, behavior: "smooth" });
-      }
-      return next;
-    });
+    const opening = quickPanel !== panel;
+    setQuickPanel(opening ? panel : "none");
+    if (!opening) return;
+    if (panel === "personal-portfolio") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    // Jump straight to the opened panel so nobody has to scroll down.
+    setTimeout(() => {
+      document
+        .getElementById("quick-panel-anchor")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 80);
+  };
+
+  const jumpToTabContent = () => {
+    setTimeout(() => {
+      document
+        .getElementById("tab-content-anchor")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 80);
   };
 
   const handleJumpToSection = (elementId: string) => {
@@ -574,6 +588,7 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
               onClick={() => {
                 setQuickPanel("none");
                 setActiveTab("simulator");
+                jumpToTabContent();
               }}
               className="gap-1.5 text-xs"
               data-testid="button-header-basket"
@@ -679,6 +694,7 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
           onValueChange={(val) => {
             setActiveTab(val);
             setQuickPanel("none");
+            jumpToTabContent();
           }}
           className="space-y-5"
         >
@@ -970,6 +986,7 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
           />
 
           {/* TAB 0: BUFFETT TOP PICK SPOTLIGHT */}
+          <div id="tab-content-anchor" className="scroll-mt-28" />
           <TabsContent value="top-pick" className="space-y-5 mt-0">
             {isLoading ? (
               <div className="space-y-4">
