@@ -25,6 +25,7 @@ import { Sparkline } from "@/components/Sparkline";
 import { PapaBinzLogo } from "@/components/PapaBinzLogo";
 import { LiveUsersButton } from "@/components/LiveUsersButton";
 import { TsxMarketBanner } from "@/components/TsxMarketBanner";
+import { MarketThermometer } from "@/components/MarketThermometer";
 import { SendToIphoneButton, ImportFromDeviceDialog } from "@/components/SendToIphoneButton";
 import { QuickPanelsDrawer, type QuickPanelType } from "@/components/QuickPanelsDrawer";
 import {
@@ -678,6 +679,7 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
           </div>
         ) : (
           <>
+        <MarketThermometer />
         <TsxMarketBanner stocks={stocks} />
         <TsxMarketBanner
           stocks={stocks}

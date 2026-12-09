@@ -1,0 +1,224 @@
+import { useQuery } from "@tanstack/react-query";
+import { Card, CardContent } from "@/components/ui/card";
+import { Thermometer } from "lucide-react";
+
+interface IndexQuote {
+  price: number | null;
+  change: number | null;
+  changesPercentage: number | null;
+}
+
+/** Scale: -2% (full red, bottom) to +2% (full green, top). 0% sits in the middle. */
+const SCALE_MAX = 2;
+
+function levelFromPct(pct: number): number {
+  const clamped = Math.max(-SCALE_MAX, Math.min(SCALE_MAX, pct));
+  return (clamped + SCALE_MAX) / (2 * SCALE_MAX); // 0..1
+}
+
+/** Red (0) -> amber (0.5) -> green (1) */
+function colorFromLevel(level: number): string {
+  const hue = Math.round(level * 130); // 0 = red, 65 = yellow, 130 = green
+  return `hsl(${hue} 85% 48%)`;
+}
+
+/** Dark text on yellow/orange/lime, white text on strong red/green. */
+function textOnLevel(level: number): string {
+  return level > 0.28 && level < 0.85 ? "#111827" : "#ffffff";
+}
+
+function ratingFromPct(pct: number): string {
+  if (pct <= -1.5) return "Very Weak";
+  if (pct <= -0.5) return "Weak";
+  if (pct < 0.5) return "Neutral";
+  if (pct < 1.5) return "Strong";
+  return "Very Strong";
+}
+
+function useIndex(endpoint: string) {
+  // Same query keys as the market cards below, so no extra network calls.
+  return useQuery<IndexQuote>({
+    queryKey: [endpoint],
+    staleTime: 60_000,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: false,
+  });
+}
+
+function ThermoTube({
+  label,
+  sub,
+  pct,
+  loading,
+  testId,
+}: {
+  label: string;
+  sub: string;
+  pct: number | null;
+  loading: boolean;
+  testId: string;
+}) {
+  const has = pct !== null && Number.isFinite(pct);
+  const level = has ? levelFromPct(pct as number) : 0.5;
+  const color = has ? colorFromLevel(level) : "hsl(var(--muted-foreground))";
+
+  // Tube geometry (SVG units)
+  const tubeTop = 8;
+  const tubeBottom = 128;
+  const tubeH = tubeBottom - tubeTop;
+  const fillY = tubeBottom - tubeH * level;
+  const gid = `thermoGrad-${testId}`;
+
+  return (
+    <div className="flex flex-col items-center text-center min-w-0" data-testid={testId}>
+      <div className="text-xs sm:text-sm font-extrabold tracking-wide text-foreground">{label}</div>
+      <div className="text-[10px] text-muted-foreground mb-1 truncate max-w-full">{sub}</div>
+
+      <div className="flex items-stretch">
+        <svg viewBox="0 0 70 160" className="h-[150px] sm:h-[170px] w-auto" aria-hidden="true">
+          <defs>
+            <linearGradient id={gid} x1="0" y1="1" x2="0" y2="0">
+              <stop offset="0%" stopColor="#dc2626" />
+              <stop offset="35%" stopColor="#f97316" />
+              <stop offset="50%" stopColor="#eab308" />
+              <stop offset="70%" stopColor="#84cc16" />
+              <stop offset="100%" stopColor="#16a34a" />
+            </linearGradient>
+          </defs>
+          {/* Faint full red-to-green scale behind the mercury */}
+          <rect x="14" y={tubeTop} width="16" height={tubeH + 10} rx="8" fill={`url(#${gid})`} opacity="0.22" />
+          <rect x="14" y={tubeTop} width="16" height={tubeH + 10} rx="8" fill="none" stroke="hsl(var(--border))" strokeWidth="2" />
+          {/* Tick marks */}
+          {[0, 0.25, 0.5, 0.75, 1].map((t) => (
+            <line
+              key={t}
+              x1="30"
+              x2="36"
+              y1={tubeBottom - tubeH * t}
+              y2={tubeBottom - tubeH * t}
+              stroke="hsl(var(--muted-foreground))"
+              strokeWidth={t === 0.5 ? 2 : 1}
+              opacity="0.7"
+            />
+          ))}
+          {[
+            [0, "-2%", "#ef4444"],
+            [0.25, "-1%", "hsl(var(--muted-foreground))"],
+            [0.5, "0%", "hsl(var(--muted-foreground))"],
+            [0.75, "+1%", "hsl(var(--muted-foreground))"],
+            [1, "+2%", "#10b981"],
+          ].map(([t, txt, fill]) => (
+            <text
+              key={String(txt)}
+              x="39"
+              y={tubeBottom - tubeH * (t as number) + 3.5}
+              fontSize="10"
+              fontFamily="ui-monospace, monospace"
+              fill={fill as string}
+            >
+              {txt as string}
+            </text>
+          ))}
+          {/* Mercury */}
+          <rect
+            x="18"
+            y={fillY}
+            width="8"
+            height={Math.max(0, tubeBottom + 10 - fillY)}
+            rx="4"
+            fill={color}
+            style={{ transition: "y 0.8s ease, height 0.8s ease, fill 0.8s ease" }}
+          />
+          {/* Bulb */}
+          <circle cx="22" cy="142" r="14" fill={color} stroke="hsl(var(--border))" strokeWidth="2" style={{ transition: "fill 0.8s ease" }} />
+          <circle cx="17" cy="137" r="4" fill="white" opacity="0.35" />
+        </svg>
+      </div>
+
+      <div
+        className="num text-sm sm:text-base font-extrabold mt-1"
+        style={{ color: has ? color : undefined }}
+        data-testid={`${testId}-pct`}
+      >
+        {loading && !has ? "..." : has ? `${(pct as number) >= 0 ? "+" : ""}${(pct as number).toFixed(2)}%` : "—"}
+      </div>
+      <div
+        className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full mt-0.5"
+        style={{ backgroundColor: has ? color : "hsl(var(--muted))", color: has ? textOnLevel(level) : undefined }}
+        data-testid={`${testId}-rating`}
+      >
+        {has ? ratingFromPct(pct as number) : "No data"}
+      </div>
+    </div>
+  );
+}
+
+export function MarketThermometer() {
+  const tsx = useIndex("/api/tsx-index");
+  const nyse = useIndex("/api/us-index/nyse");
+  const nasdaq = useIndex("/api/us-index/nasdaq");
+
+  const vals = [tsx.data?.changesPercentage, nyse.data?.changesPercentage, nasdaq.data?.changesPercentage].filter(
+    (v): v is number => typeof v === "number" && Number.isFinite(v),
+  );
+  const avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+  const avgColor = avg !== null ? colorFromLevel(levelFromPct(avg)) : undefined;
+
+  return (
+    <Card className="border-border/80 bg-card/95 shadow-sm overflow-hidden" data-testid="market-thermometer">
+      <CardContent className="p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div className="flex items-center gap-2">
+            <Thermometer className="w-4 h-4 text-amber-500" />
+            <span className="text-xs sm:text-sm font-bold uppercase tracking-wide text-muted-foreground">
+              Market Thermometer · Today
+            </span>
+          </div>
+          {avg !== null && (
+            <div
+              className="text-[11px] sm:text-xs font-bold px-2.5 py-1 rounded-full"
+              style={{ backgroundColor: avgColor, color: textOnLevel(levelFromPct(avg)) }}
+              data-testid="market-thermometer-overall"
+            >
+              Overall: {ratingFromPct(avg)} ({avg >= 0 ? "+" : ""}
+              {avg.toFixed(2)}%)
+            </div>
+          )}
+        </div>
+
+        <div className="grid grid-cols-3 gap-2 sm:gap-6 max-w-2xl mx-auto">
+          <ThermoTube
+            label="TSX"
+            sub="S&P/TSX Composite"
+            pct={tsx.data?.changesPercentage ?? null}
+            loading={tsx.isLoading}
+            testId="thermo-tsx"
+          />
+          <ThermoTube
+            label="NYSE"
+            sub="NYSE Composite"
+            pct={nyse.data?.changesPercentage ?? null}
+            loading={nyse.isLoading}
+            testId="thermo-nyse"
+          />
+          <ThermoTube
+            label="IXIC"
+            sub="NASDAQ Composite"
+            pct={nasdaq.data?.changesPercentage ?? null}
+            loading={nasdaq.isLoading}
+            testId="thermo-ixic"
+          />
+        </div>
+
+        <div className="mt-3 flex items-center gap-2 max-w-md mx-auto">
+          <span className="text-[10px] font-bold text-red-500">-2% or worse</span>
+          <div className="flex-1 h-2 rounded-full bg-gradient-to-r from-red-600 via-yellow-500 to-green-600" />
+          <span className="text-[10px] font-bold text-emerald-500">+2% or better</span>
+        </div>
+        <p className="text-[10px] text-muted-foreground text-center mt-1.5">
+          Based on each index's change since yesterday's close. Updates every minute. For information only.
+        </p>
+      </CardContent>
+    </Card>
+  );
+}
