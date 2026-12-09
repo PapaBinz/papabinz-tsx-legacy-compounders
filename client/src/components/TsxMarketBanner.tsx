@@ -71,7 +71,7 @@ export function TsxMarketBanner({
   testPrefix = "tsx",
   showBreadth = true,
 }: TsxMarketBannerProps) {
-  const [range, setRange] = useState<RangeKey>("3M");
+  const [range, setRange] = useState<RangeKey>("Day");
 
   const { data, isLoading } = useQuery<TsxIndexResponse>({
     queryKey: [endpoint],
@@ -91,6 +91,20 @@ export function TsxMarketBanner({
   }, [data, range]);
 
   const periodStats = useMemo(() => {
+    // Day view: measure against yesterday's close so it matches today's change.
+    if (
+      range === "Day" &&
+      typeof data?.price === "number" &&
+      typeof data?.change === "number" &&
+      Number.isFinite(data.price - data.change) &&
+      data.price - data.change > 0
+    ) {
+      const startClose = data.price - data.change;
+      const endClose = data.price;
+      const diff = endClose - startClose;
+      const pct = (diff / startClose) * 100;
+      return { startClose, endClose, diff, pct, isUp: diff >= 0 };
+    }
     if (chartData.length < 2) {
       return { startClose: null, endClose: null, diff: null, pct: null, isUp: true };
     }
@@ -99,7 +113,7 @@ export function TsxMarketBanner({
     const diff = endClose - startClose;
     const pct = startClose > 0 ? (diff / startClose) * 100 : 0;
     return { startClose, endClose, diff, pct, isUp: diff >= 0 };
-  }, [chartData]);
+  }, [chartData, range, data]);
 
   // Live up/down breadth of our 24 TSX compounders today
   const breadth = useMemo(() => {
@@ -135,9 +149,13 @@ export function TsxMarketBanner({
       if (pt.close < min) min = pt.close;
       if (pt.close > max) max = pt.close;
     }
+    if (periodStats.startClose !== null) {
+      min = Math.min(min, periodStats.startClose);
+      max = Math.max(max, periodStats.startClose);
+    }
     const pad = Math.max((max - min) * 0.12, 20);
     return [Math.floor(min - pad), Math.ceil(max + pad)] as const;
-  }, [chartData]);
+  }, [chartData, periodStats.startClose]);
 
   return (
     <Card
