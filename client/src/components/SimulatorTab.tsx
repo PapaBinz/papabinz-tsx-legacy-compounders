@@ -119,6 +119,7 @@ export function SimulatorTab({
   const [allocMode, setAllocMode] = useState<"percent" | "dollar">("dollar");
   const [dollarAmounts, setDollarAmounts] = useState<Record<string, number>>({});
   const [rawInputs, setRawInputs] = useState<Record<string, string>>({});
+  const [splitTotalInput, setSplitTotalInput] = useState("");
 
   // Keep dollarAmounts initialized for newly added tickers when in "$" mode
   useEffect(() => {
@@ -429,6 +430,29 @@ export function SimulatorTab({
     }
   };
 
+  // Split a total $ amount evenly across every holding in the basket
+  const splitTotalEvenly = () => {
+    const amount = Number(String(splitTotalInput).replace(/[^0-9.]/g, ""));
+    if (!Number.isFinite(amount) || amount <= 0 || allocations.length === 0) return;
+    const n = allocations.length;
+    const cents = Math.round(amount * 100);
+    const perCents = Math.floor(cents / n);
+    const nextDollars: Record<string, number> = {};
+    allocations.forEach((a, idx) => {
+      const c = idx === n - 1 ? cents - perCents * (n - 1) : perCents;
+      nextDollars[a.symbol] = c / 100;
+    });
+    setRawInputs({});
+    setAllocMode("dollar");
+    setDollarAmounts(nextDollars);
+    applyDollarsToWeights(nextDollars, allocations);
+    onChangeStartingAmount(Math.round(amount));
+    toast({
+      title: "Amount split evenly",
+      description: `${formatCAD(amount)} split across ${n} holdings: about ${formatCAD(perCents / 100)} each.`,
+    });
+  };
+
   const updateWeight = (symbol: string, value: number) => {
     onChangeAllocations(
       allocations.map((a) => (a.symbol === symbol ? { ...a, weight: value } : a))
@@ -737,7 +761,7 @@ export function SimulatorTab({
                 yrs · Portfolio Score {assumptions.weightedScore}/100
               </CardDescription>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <div
                 className="inline-flex items-center rounded-md border bg-muted/40 p-0.5"
                 role="group"
@@ -778,6 +802,38 @@ export function SimulatorTab({
               >
                 <Scale className="w-3.5 h-3.5 mr-1.5" /> Equal Weight
               </Button>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  splitTotalEvenly();
+                }}
+                className="inline-flex items-center gap-1"
+                data-testid="form-split-total"
+              >
+                <div className="relative">
+                  <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs font-bold text-emerald-600">$</span>
+                  <Input
+                    type="text"
+                    inputMode="decimal"
+                    value={splitTotalInput}
+                    onChange={(e) => setSplitTotalInput(e.target.value.replace(/[^0-9.,\s]/g, "").replace(/,/g, ""))}
+                    placeholder="Total amount"
+                    className="h-8 w-32 pl-5 text-xs num"
+                    data-testid="input-split-total"
+                    aria-label="Total amount to split evenly"
+                  />
+                </div>
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={allocations.length === 0 || !(Number(splitTotalInput.replace(/[^0-9.]/g, "")) > 0)}
+                  className="h-8 bg-sky-600 hover:bg-sky-700 text-white border-0 font-semibold"
+                  data-testid="button-split-total"
+                  title="Split this amount evenly across all holdings"
+                >
+                  Split Evenly
+                </Button>
+              </form>
             </div>
           </CardHeader>
           <CardContent className="space-y-3">
