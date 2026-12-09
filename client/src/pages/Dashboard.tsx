@@ -545,6 +545,26 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
               </span>
             </div>
 
+            {/* Mobile-only World Search Stocks round button */}
+            <button
+              type="button"
+              onClick={() => {
+                setQuickPanel("canada-search");
+                setTimeout(() => {
+                  document
+                    .getElementById("quick-panel-anchor")
+                    ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                }, 80);
+              }}
+              title="World Search Stocks: TSX, TSXV, NYSE, NASDAQ, EPA and LSE"
+              aria-label="World Search Stocks"
+              data-testid="btn-mobile-world-search"
+              className="md:hidden w-11 h-11 rounded-full text-white font-extrabold flex flex-col items-center justify-center leading-none border-2 border-white/90 cursor-pointer shrink-0 transition-transform active:scale-95 bg-[radial-gradient(circle_at_30%_25%,#38bdf8,#2563eb_55%,#1e3a8a)] shadow-[0_0_10px_2px_rgba(56,189,248,0.55)]"
+            >
+              <Globe className="w-4 h-4 drop-shadow" />
+              <span className="text-[7px] tracking-tight mt-0.5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">WORLD</span>
+            </button>
+
             <SendToIphoneButton />
             <ImportFromDeviceDialog />
 
@@ -936,6 +956,7 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
           </div>
 
           {/* Instant Panel Output Right Below Colored Buttons */}
+          <div id="quick-panel-anchor" className="scroll-mt-28" />
           <QuickPanelsDrawer
             activePanel={quickPanel}
             onClose={() => setQuickPanel("none")}
