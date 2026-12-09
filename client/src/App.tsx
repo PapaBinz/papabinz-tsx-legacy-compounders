@@ -10,10 +10,12 @@ import NotFound from "@/pages/not-found";
 
 function App() {
   const [theme, setTheme] = useState<"light" | "dark">(() => {
-    if (typeof window !== "undefined" && window.matchMedia) {
-      return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    // Dark mode by default; light only when the visitor asks for it.
+    try {
+      return localStorage.getItem("papabinz_theme_v1") === "light" ? "light" : "dark";
+    } catch {
+      return "dark";
     }
-    return "light";
   });
 
   useEffect(() => {
@@ -23,6 +25,9 @@ function App() {
     } else {
       root.classList.remove("dark");
     }
+    try {
+      localStorage.setItem("papabinz_theme_v1", theme);
+    } catch {}
   }, [theme]);
 
   const toggleTheme = () => setTheme((prev) => (prev === "dark" ? "light" : "dark"));
