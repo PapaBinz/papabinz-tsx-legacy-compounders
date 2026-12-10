@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -58,11 +58,13 @@ interface PlanInputs {
 }
 
 /** What the user typed. null = empty box. */
-type RawInputs = {
+type RawInputs = { mainSymbol: string; backupSymbol: string } & {
   [K in keyof PlanInputs]: PlanInputs[K] extends number ? number | null : K extends "declines" ? (number | null)[] : string[];
 };
 
 const EMPTY: RawInputs = {
+  mainSymbol: "",
+  backupSymbol: "",
   hhicAmount: null,
   hhicPrice: null,
   hhicDist: null,
@@ -98,8 +100,8 @@ const EXAMPLES: PlanInputs = {
 };
 
 const CASE_COLORS = ["#22c55e", "#eab308", "#f97316", "#ef4444"];
-const caseLabel = (d: number) =>
-  d === 0 ? "HHIC holds steady" : d > 0 ? `HHIC loses ${d}% a year` : `HHIC gains ${Math.abs(d)}% a year`;
+const caseLabel = (d: number, m: string) =>
+  d === 0 ? `${m} holds steady` : d > 0 ? `${m} loses ${d}% a year` : `${m} gains ${Math.abs(d)}% a year`;
 
 interface YearRow {
   year: number;
@@ -320,7 +322,11 @@ export function HhicIncomePlanner({
   const set = (k: keyof PlanInputs) => (v: number | null) => setP((prev) => ({ ...prev, [k]: v }));
 
   const planTickers = p.tickers.map((t) => (t || "").trim().toUpperCase().replace(/\.TO$/, ""));
-  const tickers = [...planTickers, "HHIC", "ZWB"];
+  const mainSym = (raw.mainSymbol || "").trim().toUpperCase().replace(/\.TO$/, "");
+  const backupSym = (raw.backupSymbol || "").trim().toUpperCase().replace(/\.TO$/, "");
+  const M = mainSym || "Main fund";
+  const B = backupSym || "Backup fund";
+  const tickers = [...planTickers, mainSym, backupSym];
   const quotes = useQueries({
     queries: tickers.map((t) => ({
       queryKey: [`/api/canadian-quote/${encodeURIComponent(t)}`],
@@ -348,9 +354,28 @@ export function HhicIncomePlanner({
     setP((prev) => ({ ...prev, tickers: prev.tickers.map((t, j) => (j === i ? v.toUpperCase().slice(0, 12) : t)) }));
   const setDecline = (i: number, v: number | null) =>
     setP((prev) => ({ ...prev, declines: prev.declines.map((d, j) => (j === i ? v : d)) }));
-  const CASES = p.declines.map((d, i) => ({ label: caseLabel(d), decline: d, color: CASE_COLORS[i] }));
-  const liveHhic = q("HHIC");
-  const liveZwb = q("ZWB");
+  const CASES = p.declines.map((d, i) => ({ label: caseLabel(d, M), decline: d, color: CASE_COLORS[i] }));
+  const liveHhic = quotes[10]?.data as LiveQuote | undefined;
+  const liveZwb = quotes[11]?.data as LiveQuote | undefined;
+  const mainMonthly = liveHhic?.price && liveHhic.dividendYield ? (liveHhic.price * liveHhic.dividendYield) / 100 / 12 : null;
+
+  // When the user types a new fund symbol, fill its live price, payout and yield once.
+  const filledMain = useRef(mainSym);
+  const filledBackup = useRef(backupSym);
+  useEffect(() => {
+    if (!mainSym || filledMain.current === mainSym || !liveHhic?.price) return;
+    filledMain.current = mainSym;
+    setP((prev) => ({
+      ...prev,
+      hhicPrice: Number(liveHhic.price!.toFixed(2)),
+      hhicDist: mainMonthly != null ? Number(mainMonthly.toFixed(4)) : prev.hhicDist,
+    }));
+  }, [mainSym, liveHhic?.price, mainMonthly]);
+  useEffect(() => {
+    if (!backupSym || filledBackup.current === backupSym || liveZwb?.dividendYield == null) return;
+    filledBackup.current = backupSym;
+    setP((prev) => ({ ...prev, zwbYield: Number(liveZwb.dividendYield!.toFixed(2)) }));
+  }, [backupSym, liveZwb?.dividendYield]);
 
   const results = useMemo(
     () =>
@@ -374,11 +399,11 @@ export function HhicIncomePlanner({
         <div className="min-w-0">
           <CardTitle className="text-base flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />
-            Dividend Revenue Calculator · PapaBinZ {Y}-Year HHIC Income Plan
+            Dividend Revenue Calculator · PapaBinZ {Y}-Year {M} Income Plan
           </CardTitle>
           <CardDescription className="text-xs mt-1">
-            HHIC pays your monthly need. New money builds a no-fee stock portfolio. If HHIC falls short, new money
-            switches to ZWB to fill the gap. Saved privately in this browser.
+            Your main income fund pays your monthly need. New money builds a no-fee stock portfolio. If the main fund
+            falls short, new money switches to your backup fund to fill the gap. Saved privately in this browser.
           </CardDescription>
         </div>
         {onClose && (
@@ -395,17 +420,44 @@ export function HhicIncomePlanner({
 
       {open && (
         <CardContent className="space-y-5">
+          {/* Fund choice */}
+          <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/5 p-3 grid grid-cols-1 sm:grid-cols-2 gap-3" data-testid="hhic-fund-choice">
+            {([
+              ["mainSymbol", "Step 1 · Your main income fund or stock", "e.g. HHIC, ZWC, VDY, ENB", liveHhic, mainSym],
+              ["backupSymbol", "Step 2 · Your backup fund if the main one falls short", "e.g. ZWB, XEI, ZDV", liveZwb, backupSym],
+            ] as const).map(([k, label, ph, live, sym]) => (
+              <div key={k} className="space-y-1">
+                <Label htmlFor={`fund-${k}`} className="text-[11px] font-semibold text-foreground">{label}</Label>
+                <Input
+                  id={`fund-${k}`}
+                  value={raw[k]}
+                  placeholder={ph}
+                  onChange={(e) => setP((prev) => ({ ...prev, [k]: e.target.value.toUpperCase().slice(0, 12) }))}
+                  className="h-9 text-sm num uppercase"
+                  data-testid={`input-fund-${k}`}
+                />
+                <div className="text-[11px] text-muted-foreground min-h-[16px]">
+                  {!sym
+                    ? "Type any TSX symbol. Its live price and payout fill in for you, and you can still change them."
+                    : live?.price
+                    ? `${(live as any).name ?? sym} · ${formatCAD(live.price)} · yield ${(live.dividendYield ?? 0).toFixed(2)}%`
+                    : "Looking up..."}
+                </div>
+              </div>
+            ))}
+          </div>
+
           {/* Inputs */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-            <NumField id="hhic-amount" label="HHIC in TFSA" value={raw.hhicAmount} placeholder={EXAMPLES.hhicAmount} onChange={set("hhicAmount")} step={1000} prefix="$" />
-            <NumField id="hhic-price" label="HHIC price" value={raw.hhicPrice} placeholder={EXAMPLES.hhicPrice} onChange={set("hhicPrice")} step={0.01} prefix="$" />
-            <NumField id="hhic-dist" label="HHIC payout / unit / month" value={raw.hhicDist} placeholder={EXAMPLES.hhicDist} onChange={set("hhicDist")} step={0.01} prefix="$" />
+            <NumField id="hhic-amount" label={`${M}: amount invested`} value={raw.hhicAmount} placeholder={EXAMPLES.hhicAmount} onChange={set("hhicAmount")} step={1000} prefix="$" />
+            <NumField id="hhic-price" label={`${M}: price per unit`} value={raw.hhicPrice} placeholder={EXAMPLES.hhicPrice} onChange={set("hhicPrice")} step={0.01} prefix="$" />
+            <NumField id="hhic-dist" label={`${M}: payout / unit / month`} value={raw.hhicDist} placeholder={EXAMPLES.hhicDist} onChange={set("hhicDist")} step={0.01} prefix="$" />
             <NumField id="need" label="Monthly need" value={raw.need} placeholder={EXAMPLES.need} onChange={set("need")} step={50} prefix="$" />
             <NumField id="contrib" label="New money / month" value={raw.contrib} placeholder={EXAMPLES.contrib} onChange={set("contrib")} step={10} prefix="$" />
             <NumField id="lump" label="Lump sum" value={raw.lumpAmount} placeholder={EXAMPLES.lumpAmount} onChange={set("lumpAmount")} step={1000} prefix="$" />
             <NumField id="lump-year" label="Lump sum year" value={raw.lumpYear} placeholder={EXAMPLES.lumpYear} onChange={set("lumpYear")} />
             <NumField id="stock-growth" label="Stock price growth" value={raw.stockGrowth} placeholder={EXAMPLES.stockGrowth} onChange={set("stockGrowth")} step={0.5} suffix="%/yr" />
-            <NumField id="zwb-yield" label="ZWB yield" value={raw.zwbYield} placeholder={EXAMPLES.zwbYield} onChange={set("zwbYield")} step={0.1} suffix="%" />
+            <NumField id="zwb-yield" label={`${B}: yield`} value={raw.zwbYield} placeholder={EXAMPLES.zwbYield} onChange={set("zwbYield")} step={0.1} suffix="%" />
             <NumField id="start-year" label="Start year" value={raw.startYear} placeholder={EXAMPLES.startYear} onChange={set("startYear")} />
             <NumField id="years" label="Number of years" value={raw.years} placeholder={EXAMPLES.years} onChange={set("years")} />
             <NumField
@@ -422,7 +474,7 @@ export function HhicIncomePlanner({
                 placeholder={EXAMPLES.declines[i]}
                 key={i}
                 id={`decline-${i}`}
-                label={`Case ${i + 1}: HHIC drop per year`}
+                label={`Case ${i + 1}: ${M} drop per year`}
                 value={d}
                 onChange={(v) => setDecline(i, v)}
                 step={0.5}
@@ -440,12 +492,13 @@ export function HhicIncomePlanner({
                 setP((prev) => ({
                   ...prev,
                   hhicPrice: liveHhic?.price ? Number(liveHhic.price.toFixed(2)) : prev.hhicPrice,
+                  hhicDist: mainMonthly != null ? Number(mainMonthly.toFixed(4)) : prev.hhicDist,
                   zwbYield: liveZwb?.dividendYield ? Number(liveZwb.dividendYield.toFixed(2)) : prev.zwbYield,
                 }))
               }
               data-testid="button-use-live-prices"
             >
-              Use live HHIC price and ZWB yield
+              Refresh live price and yield
             </Button>
             <Button
               size="sm"
@@ -467,7 +520,7 @@ export function HhicIncomePlanner({
               </Button>
             )}
             {ready && <span className="text-xs text-muted-foreground">
-              HHIC pays today about <b className="text-foreground num">{formatCAD(hhicIncomeNow)}</b>/month on{" "}
+              {M} pays today about <b className="text-foreground num">{formatCAD(hhicIncomeNow)}</b>/month on{" "}
               {Math.round(p.hhicAmount / p.hhicPrice).toLocaleString("en-CA")} units.
             </span>}
           </div>
@@ -505,7 +558,7 @@ export function HhicIncomePlanner({
           {!ready && (
             <div className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground text-center" data-testid="text-hhic-plan-empty">
               Enter your own numbers above. The results, chart and year table appear once you fill in at least
-              HHIC in TFSA, HHIC price and Monthly need. Faint grey numbers in the boxes are examples only.
+              the amount invested, the price per unit and Monthly need. Faint grey numbers in the boxes are examples only.
             </div>
           )}
           {ready && (<>
@@ -514,9 +567,9 @@ export function HhicIncomePlanner({
             <table className="w-full text-sm min-w-[640px]">
               <thead>
                 <tr className="bg-muted/40 text-xs text-muted-foreground border-b">
-                  <th className="px-3 py-2 text-left font-medium">If HHIC...</th>
+                  <th className="px-3 py-2 text-left font-medium">If {M}...</th>
                   <th className="px-3 py-2 text-right font-medium">Months missed</th>
-                  <th className="px-3 py-2 text-right font-medium">Stocks + ZWB switch: sold</th>
+                  <th className="px-3 py-2 text-right font-medium">Stocks + {B} switch: sold</th>
                   <th className="px-3 py-2 text-right font-medium">Pot at year {Y}</th>
                   <th className="px-3 py-2 text-right font-medium">Stocks only: sold</th>
                   <th className="px-3 py-2 text-right font-medium">Pot at year {Y}</th>
@@ -572,7 +625,7 @@ export function HhicIncomePlanner({
               className={`h-8 px-3 rounded-lg text-xs font-semibold text-white bg-emerald-600 ${useSwitch ? "ring-2 ring-offset-2 ring-offset-background ring-emerald-400" : "opacity-70"}`}
               data-testid="button-strategy-switch"
             >
-              Stocks + ZWB switch
+              Stocks + {B} switch
             </button>
             <button
               type="button"
@@ -589,10 +642,10 @@ export function HhicIncomePlanner({
             <span>
               {sel.label}:{" "}
               {selRes.switchYear
-                ? `HHIC first pays less than ${formatCAD(p.need)} in ${selRes.switchYear}. ${
-                    useSwitch ? "From then on, new money goes to ZWB." : "New money keeps going to the stocks."
+                ? `${M} first pays less than ${formatCAD(p.need)} in ${selRes.switchYear}. ${
+                    useSwitch ? `From then on, new money goes to ${B}.` : "New money keeps going to the stocks."
                   }`
-                : `HHIC keeps covering ${formatCAD(p.need)} for all ${Y} years, so all new money builds the stocks.`}{" "}
+                : `${M} keeps covering ${formatCAD(p.need)} for all ${Y} years, so all new money builds the stocks.`}{" "}
               {selRes.missedMonths === 0
                 ? `The ${formatCAD(p.need)} is paid every month.`
                 : `The ${formatCAD(p.need)} is missed in ${selRes.missedMonths} months.`}
@@ -600,7 +653,7 @@ export function HhicIncomePlanner({
           </div>
 
           <p className="text-[11px] text-muted-foreground -mb-2">
-            Yellow line = monthly dividends from HHIC, the stocks and ZWB. When it dips under the red Need line, the
+            Yellow line = monthly dividends from {M}, the stocks and {B}. When it dips under the red Need line, the
             difference is covered by selling a few units (see "Sold that year").
           </p>
           {/* Chart */}
@@ -633,9 +686,9 @@ export function HhicIncomePlanner({
                   labelFormatter={(l) => `Year ${l}`}
                 />
                 <Legend wrapperStyle={{ fontSize: "12px" }} />
-                <Area yAxisId="v" type="monotone" dataKey="hhicValue" name="HHIC value" stackId="1" stroke="#f97316" fill="#f97316" fillOpacity={0.35} />
+                <Area yAxisId="v" type="monotone" dataKey="hhicValue" name={`${M} value`} stackId="1" stroke="#f97316" fill="#f97316" fillOpacity={0.35} />
                 <Area yAxisId="v" type="monotone" dataKey="stocksValue" name="10 stocks" stackId="1" stroke="#22c55e" fill="#22c55e" fillOpacity={0.4} />
-                <Area yAxisId="v" type="monotone" dataKey="zwbValue" name="ZWB" stackId="1" stroke="#3b82f6" fill="#3b82f6" fillOpacity={0.4} />
+                <Area yAxisId="v" type="monotone" dataKey="zwbValue" name={B} stackId="1" stroke="#3b82f6" fill="#3b82f6" fillOpacity={0.4} />
                 <Line yAxisId="i" type="monotone" dataKey="totalIncome" name="Monthly income" stroke="#facc15" strokeWidth={2.5} dot={false} />
                 <ReferenceLine yAxisId="i" y={p.need} stroke="#ef4444" strokeDasharray="5 4" label={{ value: "Need", fill: "#ef4444", fontSize: 11, position: "insideTopRight" }} />
               </ComposedChart>
@@ -648,10 +701,10 @@ export function HhicIncomePlanner({
               <thead>
                 <tr className="bg-muted/40 text-xs text-muted-foreground border-b">
                   <th className="px-3 py-2 text-left font-medium">Year</th>
-                  <th className="px-3 py-2 text-right font-medium">HHIC value</th>
-                  <th className="px-3 py-2 text-right font-medium">HHIC pays /mo</th>
+                  <th className="px-3 py-2 text-right font-medium">{M} value</th>
+                  <th className="px-3 py-2 text-right font-medium">{M} pays /mo</th>
                   <th className="px-3 py-2 text-right font-medium">10 stocks</th>
-                  <th className="px-3 py-2 text-right font-medium">ZWB</th>
+                  <th className="px-3 py-2 text-right font-medium">{B}</th>
                   <th className="px-3 py-2 text-right font-medium">Total income /mo</th>
                   <th className="px-3 py-2 text-right font-medium">Sold that year</th>
                   <th className="px-3 py-2 text-right font-medium">New money to</th>
@@ -667,7 +720,7 @@ export function HhicIncomePlanner({
                     <td className="px-3 py-1.5 text-right num">{formatCAD(r.zwbValue)}</td>
                     <td className="px-3 py-1.5 text-right num font-semibold">{formatCAD(r.totalIncome)}</td>
                     <td className="px-3 py-1.5 text-right num">{r.soldThisYear > 0 ? formatCAD(r.soldThisYear) : "-"}</td>
-                    <td className="px-3 py-1.5 text-right text-xs">{r.newMoneyTo}</td>
+                    <td className="px-3 py-1.5 text-right text-xs">{r.newMoneyTo === "ZWB" ? B : r.newMoneyTo}</td>
                   </tr>
                 ))}
               </tbody>
@@ -684,9 +737,9 @@ export function HhicIncomePlanner({
           </>)}
 
           <p className="text-[11px] leading-relaxed text-muted-foreground border-t pt-3">
-            For information only, not financial advice. Do your own research. This is a simple model: HHIC keeps
+            For information only, not financial advice. Do your own research. This is a simple model: the main fund keeps
             the same payout rate on its value, the stocks pay the average yield shown and grow at the rate you enter,
-            and ZWB pays its yield with no price growth. Real markets go up and down, payouts can be cut, and taxes,
+            and the backup fund pays its yield with no price growth. Real markets go up and down, payouts can be cut, and taxes,
             fees and TFSA contribution room are not modelled. Past results do not guarantee future returns.
           </p>
         </CardContent>

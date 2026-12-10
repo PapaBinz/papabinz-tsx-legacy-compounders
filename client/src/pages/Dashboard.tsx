@@ -1038,7 +1038,7 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                 <button
                   type="button"
                   onClick={() => handleToggleQuickPanel("dividend-calculator")}
-                  title="Dividend Revenue Calculator: 20-year HHIC income plan with stocks and ZWB"
+                  title="Dividend Revenue Calculator: pick your own income fund and backup fund, then plan your monthly income"
                   aria-label="Dividend Revenue Calculator"
                   data-testid="btn-dividend-calculator-round"
                   className={`w-[72px] h-[72px] rounded-full text-white font-extrabold flex flex-col items-center justify-center leading-none border-2 border-white/90 cursor-pointer shrink-0 transition-transform hover:scale-105 active:scale-95 bg-[radial-gradient(circle_at_30%_25%,#6ee7b7,#059669_55%,#064e3b)] shadow-[0_0_16px_3px_rgba(16,185,129,0.55)] ${
