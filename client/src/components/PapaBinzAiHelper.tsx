@@ -27,23 +27,17 @@ function MoodNote() {
 
 
 export function WavingOldManSvg({ className = "w-12 h-12" }: { className?: string }) {
-  const { mood, rgb } = useMarketMood();
-  // Ring colour around the avatar follows the market: red = worse, amber = neutral, green = better.
-  useEffect(() => {
-    document.documentElement.style.setProperty("--mood-rgb", rgb);
-  }, [rgb]);
   return (
     <div className={`relative inline-flex items-center justify-center ${className}`}>
       {/* Circular 3D Glossy Portrait Frame */}
       <div className="w-full h-full rounded-full overflow-hidden border-2 border-white/85 shadow-[0_3px_10px_rgba(0,0,0,0.45),inset_0_2px_4px_rgba(255,255,255,0.5)] bg-slate-100 papabinz-head-bob">
-        {/* The AI face always stays happy for positivity; only the ring follows the market. */}
+        {/* The AI face always stays happy and its ring stays green, for positivity. */}
         <img
           src={MOOD_FACE["very-strong"]}
           alt="PapaBinZ AI"
           className="w-full h-full object-cover scale-105 papabinz-face-fade"
           draggable={false}
           data-testid="img-papabinz-face"
-          data-mood={mood}
         />
       </div>
 
@@ -131,7 +125,7 @@ export function PapaBinzAiButton({
         onClick={onClick}
         aria-label="Open PapaBinZ AI Helper"
         data-testid="btn-papabinz-ai"
-        className={`relative inline-flex items-center justify-center w-14 h-14 p-0.5 rounded-full btn-papabinz-mood-flash border-2 border-white/95 cursor-pointer shrink-0 transition-transform hover:scale-105 active:scale-95 overflow-visible ${
+        className={`relative inline-flex items-center justify-center w-14 h-14 p-0.5 rounded-full btn-papabinz-mood-flash papabinz-ai-ring-green border-2 border-white/95 cursor-pointer shrink-0 transition-transform hover:scale-105 active:scale-95 overflow-visible ${
           isOpen ? "ring-4 ring-offset-2 ring-red-400 scale-105" : ""
         }`}
       >
@@ -266,7 +260,7 @@ export function FloatingPapaBinzAiButton({
         aria-label="Open PapaBinZ AI Helper (drag to move)"
         title="PapaBinZ AI - click to chat, drag to move"
         data-testid="btn-papabinz-ai"
-        className={`relative inline-flex items-center justify-center w-full h-full p-0.5 rounded-full btn-papabinz-mood-flash border-2 border-white/95 overflow-visible ${
+        className={`relative inline-flex items-center justify-center w-full h-full p-0.5 rounded-full btn-papabinz-mood-flash papabinz-ai-ring-green border-2 border-white/95 overflow-visible ${
           dragging ? "cursor-grabbing scale-110" : "cursor-pointer hover:scale-105"
         } transition-transform ${isOpen ? "ring-4 ring-offset-2 ring-red-400" : ""}`}
       >

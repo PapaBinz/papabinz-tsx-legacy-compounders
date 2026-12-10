@@ -280,3 +280,6 @@
 }
 .papabinz-face-fade { animation: papabinzFaceFade 0.6s ease-out; }
 @keyframes papabinzFaceFade { from { opacity: 0; transform: scale(1.12); } to { opacity: 1; transform: scale(1.05); } }
+
+/* PapaBinZ AI button ring stays green for positivity (does not follow the market) */
+.papabinz-ai-ring-green { --mood-rgb: 15, 240, 71; }
