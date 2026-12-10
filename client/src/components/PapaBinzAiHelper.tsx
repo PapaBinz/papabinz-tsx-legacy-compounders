@@ -27,7 +27,7 @@ function MoodNote() {
 
 
 export function WavingOldManSvg({ className = "w-12 h-12" }: { className?: string }) {
-  const { mood, label, rgb } = useMarketMood();
+  const { mood, rgb } = useMarketMood();
   // Ring colour around the avatar follows the market: red = worse, amber = neutral, green = better.
   useEffect(() => {
     document.documentElement.style.setProperty("--mood-rgb", rgb);
@@ -36,10 +36,10 @@ export function WavingOldManSvg({ className = "w-12 h-12" }: { className?: strin
     <div className={`relative inline-flex items-center justify-center ${className}`}>
       {/* Circular 3D Glossy Portrait Frame */}
       <div className="w-full h-full rounded-full overflow-hidden border-2 border-white/85 shadow-[0_3px_10px_rgba(0,0,0,0.45),inset_0_2px_4px_rgba(255,255,255,0.5)] bg-slate-100 papabinz-head-bob">
+        {/* The AI face always stays happy for positivity; only the ring follows the market. */}
         <img
-          key={mood}
-          src={MOOD_FACE[mood]}
-          alt={`PapaBinZ AI, market mood: ${label}`}
+          src={MOOD_FACE["very-strong"]}
+          alt="PapaBinZ AI"
           className="w-full h-full object-cover scale-105 papabinz-face-fade"
           draggable={false}
           data-testid="img-papabinz-face"

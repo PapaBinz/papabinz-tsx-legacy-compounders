@@ -168,14 +168,15 @@ export function MarketThermometer() {
   return (
     <Card className="border-border/80 bg-card/95 shadow-sm overflow-hidden" data-testid="market-thermometer">
       <CardContent className="p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        {/* Same layout on PC as on iPhone: title, then PapaBinZ face, then overall level */}
+        <div className="flex flex-col items-start gap-2 mb-3">
           <div className="flex items-center gap-2">
             <Thermometer className="w-4 h-4 text-amber-500" />
             <span className="text-xs sm:text-sm font-bold uppercase tracking-wide text-muted-foreground">
               Market Thermometer · Today
             </span>
           </div>
-          <div className="flex items-center gap-3 flex-wrap">
+          <div className="flex flex-col items-start gap-2">
           <MarketMoodAvatar />
           {avg !== null && (
             <div
