@@ -29,6 +29,7 @@ import { MarketThermometer } from "@/components/MarketThermometer";
 import { SendToIphoneButton, ImportFromDeviceDialog } from "@/components/SendToIphoneButton";
 import { QuickPanelsDrawer, type QuickPanelType } from "@/components/QuickPanelsDrawer";
 import { HhicIncomePlanner } from "@/components/HhicIncomePlanner";
+import { QuickProjectionPanel } from "@/components/QuickProjectionPanel";
 import { fetchCustomCanadianStock } from "@/lib/customTicker";
 import {
   PersonalPortfolioPanel,
@@ -1002,7 +1003,7 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                 </Button>
               </div>
 
-              <div className="flex items-center gap-4 sm:gap-5 shrink-0 pl-2">
+              <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-5 pl-2">
                 <button
                   type="button"
                   onClick={() => handleToggleQuickPanel("canada-search")}
@@ -1051,6 +1052,20 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                 </button>
                 <button
                   type="button"
+                  onClick={() => handleToggleQuickPanel("quick-projection")}
+                  title="Quick Projection: search a stock or ETF, shares, 0 to 50 years, market loss, total"
+                  aria-label="Quick Projection"
+                  data-testid="btn-quick-projection-round"
+                  className={`w-[66px] h-[66px] rounded-full text-white font-extrabold flex flex-col items-center justify-center leading-none border-2 border-white/90 cursor-pointer shrink-0 transition-transform hover:scale-105 active:scale-95 bg-[radial-gradient(circle_at_30%_25%,#fda4af,#e11d48_55%,#881337)] shadow-[0_0_16px_3px_rgba(225,29,72,0.55)] ${
+                    quickPanel === "quick-projection" ? "ring-4 ring-offset-2 ring-rose-400 scale-105" : ""
+                  }`}
+                >
+                  <TrendingUp className="w-4 h-4 mb-0.5 drop-shadow" />
+                  <span className="text-[8.5px] tracking-tight drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">QUICK</span>
+                  <span className="text-[7px] tracking-tight mt-0.5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">PROJECTION</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => handleToggleQuickPanel("oldest-etf")}
                   title="Oldest Canadian Equity ETF and best Dividend Yield / MER (TSX)"
                   aria-label="Oldest Canadian Equity ETF and best Dividend Yield / MER"
@@ -1075,6 +1090,9 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
 
           {/* Instant Panel Output Right Below Colored Buttons */}
           <div id="quick-panel-anchor" className="scroll-mt-28" />
+          {quickPanel === "quick-projection" && (
+            <QuickProjectionPanel stocks={allSimulatorStocks} onClose={() => setQuickPanel("none")} />
+          )}
           {quickPanel === "dividend-calculator" && (
             <div className="mb-6">
               <HhicIncomePlanner
