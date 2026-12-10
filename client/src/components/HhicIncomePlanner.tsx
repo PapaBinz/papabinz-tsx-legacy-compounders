@@ -374,7 +374,7 @@ export function HhicIncomePlanner({
     setP((prev) => ({ ...prev, declines: prev.declines.map((d, j) => (j === i ? v : d)) }));
   const CASES = [
     ...(raw.histDecline != null
-      ? [{ label: `${M} like its history (${caseLabel(p.histDecline, "").trim()})`, decline: p.histDecline, color: "#7c3aed", text: "#fff" }]
+      ? [{ label: `${M} your prediction (${caseLabel(p.histDecline, "").trim()})`, decline: p.histDecline, color: "#7c3aed", text: "#fff" }]
       : []),
     ...p.declines.map((d, i) => ({ label: caseLabel(d, M), decline: d, color: CASE_COLORS[i], text: CASE_TEXT[i] })),
   ];
@@ -490,7 +490,7 @@ export function HhicIncomePlanner({
           <div className="rounded-lg border border-violet-500/40 bg-violet-500/5 p-3 grid grid-cols-1 sm:grid-cols-[220px_1fr] gap-3 items-start" data-testid="hhic-history-box">
             <NumField
               id="hist-decline"
-              label={`${M}: real yearly loss from history`}
+              label={`${M}: yearly loss (history or your prediction)`}
               value={raw.histDecline}
               placeholder="auto"
               onChange={set("histDecline")}
@@ -499,11 +499,11 @@ export function HhicIncomePlanner({
             />
             <div className="text-[11px] leading-relaxed text-muted-foreground" data-testid="text-hhic-history">
               {!mainSym ? (
-                "Type your main fund in Step 1. Its real average yearly price change since it started fills in here by itself. You can change it."
+                "Type your main fund in Step 1. Its real average yearly price change since it started fills in here by itself. Or use the bar below to set your own prediction."
               ) : histQ.isLoading ? (
                 "Reading the full price history..."
               ) : !hist ? (
-                "No price history found for this symbol. Type your own number."
+                "No price history found for this symbol. Use the bar below or type your own number."
               ) : (
                 <>
                   <b className="text-foreground">{hist.symbol.replace(/\.TO$/, "")}</b> since {hist.firstDate.slice(0, 7)} (
@@ -543,43 +543,57 @@ export function HhicIncomePlanner({
                       </button>
                     )}
                   </span>
-                  {hist.downYears > 0 && (() => {
-                    const lo = Number((hist.yearlyPriceLoss ?? 0).toFixed(2)); // real history
-                    const hi = Number(Math.abs(hist.avgLossInDownYears ?? 0).toFixed(2)); // worst case
-                    const min = Math.min(lo, hi);
-                    const max = Math.max(lo, hi);
-                    const cur = Math.min(max, Math.max(min, p.histDecline));
-                    const pos = max > min ? ((cur - min) / (max - min)) * 100 : 0;
-                    const level = pos < 20 ? "Like its real history" : pos < 45 ? "Careful" : pos < 75 ? "Bad market" : "Worst case every year";
-                    return (
-                      <span className="block mt-3" data-testid="hhic-severity-bar">
-                        <span className="flex justify-between text-[10px] font-semibold mb-1">
-                          <span className="text-emerald-500">Real history {lo >= 0 ? "-" : "+"}{Math.abs(lo).toFixed(2)}%/yr</span>
-                          <span className="text-foreground">
-                            {level}: {cur > 0 ? "loses" : "gains"} {Math.abs(cur).toFixed(2)}%/yr
-                          </span>
-                          <span className="text-red-500">Worst case -{hi.toFixed(2)}%/yr</span>
-                        </span>
-                        <input
-                          type="range"
-                          min={min}
-                          max={max}
-                          step={0.05}
-                          value={cur}
-                          onChange={(e) => setP((prev) => ({ ...prev, histDecline: Number(Number(e.target.value).toFixed(2)) }))}
-                          className="papabinz-severity w-full"
-                          style={{ ["--pos" as any]: `${pos}%` }}
-                          aria-label="Slide from real history to worst case"
-                          data-testid="slider-hhic-severity"
-                        />
-                        <span className="block text-[10px] mt-1">
-                          Slide right for a harder test. The number in the box and the purple scenario follow the bar.
-                        </span>
-                      </span>
-                    );
-                  })()}
                 </>
               )}
+              {(() => {
+                const real = hist?.yearlyPriceLoss != null ? Number(hist.yearlyPriceLoss.toFixed(2)) : null;
+                const worst = hist && hist.downYears > 0 ? Number(Math.abs(hist.avgLossInDownYears ?? 0).toFixed(2)) : null;
+                const cur = p.histDecline;
+                const min = Math.floor(Math.min(-5, real ?? 0, cur));
+                const max = Math.ceil(Math.max(15, worst ?? 0, cur));
+                const at = (v: number) => Math.min(92, Math.max(8, ((v - min) / (max - min)) * 100));
+                const level =
+                  cur < 0 ? "Price grows" : cur === 0 ? "Holds steady" : cur < 3 ? "Mild loss" : cur < 7 ? "Bad market" : "Severe loss";
+                return (
+                  <span className="block mt-3" data-testid="hhic-severity-bar">
+                    <span className="flex justify-between text-[10px] font-semibold mb-1 gap-2">
+                      <span className="text-emerald-500">Gains {Math.abs(min)}%/yr</span>
+                      <span className="text-foreground text-center" data-testid="text-hhic-severity-level">
+                        Your prediction · {level}: {cur > 0 ? "loses" : cur < 0 ? "gains" : ""} {Math.abs(cur).toFixed(2)}%/yr
+                      </span>
+                      <span className="text-red-500">Loses {max}%/yr</span>
+                    </span>
+                    <span className="relative block">
+                      <input
+                        type="range"
+                        min={min}
+                        max={max}
+                        step={0.05}
+                        value={cur}
+                        onChange={(e) => setP((prev) => ({ ...prev, histDecline: Number(Number(e.target.value).toFixed(2)) }))}
+                        className="papabinz-severity w-full"
+                        aria-label="Slide to set your own yearly loss prediction"
+                        data-testid="slider-hhic-severity"
+                      />
+                    </span>
+                    <span className="relative block h-4 text-[9px] font-semibold">
+                      {real != null && (
+                        <span className="absolute -translate-x-1/2 text-emerald-400 whitespace-nowrap" style={{ left: `${at(real)}%` }}>
+                          ▲ History
+                        </span>
+                      )}
+                      {worst != null && (
+                        <span className="absolute -translate-x-1/2 text-red-400 whitespace-nowrap" style={{ left: `${at(worst)}%` }}>
+                          ▲ Worst case
+                        </span>
+                      )}
+                    </span>
+                    <span className="block text-[10px]">
+                      Slide right for a harder test, left if you expect the price to grow. The box and the purple scenario follow the bar.
+                    </span>
+                  </span>
+                );
+              })()}
             </div>
           </div>
 
