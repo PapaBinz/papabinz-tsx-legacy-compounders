@@ -231,6 +231,73 @@ export async function registerRoutes(
     }
   });
 
+  // Real historical yearly price change (no dividends) for any TSX stock or ETF, from Yahoo monthly closes.
+  const histCache = new Map<string, { at: number; data: any }>();
+  app.get("/api/price-history-stats/:symbol", async (req, res) => {
+    try {
+      const raw = decodeURIComponent(req.params.symbol || "").trim().toUpperCase();
+      if (!raw || !/^[A-Z0-9.\-]{1,15}$/.test(raw)) return res.status(400).json({ message: "Bad symbol" });
+      const hit = histCache.get(raw);
+      if (hit && Date.now() - hit.at < 6 * 3600_000) return res.json(hit.data);
+      const base = raw.replace(/\.(TO|V|NE|CN)$/, "").replace(/\./g, "-");
+      const tries = /\.(TO|V|NE|CN)$/.test(raw) ? [raw] : [`${base}.TO`, `${base}.V`, `${base}.NE`];
+      let r: any = null;
+      let used = "";
+      for (const y of tries) {
+        const resp = await fetch(
+          `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(y)}?range=max&interval=1mo`,
+          { headers: { "User-Agent": "Mozilla/5.0" } }
+        ).catch(() => null);
+        if (!resp || !resp.ok) continue;
+        const j: any = await resp.json().catch(() => null);
+        const rr = j?.chart?.result?.[0];
+        if (rr?.timestamp?.length > 2) { r = rr; used = y; break; }
+      }
+      if (!r) return res.status(404).json({ message: "No price history found" });
+      const ts: number[] = r.timestamp;
+      const close: (number | null)[] = r.indicators?.quote?.[0]?.close ?? [];
+      const adj: (number | null)[] = r.indicators?.adjclose?.[0]?.adjclose ?? [];
+      const pts = ts
+        .map((t, i) => ({ d: new Date(t * 1000), c: close[i], a: adj[i] ?? null }))
+        .filter((x) => typeof x.c === "number" && (x.c as number) > 0) as { d: Date; c: number; a: number | null }[];
+      if (pts.length < 3) return res.status(404).json({ message: "Not enough history" });
+      const first = pts[0], last = pts[pts.length - 1];
+      const years = (last.d.getTime() - first.d.getTime()) / (365.25 * 86400_000);
+      const priceCagr = years > 0 ? (Math.pow(last.c / first.c, 1 / years) - 1) * 100 : 0;
+      const totalCagr =
+        years > 0 && first.a && last.a ? (Math.pow(last.a / first.a, 1 / years) - 1) * 100 : null;
+      // calendar-year price changes (full years only)
+      const yearEnd = new Map<number, number>();
+      for (const x of pts) yearEnd.set(x.d.getUTCFullYear(), x.c);
+      const yrs = [...yearEnd.keys()].sort();
+      const nowY = new Date().getUTCFullYear();
+      const yearly: { year: number; pct: number }[] = [];
+      for (let i = 1; i < yrs.length; i++) {
+        if (yrs[i] !== yrs[i - 1] + 1 || yrs[i] >= nowY) continue;
+        yearly.push({ year: yrs[i], pct: (yearEnd.get(yrs[i])! / yearEnd.get(yrs[i - 1])! - 1) * 100 });
+      }
+      const downs = yearly.filter((y) => y.pct < 0);
+      const round = (v: number | null) => (v == null || !Number.isFinite(v) ? null : Number(v.toFixed(2)));
+      const data = {
+        symbol: used,
+        firstDate: first.d.toISOString().slice(0, 10),
+        lastDate: last.d.toISOString().slice(0, 10),
+        years: round(years),
+        priceCagr: round(priceCagr), // + = price grew, - = price fell, per year
+        yearlyPriceLoss: round(-priceCagr), // + = average yearly price loss
+        totalReturnCagr: round(totalCagr),
+        fullYears: yearly.length,
+        downYears: downs.length,
+        avgLossInDownYears: downs.length ? round(downs.reduce((a, b) => a + b.pct, 0) / downs.length) : 0,
+        worstYear: yearly.length ? yearly.reduce((a, b) => (b.pct < a.pct ? b : a)) : null,
+      };
+      histCache.set(raw, { at: Date.now(), data });
+      res.json(data);
+    } catch (err: any) {
+      res.status(500).json({ message: "History lookup failed", detail: err?.message || String(err) });
+    }
+  });
+
   // Live TMX Money quote for ANY Canadian ticker
   app.get("/api/canadian-quote/:symbol", async (req, res) => {
     try {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useQueries } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -53,6 +53,7 @@ interface PlanInputs {
   startYear: number;
   years: number;
   stockYieldOverride: number; // 0 = use live average
+  histDecline: number; // main fund real yearly price change from history (+ = loss), user editable
   declines: number[]; // 4 HHIC decline cases, % per year
   tickers: string[]; // 10 plan stocks
 }
@@ -77,6 +78,7 @@ const EMPTY: RawInputs = {
   startYear: null,
   years: null,
   stockYieldOverride: null,
+  histDecline: null,
   declines: [null, null, null, null],
   tickers: ["", "", "", "", "", "", "", "", "", ""],
 };
@@ -95,11 +97,26 @@ const EXAMPLES: PlanInputs = {
   startYear: 2027,
   years: 20,
   stockYieldOverride: 0,
+  histDecline: 0,
   declines: [0, 3, 6, 10],
   tickers: ["DOL", "IMO", "NA", "TIH", "CNQ", "TD", "CM", "BN", "L", "RY"],
 };
 
 const CASE_COLORS = ["#22c55e", "#eab308", "#f97316", "#ef4444"];
+const CASE_TEXT = ["#111", "#111", "#fff", "#fff"];
+
+interface HistStats {
+  symbol: string;
+  firstDate: string;
+  years: number | null;
+  priceCagr: number | null;
+  yearlyPriceLoss: number | null;
+  totalReturnCagr: number | null;
+  fullYears: number;
+  downYears: number;
+  avgLossInDownYears: number | null;
+  worstYear: { year: number; pct: number } | null;
+}
 const caseLabel = (d: number, m: string) =>
   d === 0 ? `${m} holds steady` : d > 0 ? `${m} loses ${d}% a year` : `${m} gains ${Math.abs(d)}% a year`;
 
@@ -251,6 +268,7 @@ function resolveInputs(r: RawInputs): PlanInputs {
     startYear,
     years: r.years && r.years > 0 ? r.years : 20,
     stockYieldOverride: n(r.stockYieldOverride),
+    histDecline: n(r.histDecline),
     declines: r.declines.map(n),
     tickers: r.tickers,
   };
@@ -309,7 +327,7 @@ export function HhicIncomePlanner({
   const open = true;
   const [raw, setP] = useState<RawInputs>(loadInputs);
   const p = useMemo(() => resolveInputs(raw), [raw]);
-  const [caseIdx, setCaseIdx] = useState(2);
+  const [caseIdxRaw, setCaseIdx] = useState(0);
   const [useSwitch, setUseSwitch] = useState(true);
   const [showAllYears, setShowAllYears] = useState(false);
 
@@ -354,10 +372,30 @@ export function HhicIncomePlanner({
     setP((prev) => ({ ...prev, tickers: prev.tickers.map((t, j) => (j === i ? v.toUpperCase().slice(0, 12) : t)) }));
   const setDecline = (i: number, v: number | null) =>
     setP((prev) => ({ ...prev, declines: prev.declines.map((d, j) => (j === i ? v : d)) }));
-  const CASES = p.declines.map((d, i) => ({ label: caseLabel(d, M), decline: d, color: CASE_COLORS[i] }));
+  const CASES = [
+    ...(raw.histDecline != null
+      ? [{ label: `${M} like its history (${caseLabel(p.histDecline, "").trim()})`, decline: p.histDecline, color: "#7c3aed", text: "#fff" }]
+      : []),
+    ...p.declines.map((d, i) => ({ label: caseLabel(d, M), decline: d, color: CASE_COLORS[i], text: CASE_TEXT[i] })),
+  ];
   const liveHhic = quotes[10]?.data as LiveQuote | undefined;
   const liveZwb = quotes[11]?.data as LiveQuote | undefined;
   const mainMonthly = liveHhic?.price && liveHhic.dividendYield ? (liveHhic.price * liveHhic.dividendYield) / 100 / 12 : null;
+
+  const histQ = useQuery<HistStats>({
+    queryKey: [`/api/price-history-stats/${encodeURIComponent(mainSym)}`],
+    enabled: !!mainSym,
+    staleTime: 6 * 3600_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  const hist = histQ.data && histQ.data.years != null ? histQ.data : undefined;
+  const filledHist = useRef(mainSym);
+  useEffect(() => {
+    if (!mainSym || filledHist.current === mainSym || hist?.yearlyPriceLoss == null) return;
+    filledHist.current = mainSym;
+    setP((prev) => ({ ...prev, histDecline: Number(hist.yearlyPriceLoss!.toFixed(2)) }));
+  }, [mainSym, hist?.yearlyPriceLoss]);
 
   // When the user types a new fund symbol, fill its live price, payout and yield once.
   const filledMain = useRef(mainSym);
@@ -387,6 +425,7 @@ export function HhicIncomePlanner({
     [p, avgYield]
   );
   const Y = Math.round(Math.min(40, Math.max(1, p.years || 20)));
+  const caseIdx = Math.min(caseIdxRaw, results.length - 1);
   const sel = results[caseIdx];
   const selRes = useSwitch ? sel.sw : sel.only;
   const rows = showAllYears ? selRes.years : selRes.years.filter((r, i) => i === 0 || (i + 1) % 5 === 0);
@@ -445,6 +484,68 @@ export function HhicIncomePlanner({
                 </div>
               </div>
             ))}
+          </div>
+
+          {/* Historical yearly loss */}
+          <div className="rounded-lg border border-violet-500/40 bg-violet-500/5 p-3 grid grid-cols-1 sm:grid-cols-[220px_1fr] gap-3 items-start" data-testid="hhic-history-box">
+            <NumField
+              id="hist-decline"
+              label={`${M}: real yearly loss from history`}
+              value={raw.histDecline}
+              placeholder="auto"
+              onChange={set("histDecline")}
+              step={0.1}
+              suffix="%/yr"
+            />
+            <div className="text-[11px] leading-relaxed text-muted-foreground" data-testid="text-hhic-history">
+              {!mainSym ? (
+                "Type your main fund in Step 1. Its real average yearly price change since it started fills in here by itself. You can change it."
+              ) : histQ.isLoading ? (
+                "Reading the full price history..."
+              ) : !hist ? (
+                "No price history found for this symbol. Type your own number."
+              ) : (
+                <>
+                  <b className="text-foreground">{hist.symbol.replace(/\.TO$/, "")}</b> since {hist.firstDate.slice(0, 7)} (
+                  {hist.years?.toFixed(1)} years): unit price{" "}
+                  <b className={(hist.priceCagr ?? 0) < 0 ? "text-red-500" : "text-emerald-500"}>
+                    {(hist.priceCagr ?? 0) >= 0 ? "+" : ""}
+                    {hist.priceCagr?.toFixed(2)}%
+                  </b>{" "}
+                  a year on average, without payouts
+                  {hist.totalReturnCagr != null && <> ({hist.totalReturnCagr >= 0 ? "+" : ""}{hist.totalReturnCagr.toFixed(2)}% a year with payouts reinvested)</>}.
+                  {" "}A positive loss number means the price shrinks; a negative one means it grew.
+                  {hist.fullYears > 0 && (
+                    <>
+                      {" "}Losing years: {hist.downYears} of {hist.fullYears}
+                      {hist.downYears > 0 && <>, averaging <b className="text-red-500">{hist.avgLossInDownYears?.toFixed(1)}%</b></>}
+                      {hist.worstYear && <>; worst {hist.worstYear.year} ({hist.worstYear.pct.toFixed(1)}%)</>}.
+                    </>
+                  )}
+                  {(hist.years ?? 0) < 3 && <span className="text-amber-500"> Short history, use with care.</span>}
+                  <span className="flex flex-wrap gap-1.5 mt-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setP((prev) => ({ ...prev, histDecline: Number((hist.yearlyPriceLoss ?? 0).toFixed(2)) }))}
+                      className="h-6 px-2 rounded bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-semibold"
+                      data-testid="button-hist-average"
+                    >
+                      Use real yearly average
+                    </button>
+                    {hist.downYears > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setP((prev) => ({ ...prev, histDecline: Number(Math.abs(hist.avgLossInDownYears ?? 0).toFixed(2)) }))}
+                        className="h-6 px-2 rounded bg-red-600 hover:bg-red-700 text-white text-[11px] font-semibold"
+                        data-testid="button-hist-losing-years"
+                      >
+                        Use losing-year average every year (worst case)
+                      </button>
+                    )}
+                  </span>
+                </>
+              )}
+            </div>
           </div>
 
           {/* Inputs */}
@@ -612,7 +713,7 @@ export function HhicIncomePlanner({
                 className={`h-8 px-3 rounded-lg text-xs font-semibold text-white transition-transform hover:-translate-y-0.5 ${
                   i === caseIdx ? "ring-2 ring-offset-2 ring-offset-background ring-white/70" : "opacity-80"
                 }`}
-                style={{ background: c.color, color: i === 0 || i === 1 ? "#111" : "#fff" }}
+                style={{ background: c.color, color: c.text }}
                 data-testid={`button-hhic-case-${i}`}
               >
                 {c.label}
