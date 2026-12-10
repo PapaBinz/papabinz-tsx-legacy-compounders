@@ -543,6 +543,41 @@ export function HhicIncomePlanner({
                       </button>
                     )}
                   </span>
+                  {hist.downYears > 0 && (() => {
+                    const lo = Number((hist.yearlyPriceLoss ?? 0).toFixed(2)); // real history
+                    const hi = Number(Math.abs(hist.avgLossInDownYears ?? 0).toFixed(2)); // worst case
+                    const min = Math.min(lo, hi);
+                    const max = Math.max(lo, hi);
+                    const cur = Math.min(max, Math.max(min, p.histDecline));
+                    const pos = max > min ? ((cur - min) / (max - min)) * 100 : 0;
+                    const level = pos < 20 ? "Like its real history" : pos < 45 ? "Careful" : pos < 75 ? "Bad market" : "Worst case every year";
+                    return (
+                      <span className="block mt-3" data-testid="hhic-severity-bar">
+                        <span className="flex justify-between text-[10px] font-semibold mb-1">
+                          <span className="text-emerald-500">Real history {lo >= 0 ? "-" : "+"}{Math.abs(lo).toFixed(2)}%/yr</span>
+                          <span className="text-foreground">
+                            {level}: {cur > 0 ? "loses" : "gains"} {Math.abs(cur).toFixed(2)}%/yr
+                          </span>
+                          <span className="text-red-500">Worst case -{hi.toFixed(2)}%/yr</span>
+                        </span>
+                        <input
+                          type="range"
+                          min={min}
+                          max={max}
+                          step={0.05}
+                          value={cur}
+                          onChange={(e) => setP((prev) => ({ ...prev, histDecline: Number(Number(e.target.value).toFixed(2)) }))}
+                          className="papabinz-severity w-full"
+                          style={{ ["--pos" as any]: `${pos}%` }}
+                          aria-label="Slide from real history to worst case"
+                          data-testid="slider-hhic-severity"
+                        />
+                        <span className="block text-[10px] mt-1">
+                          Slide right for a harder test. The number in the box and the purple scenario follow the bar.
+                        </span>
+                      </span>
+                    );
+                  })()}
                 </>
               )}
             </div>
