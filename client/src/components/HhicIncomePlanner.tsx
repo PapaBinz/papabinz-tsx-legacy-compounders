@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
+import { PortfolioMoodFace } from "@/components/MarketThermometer";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -236,6 +237,7 @@ function simulate(p: PlanInputs, declinePct: number, stockYieldPct: number, useS
 interface LiveQuote {
   price?: number;
   dividendYield?: number;
+  changesPercentage?: number | null;
 }
 
 function loadInputs(): RawInputs {
@@ -431,6 +433,11 @@ export function HhicIncomePlanner({
   const rows = showAllYears ? selRes.years : selRes.years.filter((r, i) => i === 0 || (i + 1) % 5 === 0);
   const ready = p.hhicAmount > 0 && p.hhicPrice > 0 && p.need > 0;
   const hhicIncomeNow = (p.hhicAmount / p.hhicPrice) * p.hhicDist;
+  const mainDayPct =
+    mainSym && typeof liveHhic?.changesPercentage === "number" && Number.isFinite(liveHhic.changesPercentage)
+      ? liveHhic.changesPercentage
+      : null;
+  const mainDayCad = mainDayPct !== null ? (p.hhicAmount * mainDayPct) / (100 + mainDayPct) : null;
 
   return (
     <Card className="border-emerald-500/40" data-testid="card-hhic-income-plan">
@@ -712,6 +719,25 @@ export function HhicIncomePlanner({
             </div>
           )}
           {ready && (<>
+          {/* PapaBinZ face: your main fund holding today (not the stock market) */}
+          <div className="rounded-lg border bg-muted/20 p-3 flex items-center gap-3" data-testid="calc-mood-row">
+            <PortfolioMoodFace pct={mainDayPct} size="md" testId="portfolio-mood-calculator" />
+            <div className="min-w-0 text-sm">
+              <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Your {M} holding today
+              </div>
+              {mainDayPct !== null && mainDayCad !== null ? (
+                <div className={`num font-bold ${mainDayPct >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
+                  {mainDayCad >= 0 ? "+" : "-"}{formatCAD(Math.abs(mainDayCad))} ({mainDayPct >= 0 ? "+" : ""}{mainDayPct.toFixed(2)}%)
+                </div>
+              ) : (
+                <div className="text-muted-foreground">{mainSym ? "Waiting for today's price..." : "Type your main fund symbol in Step 1 to see today's move."}</div>
+              )}
+              <div className="text-[11px] text-muted-foreground">
+                The face follows only this fund's move today on your amount invested, not the whole stock market.
+              </div>
+            </div>
+          </div>
           {/* Scenario table */}
           <div className="rounded-lg border overflow-x-auto">
             <table className="w-full text-sm min-w-[640px]">
