@@ -41,6 +41,7 @@ import {
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { saveLocalPlan } from "@/lib/localPlans";
+import { HhicIncomePlanner } from "@/components/HhicIncomePlanner";
 import { useToast } from "@/hooks/use-toast";
 import {
   Save,
@@ -498,6 +499,31 @@ export function SimulatorTab({
 
   return (
     <div className="space-y-6" data-testid="section-simulator">
+      <HhicIncomePlanner
+        onLoadStocks={(symbols) => {
+          const available = symbols.filter((sym) => stocks.some((st) => st.symbol === sym));
+          if (available.length === 0) return;
+          const eq = Number((100 / available.length).toFixed(1));
+          onChangeAllocations(
+            available.map((sym, idx) => ({
+              symbol: sym,
+              weight:
+                idx === available.length - 1
+                  ? Number((100 - eq * (available.length - 1)).toFixed(1))
+                  : eq,
+            }))
+          );
+          onChangeMonthlyContribution(990);
+          onChangeHorizonYears(20);
+          toast({
+            title: `${available.length} plan stocks loaded into your Basket`,
+            description: "Equal weight, $990 per month, 20 years. Your previous Basket was replaced.",
+          });
+          setTimeout(() => {
+            document.getElementById("active-basket-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
+          }, 120);
+        }}
+      />
       {/* Top Outcome KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card>
