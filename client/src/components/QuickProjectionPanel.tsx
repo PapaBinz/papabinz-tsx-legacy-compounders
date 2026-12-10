@@ -19,6 +19,27 @@ interface RowState {
   years: number;
   lossPct: number;
   growthPct: number; // yearly total return assumption (price + reinvested dividends)
+  divPerShare: number | null; // dividend per share per payment (user editable)
+  freq: Freq;
+}
+
+type Freq = "Monthly" | "Quarterly" | "Semi-Annual" | "Annual";
+const FREQ_PER_YEAR: Record<Freq, number> = { Monthly: 12, Quarterly: 4, "Semi-Annual": 2, Annual: 1 };
+const FREQ_LABEL: Record<Freq, string> = { Monthly: "month", Quarterly: "quarter", "Semi-Annual": "half-year", Annual: "year" };
+
+/** Best guess of dividend per payment and payment frequency for a stock. */
+function defaultDividend(stock: StockScreenerRow): { divPerShare: number; freq: Freq } {
+  const annual =
+    stock.estAnnualDividend ??
+    (stock.price != null && stock.dividendYieldTTM != null ? (stock.price * stock.dividendYieldTTM) / 100 : 0);
+  const per = stock.declaredDividendAmount ?? stock.estDividendPerPayout ?? 0;
+  let freq: Freq = (stock.dividendFrequency as Freq) || "Quarterly";
+  if (stock.dividendPayMonths === "Variable" && per > 0 && annual > 0) {
+    const n = annual / per;
+    freq = n >= 8 ? "Monthly" : n >= 3 ? "Quarterly" : n >= 1.5 ? "Semi-Annual" : "Annual";
+  }
+  const divPerShare = per > 0 ? per : annual > 0 ? annual / FREQ_PER_YEAR[freq] : 0;
+  return { divPerShare: Number(divPerShare.toFixed(4)), freq };
 }
 
 interface Suggestion {
@@ -35,6 +56,8 @@ const newRow = (): RowState => ({
   years: 20,
   lossPct: 0,
   growthPct: 7,
+  divPerShare: null,
+  freq: "Quarterly",
 });
 
 function defaultGrowth(stock: StockScreenerRow): number {
@@ -51,7 +74,12 @@ function loadRows(): RowState[] {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const arr = JSON.parse(raw);
-      if (Array.isArray(arr) && arr.length) return arr.map((r: RowState) => ({ ...newRow(), ...r }));
+      if (Array.isArray(arr) && arr.length)
+        return arr.map((r: RowState) => {
+          const m = { ...newRow(), ...r };
+          if (m.divPerShare == null && m.stock) Object.assign(m, defaultDividend(m.stock));
+          return m;
+        });
     }
   } catch {}
   return [newRow()];
@@ -135,7 +163,7 @@ function ProjectionLine({
     setInput(t);
     const known = universe.find((s) => s.shortTicker.toUpperCase() === t || s.symbol.toUpperCase() === t);
     if (known) {
-      onChange({ query: t, stock: known, growthPct: defaultGrowth(known) });
+      onChange({ query: t, stock: known, growthPct: defaultGrowth(known), ...defaultDividend(known) });
       try {
         const res = await fetch(`${API_BASE}/api/canadian-quote/${encodeURIComponent(known.shortTicker)}`);
         const q = res.ok ? await res.json() : null;
@@ -146,7 +174,7 @@ function ProjectionLine({
     setLoading(true);
     try {
       const st = await fetchCustomCanadianStock(t);
-      onChange({ query: st.shortTicker, stock: st, growthPct: defaultGrowth(st) });
+      onChange({ query: st.shortTicker, stock: st, growthPct: defaultGrowth(st), ...defaultDividend(st) });
       setInput(st.shortTicker);
     } catch {
       setError("Symbol not found");
@@ -162,10 +190,14 @@ function ProjectionLine({
       ? today * Math.pow(1 + row.growthPct / 100, row.years) * (1 - Math.min(100, Math.max(0, row.lossPct)) / 100)
       : null;
   const risk = row.stock ? computeStockRisk(row.stock) : null;
+  const dps = row.stock ? Math.max(0, row.divPerShare ?? 0) : null;
+  const perYear = FREQ_PER_YEAR[row.freq] ?? 4;
+  const payTotal = dps != null ? dps * Math.max(0, row.shares) : null;
+  const annualTotal = payTotal != null ? payTotal * perYear : null;
 
   return (
     <div
-      className="rounded-xl border bg-muted/20 p-3 grid gap-3 items-center grid-cols-2 sm:grid-cols-[minmax(150px,1.3fr)_minmax(80px,0.7fr)_minmax(78px,0.6fr)_minmax(80px,0.6fr)_minmax(150px,1.5fr)_minmax(80px,0.6fr)_minmax(130px,1fr)_auto]"
+      className="rounded-xl border bg-muted/20 p-3 grid gap-3 items-center grid-cols-2 sm:grid-cols-[minmax(150px,1.3fr)_minmax(80px,0.7fr)_minmax(78px,0.6fr)_minmax(80px,0.6fr)_minmax(150px,1.5fr)_minmax(80px,0.6fr)_minmax(130px,1fr)_minmax(120px,0.9fr)_minmax(150px,1.1fr)_auto]"
       data-testid={`projection-line-${row.id}`}
     >
       {/* 1 Search */}
@@ -305,6 +337,54 @@ function ProjectionLine({
         </div>
       </div>
 
+      {/* 8 Dividend per share */}
+      <div>
+        <div className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1">8 · Dividend per share</div>
+        <div className="flex items-center gap-1">
+          <span className="text-xs text-muted-foreground">$</span>
+          <input
+            type="number"
+            min={0}
+            step={0.01}
+            inputMode="decimal"
+            value={dps ?? ""}
+            disabled={!row.stock}
+            placeholder="—"
+            onChange={(e) => onChange({ divPerShare: Math.max(0, Number(e.target.value)) })}
+            className="w-full h-9 px-2 rounded-md border bg-background text-sm num"
+            data-testid="input-projection-dividend"
+          />
+        </div>
+        <select
+          value={row.freq}
+          disabled={!row.stock}
+          onChange={(e) => onChange({ freq: e.target.value as Freq })}
+          className="mt-1 w-full h-6 px-1 rounded border bg-background text-[11px]"
+          aria-label="Payment frequency"
+          data-testid="select-projection-frequency"
+        >
+          {(Object.keys(FREQ_PER_YEAR) as Freq[]).map((f) => (
+            <option key={f} value={f}>
+              {f}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {/* 9 Dividend income */}
+      <div>
+        <div className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1">9 · Dividends you receive</div>
+        <div className="h-9 flex items-center num text-lg font-extrabold text-amber-600 dark:text-amber-400" data-testid="text-projection-div-payment">
+          {payTotal != null ? `${formatCAD(payTotal)}` : "—"}
+          {payTotal != null && <span className="ml-1 text-[11px] font-medium text-muted-foreground">/ {FREQ_LABEL[row.freq]}</span>}
+        </div>
+        {annualTotal != null && (
+          <div className="text-[10px] text-muted-foreground leading-snug" data-testid="text-projection-div-breakdown">
+            Month {formatCAD(annualTotal / 12)} · Quarter {formatCAD(annualTotal / 4)} · Year {formatCAD(annualTotal)}
+          </div>
+        )}
+      </div>
+
       <div className="col-span-2 sm:col-span-1 flex justify-end">
         {canRemove && (
           <Button
@@ -341,7 +421,9 @@ export function QuickProjectionPanel({
     let today = 0;
     let total = 0;
     let count = 0;
+    let divYear = 0;
     for (const r of rows) {
+      if (r.stock) divYear += Math.max(0, r.divPerShare ?? 0) * r.shares * (FREQ_PER_YEAR[r.freq] ?? 4);
       const p = r.stock?.price;
       if (p == null) continue;
       const t = p * r.shares;
@@ -349,7 +431,7 @@ export function QuickProjectionPanel({
       total += t * Math.pow(1 + r.growthPct / 100, r.years) * (1 - r.lossPct / 100);
       count++;
     }
-    return { today, total, count };
+    return { today, total, count, divYear };
   }, [rows]);
 
   return (
@@ -362,7 +444,7 @@ export function QuickProjectionPanel({
             </div>
             <div className="text-xs text-muted-foreground mt-0.5">
               Search a symbol, enter your number of shares, pick 0 to 50 years and an optional market loss. Growth uses
-              the stock's 20-year history when available (dividends reinvested), otherwise 7%. You can change it.
+              the stock's 20-year history when available (dividends reinvested), otherwise 7%. You can change it. The dividend per share fills in from the latest declared payment and can be edited.
             </div>
           </div>
           <Button
@@ -399,13 +481,17 @@ export function QuickProjectionPanel({
             <div className="text-sm" data-testid="text-projection-grand-total">
               All lines: today <b className="num">{formatCAD(grand.today)}</b> → projected{" "}
               <b className="num text-emerald-600 dark:text-emerald-400">{formatCAD(grand.total)}</b>
+              <span className="block sm:inline sm:ml-2" data-testid="text-projection-grand-dividends">
+                Dividends: <b className="num text-amber-600 dark:text-amber-400">{formatCAD(grand.divYear / 12)}</b>/month ·{" "}
+                <b className="num">{formatCAD(grand.divYear / 4)}</b>/quarter · <b className="num">{formatCAD(grand.divYear)}</b>/year
+              </span>
             </div>
           )}
         </div>
 
         <p className="text-[11px] text-muted-foreground border-t pt-2">
           For information only, not financial advice. Do your own research. Projections assume a steady yearly growth
-          rate, then apply the market loss you enter once. Real returns go up and down and are not guaranteed.
+          rate, then apply the market loss you enter once. Dividends shown are today's rate on today's shares, before tax, and can be cut or raised. Real returns go up and down and are not guaranteed.
         </p>
       </CardContent>
     </Card>
