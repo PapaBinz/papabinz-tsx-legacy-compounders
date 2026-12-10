@@ -8,7 +8,7 @@ import { loadPersonalPortfolio } from "@/components/PersonalPortfolioPanel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { useMarketMood, MOOD_FACE } from "@/components/MarketThermometer";
+import { useMarketMood } from "@/components/MarketThermometer";
 import { ExternalLink, Send, X, Sparkles, Loader2, Minus, Maximize2, Move } from "lucide-react";
 
 /**
@@ -31,9 +31,9 @@ export function WavingOldManSvg({ className = "w-12 h-12" }: { className?: strin
     <div className={`relative inline-flex items-center justify-center ${className}`}>
       {/* Circular 3D Glossy Portrait Frame */}
       <div className="w-full h-full rounded-full overflow-hidden border-2 border-white/85 shadow-[0_3px_10px_rgba(0,0,0,0.45),inset_0_2px_4px_rgba(255,255,255,0.5)] bg-slate-100 papabinz-head-bob">
-        {/* The AI face always stays happy and its ring stays green, for positivity. */}
+        {/* The AI button keeps the original PapaBinZ face and a green ring, for positivity. */}
         <img
-          src={MOOD_FACE["very-strong"]}
+          src="/papabinz-avatar.png"
           alt="PapaBinZ AI"
           className="w-full h-full object-cover scale-105 papabinz-face-fade"
           draggable={false}
