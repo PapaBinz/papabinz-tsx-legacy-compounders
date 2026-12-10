@@ -280,7 +280,7 @@ export function MarketMoodAvatar() {
   }, [rgb]);
   return (
     <div className="flex items-center gap-2" data-testid="thermo-mood-avatar" data-mood={mood}>
-      <span className="relative inline-flex w-11 h-11 sm:w-12 sm:h-12 p-0.5 rounded-full btn-papabinz-mood-flash border-2 border-white/95 shrink-0">
+      <span className="relative inline-flex w-16 h-16 sm:w-20 sm:h-20 p-0.5 rounded-full btn-papabinz-mood-flash border-2 border-white/95 shrink-0">
         <img
           key={mood}
           src={MOOD_FACE[mood]}
@@ -289,7 +289,7 @@ export function MarketMoodAvatar() {
           draggable={false}
         />
       </span>
-      <span className="text-[11px] sm:text-xs font-semibold leading-tight" style={{ color: `rgb(${rgb})` }}>
+      <span className="text-xs sm:text-sm font-bold leading-tight" style={{ color: `rgb(${rgb})` }}>
         {MOOD_WORDS[mood]}
       </span>
     </div>
