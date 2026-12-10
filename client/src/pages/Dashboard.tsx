@@ -40,6 +40,7 @@ import { RiskBadge, RiskScaleLegend, computeStockRisk } from "@/components/RiskB
 import { StockDetailModal } from "@/components/StockDetailModal";
 import { TopPickTab } from "@/components/TopPickTab";
 import { CanadianEtfsTab } from "@/components/CanadianEtfsTab";
+import { UsLegendsCdrPanel } from "@/components/UsLegendsCdrPanel";
 import { SimulatorTab } from "@/components/SimulatorTab";
 import { BacktestTab } from "@/components/BacktestTab";
 import { SavedPlansTab } from "@/components/SavedPlansTab";
@@ -1084,6 +1085,24 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                     ETF · MER
                   </span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => handleToggleQuickPanel("us-legends-cdr")}
+                  title="Oldest & Most Profitable US Stocks in History available on the TSX as CDRs"
+                  aria-label="Oldest and Most Profitable US Stocks on the TSX (CDRs)"
+                  data-testid="btn-us-legends-cdr-round"
+                  className={`w-[58px] h-[58px] rounded-full text-white font-extrabold flex flex-col items-center justify-center leading-tight border-2 border-white/85 cursor-pointer shrink-0 transition-transform hover:scale-105 active:scale-95 bg-[radial-gradient(circle_at_30%_25%,#60a5fa,#1d4ed8_50%,#b91c1c)] shadow-[0_0_14px_2px_rgba(29,78,216,0.5)] ${
+                    quickPanel === "us-legends-cdr" ? "ring-4 ring-offset-2 ring-blue-400 scale-105" : ""
+                  }`}
+                >
+                  <Crown className="w-3.5 h-3.5 mb-0.5 drop-shadow" />
+                  <span className="text-[9.5px] font-mono font-extrabold tracking-tight drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">
+                    1799+
+                  </span>
+                  <span className="text-[8px] font-extrabold uppercase tracking-tight drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">
+                    US · CDR
+                  </span>
+                </button>
               </div>
             </div>
           </div>
@@ -1092,6 +1111,9 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
           <div id="quick-panel-anchor" className="scroll-mt-28" />
           {quickPanel === "quick-projection" && (
             <QuickProjectionPanel stocks={allSimulatorStocks} onClose={() => setQuickPanel("none")} />
+          )}
+          {quickPanel === "us-legends-cdr" && (
+            <UsLegendsCdrPanel onClose={() => setQuickPanel("none")} />
           )}
           {quickPanel === "dividend-calculator" && (
             <div className="mb-6">

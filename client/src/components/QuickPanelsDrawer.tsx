@@ -37,6 +37,7 @@ import {
 
 export type QuickPanelType =
   | "none"
+  | "us-legends-cdr"
   | "top5"
   | "defensive"
   | "top10-etfs"
@@ -258,7 +259,7 @@ export function QuickPanelsDrawer({
 
   if (activePanel === "none") return null;
 
-  if (activePanel === "dividend-calculator" || activePanel === "quick-projection") return null;
+  if (activePanel === "dividend-calculator" || activePanel === "quick-projection" || activePanel === "us-legends-cdr") return null;
 
   if (activePanel === "metal-etfs") {
     return <MetalEtfsPanel onClose={onClose} />;

@@ -233,6 +233,55 @@ export async function registerRoutes(
 
   // Real historical yearly price change (no dividends) for any TSX stock or ETF, from Yahoo monthly closes.
   const histCache = new Map<string, { at: number; data: any }>();
+  // Long-run total return (dividends reinvested, USD) of a US parent stock, for the US Legends CDR panel.
+  const usLegendCache = new Map<string, { at: number; data: any }>();
+  app.get("/api/us-legend-history/:symbol", async (req, res) => {
+    try {
+      const sym = decodeURIComponent(req.params.symbol || "").trim().toUpperCase().replace(/\./g, "-");
+      if (!/^[A-Z\-]{1,8}$/.test(sym)) return res.status(400).json({ message: "Bad symbol" });
+      const hit = usLegendCache.get(sym);
+      if (hit && Date.now() - hit.at < 12 * 3600_000) return res.json(hit.data);
+      const resp = await fetch(
+        `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=max&interval=1mo`,
+        { headers: { "User-Agent": "Mozilla/5.0" } }
+      ).catch(() => null);
+      if (!resp || !resp.ok) return res.status(404).json({ message: "No history" });
+      const j: any = await resp.json().catch(() => null);
+      const r = j?.chart?.result?.[0];
+      const ts: number[] = r?.timestamp ?? [];
+      const adj: (number | null)[] = r?.indicators?.adjclose?.[0]?.adjclose ?? [];
+      const pts = ts
+        .map((t, i) => ({ t: t * 1000, a: adj[i] }))
+        .filter((x) => typeof x.a === "number" && (x.a as number) > 0) as { t: number; a: number }[];
+      if (pts.length < 12) return res.status(404).json({ message: "Not enough history" });
+      const last = pts[pts.length - 1];
+      const YEAR = 365.25 * 86400_000;
+      const cagrSince = (years: number) => {
+        const target = last.t - years * YEAR;
+        if (pts[0].t > target + 0.25 * YEAR) return null; // not enough history
+        let p = pts[0];
+        for (const x of pts) { if (x.t <= target) p = x; else break; }
+        const yrs = (last.t - p.t) / YEAR;
+        return yrs > 0 ? (Math.pow(last.a / p.a, 1 / yrs) - 1) * 100 : null;
+      };
+      const fullYears = (last.t - pts[0].t) / YEAR;
+      const data = {
+        symbol: sym,
+        firstYear: new Date(pts[0].t).getUTCFullYear(),
+        years: Number(fullYears.toFixed(1)),
+        totalCagrFull: fullYears > 0 ? (Math.pow(last.a / pts[0].a, 1 / fullYears) - 1) * 100 : null,
+        totalCagr30: cagrSince(30),
+        totalCagr20: cagrSince(20),
+        totalCagr10: cagrSince(10),
+        asOf: new Date(last.t).toISOString().slice(0, 10),
+      };
+      usLegendCache.set(sym, { at: Date.now(), data });
+      res.json(data);
+    } catch (err: any) {
+      res.status(500).json({ message: "Failed", detail: err?.message || String(err) });
+    }
+  });
+
   app.get("/api/price-history-stats/:symbol", async (req, res) => {
     try {
       const raw = decodeURIComponent(req.params.symbol || "").trim().toUpperCase();
