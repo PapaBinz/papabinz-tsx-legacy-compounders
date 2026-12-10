@@ -46,7 +46,8 @@ export type QuickPanelType =
   | "oldest-profitable"
   | "oldest-etf"
   | "canada-search"
-  | "metal-etfs";
+  | "metal-etfs"
+  | "dividend-calculator";
 
 interface QuickPanelsDrawerProps {
   activePanel: QuickPanelType;
@@ -255,6 +256,8 @@ export function QuickPanelsDrawer({
   }, [stocks]);
 
   if (activePanel === "none") return null;
+
+  if (activePanel === "dividend-calculator") return null;
 
   if (activePanel === "metal-etfs") {
     return <MetalEtfsPanel onClose={onClose} />;

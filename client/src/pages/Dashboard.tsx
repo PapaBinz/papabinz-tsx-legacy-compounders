@@ -28,6 +28,8 @@ import { TsxMarketBanner } from "@/components/TsxMarketBanner";
 import { MarketThermometer } from "@/components/MarketThermometer";
 import { SendToIphoneButton, ImportFromDeviceDialog } from "@/components/SendToIphoneButton";
 import { QuickPanelsDrawer, type QuickPanelType } from "@/components/QuickPanelsDrawer";
+import { HhicIncomePlanner } from "@/components/HhicIncomePlanner";
+import { fetchCustomCanadianStock } from "@/lib/customTicker";
 import {
   PersonalPortfolioPanel,
   usePersonalPortfolioCount,
@@ -81,6 +83,7 @@ import {
   Plus,
   Loader2,
   X,
+  Calculator,
 } from "lucide-react";
 
 const SECTORS = [
@@ -166,6 +169,47 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
     }, 60_000);
     return () => window.clearInterval(id);
   }, []);
+
+  const handleLoadPlanStocks = async (tickers: string[], monthly: number, years: number) => {
+    const symbols: string[] = [];
+    const added: StockScreenerRow[] = [];
+    for (const raw of tickers) {
+      const t = raw.trim().toUpperCase().replace(/\.TO$/, "");
+      if (!t) continue;
+      const known = allSimulatorStocks.find((st) => st.symbol === `${t}.TO` || st.shortTicker === t);
+      if (known) {
+        if (!symbols.includes(known.symbol)) symbols.push(known.symbol);
+        continue;
+      }
+      try {
+        const row = await fetchCustomCanadianStock(t);
+        added.push(row);
+        if (!symbols.includes(row.symbol)) symbols.push(row.symbol);
+      } catch {
+        toast({ title: `${t} was not found`, description: "Check the ticker and try again." });
+      }
+    }
+    if (symbols.length === 0) return;
+    if (added.length)
+      setCustomStocks((prev) => [...added.filter((a) => !prev.some((x) => x.symbol === a.symbol)), ...prev]);
+    const eq = Number((100 / symbols.length).toFixed(1));
+    setAllocations(
+      symbols.map((sym, idx) => ({
+        symbol: sym,
+        weight: idx === symbols.length - 1 ? Number((100 - eq * (symbols.length - 1)).toFixed(1)) : eq,
+      }))
+    );
+    setMonthlyContribution(monthly);
+    setHorizonYears(years);
+    setActiveTab("simulator");
+    toast({
+      title: `${symbols.length} stocks loaded into your Basket`,
+      description: `Equal weight, ${formatCAD(monthly)} per month, ${years} years. Your previous Basket was replaced.`,
+    });
+    setTimeout(() => {
+      document.getElementById("active-basket-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 300);
+  };
 
   const handleToggleQuickPanel = (panel: Exclude<QuickPanelType, "none">) => {
     const opening = quickPanel !== panel;
@@ -992,6 +1036,21 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                 </button>
                 <button
                   type="button"
+                  onClick={() => handleToggleQuickPanel("dividend-calculator")}
+                  title="Dividend Revenue Calculator: 20-year HHIC income plan with stocks and ZWB"
+                  aria-label="Dividend Revenue Calculator"
+                  data-testid="btn-dividend-calculator-round"
+                  className={`w-[72px] h-[72px] rounded-full text-white font-extrabold flex flex-col items-center justify-center leading-none border-2 border-white/90 cursor-pointer shrink-0 transition-transform hover:scale-105 active:scale-95 bg-[radial-gradient(circle_at_30%_25%,#6ee7b7,#059669_55%,#064e3b)] shadow-[0_0_16px_3px_rgba(16,185,129,0.55)] ${
+                    quickPanel === "dividend-calculator" ? "ring-4 ring-offset-2 ring-emerald-400 scale-105" : ""
+                  }`}
+                >
+                  <Calculator className="w-4 h-4 mb-0.5 drop-shadow" />
+                  <span className="text-[8.5px] tracking-tight drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">DIVIDEND</span>
+                  <span className="text-[8px] tracking-tight mt-0.5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">REVENUE</span>
+                  <span className="text-[6.5px] tracking-tight mt-0.5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">CALCULATOR</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => handleToggleQuickPanel("oldest-etf")}
                   title="Oldest Canadian Equity ETF and best Dividend Yield / MER (TSX)"
                   aria-label="Oldest Canadian Equity ETF and best Dividend Yield / MER"
@@ -1016,6 +1075,14 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
 
           {/* Instant Panel Output Right Below Colored Buttons */}
           <div id="quick-panel-anchor" className="scroll-mt-28" />
+          {quickPanel === "dividend-calculator" && (
+            <div className="mb-6">
+              <HhicIncomePlanner
+                onClose={() => setQuickPanel("none")}
+                onLoadStocks={handleLoadPlanStocks}
+              />
+            </div>
+          )}
           <QuickPanelsDrawer
             activePanel={quickPanel}
             onClose={() => setQuickPanel("none")}

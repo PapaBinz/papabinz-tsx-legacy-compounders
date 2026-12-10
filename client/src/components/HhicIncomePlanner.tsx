@@ -17,7 +17,7 @@ import {
   Legend,
   ReferenceLine,
 } from "recharts";
-import { ShieldCheck, ChevronDown, ChevronUp, RotateCcw, ListPlus, Info } from "lucide-react";
+import { ShieldCheck, RotateCcw, ListPlus, Info, X } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
 /* PapaBinZ 20-Year HHIC Income Plan                                   */
@@ -39,7 +39,6 @@ export const PLAN_STOCKS = [
 ];
 
 const STORAGE_KEY = "papabinz_hhic_plan_v1";
-const OPEN_KEY = "papabinz_hhic_plan_open_v1";
 
 interface PlanInputs {
   hhicAmount: number;
@@ -52,6 +51,10 @@ interface PlanInputs {
   stockGrowth: number; // % per year price growth
   zwbYield: number; // % per year
   startYear: number;
+  years: number;
+  stockYieldOverride: number; // 0 = use live average
+  declines: number[]; // 4 HHIC decline cases, % per year
+  tickers: string[]; // 10 plan stocks
 }
 
 const DEFAULTS: PlanInputs = {
@@ -65,14 +68,15 @@ const DEFAULTS: PlanInputs = {
   stockGrowth: 6,
   zwbYield: 7.16,
   startYear: 2027,
+  years: 20,
+  stockYieldOverride: 0,
+  declines: [0, 3, 6, 10],
+  tickers: ["DOL", "IMO", "NA", "TIH", "CNQ", "TD", "CM", "BN", "L", "RY"],
 };
 
-const CASES = [
-  { label: "HHIC holds steady", decline: 0, color: "#22c55e" },
-  { label: "HHIC loses 3% a year", decline: 3, color: "#eab308" },
-  { label: "HHIC loses 6% a year", decline: 6, color: "#f97316" },
-  { label: "HHIC loses 10% a year", decline: 10, color: "#ef4444" },
-];
+const CASE_COLORS = ["#22c55e", "#eab308", "#f97316", "#ef4444"];
+const caseLabel = (d: number) =>
+  d === 0 ? "HHIC holds steady" : d > 0 ? `HHIC loses ${d}% a year` : `HHIC gains ${Math.abs(d)}% a year`;
 
 interface YearRow {
   year: number;
@@ -96,7 +100,7 @@ interface SimResult {
 }
 
 function simulate(p: PlanInputs, declinePct: number, stockYieldPct: number, useSwitch: boolean): SimResult {
-  const months = 240;
+  const months = Math.max(12, Math.round(Math.min(40, Math.max(1, p.years || 20)) * 12));
   const units = p.hhicAmount / p.hhicPrice;
   const hhicYield = p.hhicPrice > 0 ? (p.hhicDist * 12) / p.hhicPrice : 0;
   let hv = units * p.hhicPrice;
@@ -195,7 +199,12 @@ interface LiveQuote {
 function loadInputs(): PlanInputs {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return { ...DEFAULTS, ...JSON.parse(raw) };
+    if (raw) {
+      const v = { ...DEFAULTS, ...JSON.parse(raw) };
+      if (!Array.isArray(v.declines) || v.declines.length !== 4) v.declines = DEFAULTS.declines;
+      if (!Array.isArray(v.tickers) || v.tickers.length !== 10) v.tickers = DEFAULTS.tickers;
+      return v;
+    }
   } catch {}
   return DEFAULTS;
 }
@@ -240,14 +249,14 @@ function NumField({
   );
 }
 
-export function HhicIncomePlanner({ onLoadStocks }: { onLoadStocks?: (symbols: string[]) => void }) {
-  const [open, setOpen] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem(OPEN_KEY) !== "0";
-    } catch {
-      return true;
-    }
-  });
+export function HhicIncomePlanner({
+  onLoadStocks,
+  onClose,
+}: {
+  onLoadStocks?: (tickers: string[], monthly: number, years: number) => void;
+  onClose?: () => void;
+}) {
+  const open = true;
   const [p, setP] = useState<PlanInputs>(loadInputs);
   const [caseIdx, setCaseIdx] = useState(2);
   const [useSwitch, setUseSwitch] = useState(true);
@@ -258,32 +267,39 @@ export function HhicIncomePlanner({ onLoadStocks }: { onLoadStocks?: (symbols: s
       localStorage.setItem(STORAGE_KEY, JSON.stringify(p));
     } catch {}
   }, [p]);
-  useEffect(() => {
-    try {
-      localStorage.setItem(OPEN_KEY, open ? "1" : "0");
-    } catch {}
-  }, [open]);
 
   const set = (k: keyof PlanInputs) => (v: number) => setP((prev) => ({ ...prev, [k]: v }));
 
-  const tickers = [...PLAN_STOCKS.map((s) => s.ticker), "HHIC", "ZWB"];
+  const planTickers = p.tickers.map((t) => (t || "").trim().toUpperCase().replace(/\.TO$/, ""));
+  const tickers = [...planTickers, "HHIC", "ZWB"];
   const quotes = useQueries({
     queries: tickers.map((t) => ({
       queryKey: [`/api/canadian-quote/${encodeURIComponent(t)}`],
       staleTime: 60_000,
       refetchOnWindowFocus: false,
-      enabled: open,
+      enabled: open && !!t,
     })),
   });
   const q = (t: string) => quotes[tickers.indexOf(t)]?.data as LiveQuote | undefined;
 
-  const stockRows = PLAN_STOCKS.map((s) => {
-    const lq = q(s.ticker);
-    const y = typeof lq?.dividendYield === "number" && lq.dividendYield > 0 ? lq.dividendYield : s.fallbackYield;
-    return { ...s, price: lq?.price, yieldPct: y };
+  const stockRows = planTickers.map((t, i) => {
+    const lq = q(t) as (LiveQuote & { name?: string }) | undefined;
+    const known = PLAN_STOCKS.find((s) => s.ticker === t);
+    const y =
+      typeof lq?.dividendYield === "number" && lq.dividendYield >= 0 && lq.price
+        ? lq.dividendYield
+        : known?.fallbackYield ?? 0;
+    return { idx: i, ticker: t, name: known?.name ?? lq?.name ?? "", price: lq?.price, yieldPct: y };
   });
-  const avgYield = stockRows.reduce((a, r) => a + r.yieldPct, 0) / stockRows.length;
-  const perStock = p.contrib / PLAN_STOCKS.length;
+  const activeRows = stockRows.filter((r) => r.ticker);
+  const liveAvgYield = activeRows.length ? activeRows.reduce((a, r) => a + r.yieldPct, 0) / activeRows.length : 0;
+  const avgYield = p.stockYieldOverride > 0 ? p.stockYieldOverride : liveAvgYield;
+  const perStock = activeRows.length ? p.contrib / activeRows.length : 0;
+  const setTicker = (i: number, v: string) =>
+    setP((prev) => ({ ...prev, tickers: prev.tickers.map((t, j) => (j === i ? v.toUpperCase().slice(0, 12) : t)) }));
+  const setDecline = (i: number, v: number) =>
+    setP((prev) => ({ ...prev, declines: prev.declines.map((d, j) => (j === i ? v : d)) }));
+  const CASES = p.declines.map((d, i) => ({ label: caseLabel(d), decline: d, color: CASE_COLORS[i] }));
   const liveHhic = q("HHIC");
   const liveZwb = q("ZWB");
 
@@ -296,6 +312,7 @@ export function HhicIncomePlanner({ onLoadStocks }: { onLoadStocks?: (symbols: s
       })),
     [p, avgYield]
   );
+  const Y = Math.round(Math.min(40, Math.max(1, p.years || 20)));
   const sel = results[caseIdx];
   const selRes = useSwitch ? sel.sw : sel.only;
   const rows = showAllYears ? selRes.years : selRes.years.filter((r, i) => i === 0 || (i + 1) % 5 === 0);
@@ -307,22 +324,23 @@ export function HhicIncomePlanner({ onLoadStocks }: { onLoadStocks?: (symbols: s
         <div className="min-w-0">
           <CardTitle className="text-base flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />
-            PapaBinZ 20-Year HHIC Income Plan
+            Dividend Revenue Calculator · PapaBinZ {Y}-Year HHIC Income Plan
           </CardTitle>
           <CardDescription className="text-xs mt-1">
             HHIC pays your monthly need. New money builds a no-fee stock portfolio. If HHIC falls short, new money
             switches to ZWB to fill the gap. Saved privately in this browser.
           </CardDescription>
         </div>
-        <Button
-          size="sm"
-          className="h-8 shrink-0 bg-emerald-600 hover:bg-emerald-700 text-white border-0"
-          onClick={() => setOpen((o) => !o)}
-          data-testid="button-toggle-hhic-plan"
-        >
-          {open ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-          {open ? "Hide" : "Open Plan"}
-        </Button>
+        {onClose && (
+          <Button
+            size="sm"
+            className="h-8 shrink-0 bg-slate-600 hover:bg-slate-700 text-white border-0"
+            onClick={onClose}
+            data-testid="button-close-hhic-plan"
+          >
+            <X className="w-4 h-4" /> Close
+          </Button>
+        )}
       </CardHeader>
 
       {open && (
@@ -339,6 +357,26 @@ export function HhicIncomePlanner({ onLoadStocks }: { onLoadStocks?: (symbols: s
             <NumField id="stock-growth" label="Stock price growth" value={p.stockGrowth} onChange={set("stockGrowth")} step={0.5} suffix="%/yr" />
             <NumField id="zwb-yield" label="ZWB yield" value={p.zwbYield} onChange={set("zwbYield")} step={0.1} suffix="%" />
             <NumField id="start-year" label="Start year" value={p.startYear} onChange={set("startYear")} />
+            <NumField id="years" label="Number of years" value={p.years} onChange={set("years")} />
+            <NumField
+              id="stock-yield"
+              label="Stock yield (0 = live average)"
+              value={p.stockYieldOverride}
+              onChange={set("stockYieldOverride")}
+              step={0.1}
+              suffix="%"
+            />
+            {p.declines.map((d, i) => (
+              <NumField
+                key={i}
+                id={`decline-${i}`}
+                label={`Case ${i + 1}: HHIC drop per year`}
+                value={d}
+                onChange={(v) => setDecline(i, v)}
+                step={0.5}
+                suffix="%"
+              />
+            ))}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -369,10 +407,10 @@ export function HhicIncomePlanner({ onLoadStocks }: { onLoadStocks?: (symbols: s
               <Button
                 size="sm"
                 className="h-8 bg-violet-600 hover:bg-violet-700 text-white border-0"
-                onClick={() => onLoadStocks(PLAN_STOCKS.map((s) => s.symbol))}
+                onClick={() => onLoadStocks(activeRows.map((r) => r.ticker), p.contrib, Y)}
                 data-testid="button-load-plan-stocks"
               >
-                <ListPlus className="w-3.5 h-3.5" /> Load the 10 stocks into my Basket
+                <ListPlus className="w-3.5 h-3.5" /> Load these stocks into my Basket
               </Button>
             )}
             <span className="text-xs text-muted-foreground">
@@ -385,18 +423,26 @@ export function HhicIncomePlanner({ onLoadStocks }: { onLoadStocks?: (symbols: s
           <div>
             <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">
               Phase 1 monthly buys: {formatCAD(perStock)} in each stock (average yield{" "}
-              <span className="num">{avgYield.toFixed(2)}%</span>)
+              <span className="num">{avgYield.toFixed(2)}%</span>
+              {p.stockYieldOverride > 0 ? " · your number" : " · live"}). Type any TSX ticker to change a stock.
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
               {stockRows.map((s) => (
-                <div key={s.ticker} className="rounded-lg border bg-muted/30 px-2.5 py-2" data-testid={`plan-stock-${s.ticker}`}>
+                <div key={s.idx} className="rounded-lg border bg-muted/30 px-2.5 py-2" data-testid={`plan-stock-${s.idx}`}>
                   <div className="flex items-center justify-between gap-1">
-                    <span className="num text-xs font-bold">{s.ticker}</span>
+                    <input
+                      value={p.tickers[s.idx]}
+                      onChange={(e) => setTicker(s.idx, e.target.value)}
+                      placeholder="Ticker"
+                      aria-label={`Stock ${s.idx + 1} ticker`}
+                      className="num text-xs font-bold bg-background/60 border rounded px-1.5 py-0.5 w-[72px] uppercase"
+                      data-testid={`input-plan-ticker-${s.idx}`}
+                    />
                     <span className="num text-[11px] text-emerald-600 dark:text-emerald-400">{s.yieldPct.toFixed(2)}%</span>
                   </div>
                   <div className="text-[11px] text-muted-foreground truncate">{s.name}</div>
                   <div className="text-[11px] num">
-                    {s.price ? `${formatCAD(s.price)} · ${(perStock / s.price).toFixed(2)} sh/mo` : "Loading..."}
+                    {!s.ticker ? "Empty" : s.price ? `${formatCAD(s.price)} · ${(perStock / s.price).toFixed(2)} sh/mo` : "Loading..."}
                   </div>
                 </div>
               ))}
@@ -411,19 +457,19 @@ export function HhicIncomePlanner({ onLoadStocks }: { onLoadStocks?: (symbols: s
                   <th className="px-3 py-2 text-left font-medium">If HHIC...</th>
                   <th className="px-3 py-2 text-right font-medium">Months missed</th>
                   <th className="px-3 py-2 text-right font-medium">Stocks + ZWB switch: sold</th>
-                  <th className="px-3 py-2 text-right font-medium">Pot at year 20</th>
+                  <th className="px-3 py-2 text-right font-medium">Pot at year {Y}</th>
                   <th className="px-3 py-2 text-right font-medium">Stocks only: sold</th>
-                  <th className="px-3 py-2 text-right font-medium">Pot at year 20</th>
-                  <th className="px-3 py-2 text-right font-medium">Income yr 20 (switch)</th>
+                  <th className="px-3 py-2 text-right font-medium">Pot at year {Y}</th>
+                  <th className="px-3 py-2 text-right font-medium">Income yr {Y} (switch)</th>
                 </tr>
               </thead>
               <tbody>
                 {results.map((r, i) => (
                   <tr
-                    key={r.label}
+                    key={i}
                     className={`border-b last:border-0 cursor-pointer hover:bg-muted/30 ${i === caseIdx ? "bg-emerald-500/10" : ""}`}
                     onClick={() => setCaseIdx(i)}
-                    data-testid={`row-hhic-case-${r.decline}`}
+                    data-testid={`row-hhic-case-${i}`}
                   >
                     <td className="px-3 py-2 font-medium whitespace-nowrap">
                       <span className="inline-block w-2.5 h-2.5 rounded-full mr-2" style={{ background: r.color }} />
@@ -447,14 +493,14 @@ export function HhicIncomePlanner({ onLoadStocks }: { onLoadStocks?: (symbols: s
           <div className="flex flex-wrap items-center gap-2">
             {CASES.map((c, i) => (
               <button
-                key={c.label}
+                key={i}
                 type="button"
                 onClick={() => setCaseIdx(i)}
                 className={`h-8 px-3 rounded-lg text-xs font-semibold text-white transition-transform hover:-translate-y-0.5 ${
                   i === caseIdx ? "ring-2 ring-offset-2 ring-offset-background ring-white/70" : "opacity-80"
                 }`}
                 style={{ background: c.color, color: i === 0 || i === 1 ? "#111" : "#fff" }}
-                data-testid={`button-hhic-case-${c.decline}`}
+                data-testid={`button-hhic-case-${i}`}
               >
                 {c.label}
               </button>
@@ -486,7 +532,7 @@ export function HhicIncomePlanner({ onLoadStocks }: { onLoadStocks?: (symbols: s
                 ? `HHIC first pays less than ${formatCAD(p.need)} in ${selRes.switchYear}. ${
                     useSwitch ? "From then on, new money goes to ZWB." : "New money keeps going to the stocks."
                   }`
-                : `HHIC keeps covering ${formatCAD(p.need)} for all 20 years, so all new money builds the stocks.`}{" "}
+                : `HHIC keeps covering ${formatCAD(p.need)} for all ${Y} years, so all new money builds the stocks.`}{" "}
               {selRes.missedMonths === 0
                 ? `The ${formatCAD(p.need)} is paid every month.`
                 : `The ${formatCAD(p.need)} is missed in ${selRes.missedMonths} months.`}
@@ -573,7 +619,7 @@ export function HhicIncomePlanner({ onLoadStocks }: { onLoadStocks?: (symbols: s
             onClick={() => setShowAllYears((s) => !s)}
             data-testid="button-hhic-all-years"
           >
-            {showAllYears ? "Show every 5 years" : "Show all 20 years"}
+            {showAllYears ? "Show every 5 years" : `Show all ${Y} years`}
           </Button>
 
           <p className="text-[11px] leading-relaxed text-muted-foreground border-t pt-3">
