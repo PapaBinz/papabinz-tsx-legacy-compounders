@@ -11,6 +11,7 @@ import {
 } from "@/lib/compounding";
 import { getStockQuoteUrl, getEtfQuoteUrl } from "@/lib/quoteLinks";
 import { CanadaSearchPanel } from "@/components/CanadaSearchPanel";
+import { MetalEtfsPanel } from "@/components/MetalEtfsPanel";
 import { PersonalPortfolioPanel } from "@/components/PersonalPortfolioPanel";
 import {
   RiskBadge,
@@ -44,7 +45,8 @@ export type QuickPanelType =
   | "personal-portfolio"
   | "oldest-profitable"
   | "oldest-etf"
-  | "canada-search";
+  | "canada-search"
+  | "metal-etfs";
 
 interface QuickPanelsDrawerProps {
   activePanel: QuickPanelType;
@@ -253,6 +255,10 @@ export function QuickPanelsDrawer({
   }, [stocks]);
 
   if (activePanel === "none") return null;
+
+  if (activePanel === "metal-etfs") {
+    return <MetalEtfsPanel onClose={onClose} />;
+  }
 
   if (activePanel === "canada-search") {
     return <CanadaSearchPanel onClose={onClose} />;

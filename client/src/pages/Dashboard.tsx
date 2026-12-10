@@ -68,6 +68,7 @@ import {
   ExternalLink,
   Landmark,
   Globe,
+  Gem,
   BarChart3,
   Briefcase,
   Eye,
@@ -534,7 +535,7 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
             <LiveUsersButton />
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0 ml-auto">
+          <div className="flex flex-wrap md:flex-nowrap items-center justify-end gap-2 sm:gap-3 md:shrink-0 ml-auto max-w-full">
             <div
               className={`hidden lg:flex items-center gap-1.5 text-xs border rounded-full px-2.5 py-1 ${
                 marketOpenNow
@@ -578,6 +579,24 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
             >
               <Globe className="w-4 h-4 drop-shadow" />
               <span className="text-[7px] tracking-tight mt-0.5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">WORLD</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setQuickPanel("metal-etfs");
+                setTimeout(() => {
+                  document
+                    .getElementById("quick-panel-anchor")
+                    ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                }, 80);
+              }}
+              title="Canada's ETFs for Metal Exposure"
+              aria-label="Canada's ETFs for Metal Exposure"
+              data-testid="btn-mobile-metal-etfs"
+              className="md:hidden w-11 h-11 rounded-full text-amber-950 font-extrabold flex flex-col items-center justify-center leading-none border-2 border-white/90 cursor-pointer shrink-0 transition-transform active:scale-95 bg-[radial-gradient(circle_at_30%_25%,#fde68a,#f59e0b_55%,#b45309)] shadow-[0_0_10px_2px_rgba(245,158,11,0.55)]"
+            >
+              <Gem className="w-4 h-4" />
+              <span className="text-[7px] tracking-tight mt-0.5">METAL</span>
             </button>
 
             <SendToIphoneButton />
@@ -903,7 +922,7 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                 </Button>
                 <Button
                   size="sm"
-                  className={`h-9 px-3 text-xs font-semibold gap-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white border-0 shadow-sm transition-all hover:-translate-y-0.5 ${
+                  className={`h-auto min-h-9 py-1.5 max-w-full whitespace-normal text-left px-3 text-xs font-semibold gap-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white border-0 shadow-sm transition-all hover:-translate-y-0.5 ${
                     quickPanel === "low-cost-long-run"
                       ? "ring-2 ring-offset-2 ring-indigo-500"
                       : ""
@@ -956,6 +975,20 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                   <span className="text-[10px] tracking-tight drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">WORLD</span>
                   <span className="text-[8.5px] tracking-tight mt-0.5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">SEARCH</span>
                   <span className="text-[8.5px] tracking-tight mt-0.5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">STOCKS</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleToggleQuickPanel("metal-etfs")}
+                  title="Canada's ETFs for Metal Exposure: gold, silver, miners, base metals, uranium, lithium"
+                  aria-label="Canada's ETFs for Metal Exposure"
+                  data-testid="btn-metal-etfs-round"
+                  className={`w-[66px] h-[66px] rounded-full font-extrabold flex flex-col items-center justify-center leading-none border-2 border-white/90 cursor-pointer shrink-0 transition-transform hover:scale-105 active:scale-95 text-black bg-[radial-gradient(circle_at_30%_25%,#fde68a,#f59e0b_50%,#b45309)] shadow-[0_0_16px_3px_rgba(245,158,11,0.55)] ${
+                    quickPanel === "metal-etfs" ? "ring-4 ring-offset-2 ring-amber-400 scale-105" : ""
+                  }`}
+                >
+                  <Gem className="w-4 h-4 mb-0.5" />
+                  <span className="text-[9.5px] tracking-tight">METAL</span>
+                  <span className="text-[8.5px] tracking-tight mt-0.5">ETFs CA</span>
                 </button>
                 <button
                   type="button"
