@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
+import { useEffect } from "react";
 import { Thermometer } from "lucide-react";
 
 interface IndexQuote {
@@ -174,6 +175,8 @@ export function MarketThermometer() {
               Market Thermometer · Today
             </span>
           </div>
+          <div className="flex items-center gap-3 flex-wrap">
+          <MarketMoodAvatar />
           {avg !== null && (
             <div
               className="text-[11px] sm:text-xs font-bold px-2.5 py-1 rounded-full"
@@ -184,6 +187,7 @@ export function MarketThermometer() {
               {avg.toFixed(2)}%)
             </div>
           )}
+          </div>
         </div>
 
         <div className="grid grid-cols-3 gap-2 sm:gap-6 max-w-2xl mx-auto">
@@ -250,4 +254,44 @@ function hslToRgb(h: number, s: number, l: number): [number, number, number] {
   const a = s * Math.min(l, 1 - l);
   const f = (n: number) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
   return [Math.round(f(0) * 255), Math.round(f(8) * 255), Math.round(f(4) * 255)];
+}
+
+export const MOOD_FACE: Record<MarketMood, string> = {
+  "very-strong": "/papabinz-avatar-vhappy.webp",
+  strong: "/papabinz-avatar.png",
+  neutral: "/papabinz-avatar-neutral.webp",
+  weak: "/papabinz-avatar-worried.webp",
+  "very-weak": "/papabinz-avatar-sad.webp",
+};
+
+const MOOD_WORDS: Record<MarketMood, string> = {
+  "very-strong": "PapaBinZ is thrilled",
+  strong: "PapaBinZ is happy",
+  neutral: "PapaBinZ is calm",
+  weak: "PapaBinZ is worried",
+  "very-weak": "PapaBinZ is sad",
+};
+
+/** PapaBinZ face + flashing ring that follow today's market mood. */
+export function MarketMoodAvatar() {
+  const { mood, label, rgb } = useMarketMood();
+  useEffect(() => {
+    document.documentElement.style.setProperty("--mood-rgb", rgb);
+  }, [rgb]);
+  return (
+    <div className="flex items-center gap-2" data-testid="thermo-mood-avatar" data-mood={mood}>
+      <span className="relative inline-flex w-11 h-11 sm:w-12 sm:h-12 p-0.5 rounded-full btn-papabinz-mood-flash border-2 border-white/95 shrink-0">
+        <img
+          key={mood}
+          src={MOOD_FACE[mood]}
+          alt={`PapaBinZ mood: ${label}`}
+          className="w-full h-full rounded-full object-cover papabinz-face-fade"
+          draggable={false}
+        />
+      </span>
+      <span className="text-[11px] sm:text-xs font-semibold leading-tight" style={{ color: `rgb(${rgb})` }}>
+        {MOOD_WORDS[mood]}
+      </span>
+    </div>
+  );
 }

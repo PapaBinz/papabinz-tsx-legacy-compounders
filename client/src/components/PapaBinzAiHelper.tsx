@@ -8,7 +8,7 @@ import { loadPersonalPortfolio } from "@/components/PersonalPortfolioPanel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { useMarketMood, type MarketMood } from "@/components/MarketThermometer";
+import { useMarketMood, MOOD_FACE } from "@/components/MarketThermometer";
 import { ExternalLink, Send, X, Sparkles, Loader2, Minus, Maximize2, Move } from "lucide-react";
 
 /**
@@ -25,13 +25,6 @@ function MoodNote() {
   );
 }
 
-const MOOD_FACE: Record<MarketMood, string> = {
-  "very-strong": "/papabinz-avatar-vhappy.webp",
-  strong: "/papabinz-avatar.png",
-  neutral: "/papabinz-avatar-neutral.webp",
-  weak: "/papabinz-avatar-worried.webp",
-  "very-weak": "/papabinz-avatar-sad.webp",
-};
 
 export function WavingOldManSvg({ className = "w-12 h-12" }: { className?: string }) {
   const { mood, label, rgb } = useMarketMood();
