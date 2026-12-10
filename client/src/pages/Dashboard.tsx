@@ -1339,6 +1339,7 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                           <span className="sr-only">Basket</span>
                         </th>
                         <th className="px-3 py-3 text-left font-medium">Company &amp; Heritage</th>
+                        <th className="px-2 py-3 text-center font-medium w-16">Risk</th>
                         <th className="px-3 py-3 text-right font-medium">Price (CAD)</th>
                         <th
                           className="px-3 py-3 text-right font-medium cursor-pointer hover:text-foreground"
@@ -1429,7 +1430,6 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                                   </span>
                                   <ExternalLink className="w-3 h-3 text-muted-foreground group-hover:text-primary shrink-0" />
                                 </a>
-                                <RiskBadge risk={computeStockRisk(stock)} compact />
                               </div>
                               <div className="text-xs text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2">
                                 {stock.dividendKingOrAristocrat === "Custom TSX / ETF" ? (
@@ -1449,6 +1449,9 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                                   </>
                                 )}
                               </div>
+                            </td>
+                            <td className="px-2 py-3 text-center align-middle whitespace-nowrap" data-testid={`risk-cell-${stock.shortTicker}`}>
+                              <RiskBadge risk={computeStockRisk(stock)} compact />
                             </td>
                             <td className="px-3 py-3 text-right whitespace-nowrap">
                               <div className="num font-medium">{formatCAD(stock.price)}</div>
@@ -1566,7 +1569,7 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
                       {filteredStocks.length === 0 && (
                         <tr>
                           <td
-                            colSpan={12}
+                            colSpan={13}
                             className="px-4 py-12 text-center text-sm text-muted-foreground"
                           >
                             No TSX companies match your current filters.
