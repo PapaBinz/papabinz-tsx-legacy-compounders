@@ -8,21 +8,49 @@ import { loadPersonalPortfolio } from "@/components/PersonalPortfolioPanel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { useMarketMood, type MarketMood } from "@/components/MarketThermometer";
 import { ExternalLink, Send, X, Sparkles, Loader2, Minus, Maximize2, Move } from "lucide-react";
 
 /**
  * Custom PapaBinZ Portrait Avatar with Animated 3D Waving Hand
  */
+function MoodNote() {
+  const { avg, label } = useMarketMood();
+  if (avg === null) return null;
+  return (
+    <span className="font-normal opacity-90">
+      Market today: {label} ({avg >= 0 ? "+" : ""}
+      {avg.toFixed(2)}%)
+    </span>
+  );
+}
+
+const MOOD_FACE: Record<MarketMood, string> = {
+  "very-strong": "/papabinz-avatar-vhappy.webp",
+  strong: "/papabinz-avatar.png",
+  neutral: "/papabinz-avatar-neutral.webp",
+  weak: "/papabinz-avatar-worried.webp",
+  "very-weak": "/papabinz-avatar-sad.webp",
+};
+
 export function WavingOldManSvg({ className = "w-12 h-12" }: { className?: string }) {
+  const { mood, label, rgb } = useMarketMood();
+  // Ring colour around the avatar follows the market: red = worse, amber = neutral, green = better.
+  useEffect(() => {
+    document.documentElement.style.setProperty("--mood-rgb", rgb);
+  }, [rgb]);
   return (
     <div className={`relative inline-flex items-center justify-center ${className}`}>
       {/* Circular 3D Glossy Portrait Frame */}
       <div className="w-full h-full rounded-full overflow-hidden border-2 border-white/85 shadow-[0_3px_10px_rgba(0,0,0,0.45),inset_0_2px_4px_rgba(255,255,255,0.5)] bg-slate-100 papabinz-head-bob">
         <img
-          src="/papabinz-avatar.png"
-          alt="PapaBinZ AI"
-          className="w-full h-full object-cover scale-105"
+          key={mood}
+          src={MOOD_FACE[mood]}
+          alt={`PapaBinZ AI, market mood: ${label}`}
+          className="w-full h-full object-cover scale-105 papabinz-face-fade"
           draggable={false}
+          data-testid="img-papabinz-face"
+          data-mood={mood}
         />
       </div>
 
@@ -99,7 +127,7 @@ export function PapaBinzAiButton({
           className="pointer-events-none absolute -top-11 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap rounded-xl border border-red-400/50 bg-slate-900 text-white px-3 py-1.5 text-[11px] font-semibold shadow-xl transition-all duration-200 opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0"
           data-testid="papabinz-ai-welcome-tooltip"
         >
-          <span>Hi, I am PapaBinZ AI !</span>
+          <span>Hi, I am PapaBinZ AI. <MoodNote /></span>
           {/* Speech bubble arrow */}
           <span className="absolute left-1/2 -translate-x-1/2 -bottom-1.5 w-3 h-3 rotate-45 bg-slate-900 border-r border-b border-red-400/50" />
         </div>
@@ -110,7 +138,7 @@ export function PapaBinzAiButton({
         onClick={onClick}
         aria-label="Open PapaBinZ AI Helper"
         data-testid="btn-papabinz-ai"
-        className={`relative inline-flex items-center justify-center w-14 h-14 p-0.5 rounded-full btn-papabinz-red-flash border-2 border-white/95 cursor-pointer shrink-0 transition-transform hover:scale-105 active:scale-95 shadow-[0_4px_14px_rgba(220,38,38,0.45),inset_0_2px_4px_rgba(255,255,255,0.5)] overflow-visible ${
+        className={`relative inline-flex items-center justify-center w-14 h-14 p-0.5 rounded-full btn-papabinz-mood-flash border-2 border-white/95 cursor-pointer shrink-0 transition-transform hover:scale-105 active:scale-95 overflow-visible ${
           isOpen ? "ring-4 ring-offset-2 ring-red-400 scale-105" : ""
         }`}
       >
@@ -219,7 +247,7 @@ export function FloatingPapaBinzAiButton({
           className="pointer-events-none absolute -top-11 right-0 z-30 whitespace-nowrap rounded-xl border border-red-400/50 bg-slate-900 text-white px-3 py-1.5 text-[11px] font-semibold shadow-xl transition-all duration-200 opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0"
           data-testid="papabinz-ai-welcome-tooltip"
         >
-          <span>Hi, I am PapaBinZ AI !</span>
+          <span>Hi, I am PapaBinZ AI. <MoodNote /></span>
         </div>
       )}
       <button
@@ -245,7 +273,7 @@ export function FloatingPapaBinzAiButton({
         aria-label="Open PapaBinZ AI Helper (drag to move)"
         title="PapaBinZ AI - click to chat, drag to move"
         data-testid="btn-papabinz-ai"
-        className={`relative inline-flex items-center justify-center w-full h-full p-0.5 rounded-full btn-papabinz-red-flash border-2 border-white/95 shadow-[0_6px_18px_rgba(0,0,0,0.45),0_4px_14px_rgba(220,38,38,0.45)] overflow-visible ${
+        className={`relative inline-flex items-center justify-center w-full h-full p-0.5 rounded-full btn-papabinz-mood-flash border-2 border-white/95 overflow-visible ${
           dragging ? "cursor-grabbing scale-110" : "cursor-pointer hover:scale-105"
         } transition-transform ${isOpen ? "ring-4 ring-offset-2 ring-red-400" : ""}`}
       >

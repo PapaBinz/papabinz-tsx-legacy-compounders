@@ -222,3 +222,32 @@ export function MarketThermometer() {
     </Card>
   );
 }
+
+
+export type MarketMood = "very-strong" | "strong" | "neutral" | "weak" | "very-weak";
+
+/** Overall market mood from the same index data as the thermometer (no extra network calls). */
+export function useMarketMood(): { avg: number | null; mood: MarketMood; label: string; rgb: string; color: string } {
+  const tsx = useIndex("/api/tsx-index");
+  const nyse = useIndex("/api/us-index/nyse");
+  const nasdaq = useIndex("/api/us-index/nasdaq");
+  const vals = [tsx.data?.changesPercentage, nyse.data?.changesPercentage, nasdaq.data?.changesPercentage].filter(
+    (v): v is number => typeof v === "number" && Number.isFinite(v),
+  );
+  const avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+  const label = avg === null ? "Neutral" : ratingFromPct(avg);
+  const mood: MarketMood =
+    label === "Very Strong" ? "very-strong" : label === "Strong" ? "strong" : label === "Weak" ? "weak" : label === "Very Weak" ? "very-weak" : "neutral";
+  // Red (worse) -> yellow/orange (neutral) -> green (better). Neutral is pinned to amber-orange.
+  const HUE: Record<MarketMood, number> = { "very-strong": 135, strong: 100, neutral: 40, weak: 12, "very-weak": 0 };
+  const hue = HUE[mood];
+  const [r, g, b] = hslToRgb(hue, 0.88, 0.5);
+  return { avg, mood, label, rgb: `${r}, ${g}, ${b}`, color: `rgb(${r}, ${g}, ${b})` };
+}
+
+function hslToRgb(h: number, s: number, l: number): [number, number, number] {
+  const k = (n: number) => (n + h / 30) % 12;
+  const a = s * Math.min(l, 1 - l);
+  const f = (n: number) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+  return [Math.round(f(0) * 255), Math.round(f(8) * 255), Math.round(f(4) * 255)];
+}
