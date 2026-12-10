@@ -1,3 +1,4 @@
+import { PortfolioMoodFace } from "@/components/MarketThermometer";
 import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -72,6 +73,8 @@ interface PersonalPortfolioChartBannerProps {
   fallbackTotalValue: number;
   estAnnualDividends?: number;
   title?: string;
+  /** Show the PapaBinZ face that follows this portfolio's move today. */
+  showMood?: boolean;
   accent?: "fuchsia" | "blue" | "rose";
   onRefresh: () => void;
 }
@@ -126,6 +129,7 @@ export function PersonalPortfolioChartBanner({
   fallbackTotalValue,
   estAnnualDividends,
   title,
+  showMood,
   accent = "fuchsia",
   onRefresh,
 }: PersonalPortfolioChartBannerProps) {
@@ -272,6 +276,11 @@ export function PersonalPortfolioChartBanner({
               </span>
             </div>
           </div>
+          {showMood && (
+            <div className="flex justify-center sm:justify-start">
+              <PortfolioMoodFace pct={analytics ? todayChangePct : null} size="md" testId="portfolio-mood-single" />
+            </div>
+          )}
 
           {/* Day Range & 52-Week Range */}
           <div className="grid grid-cols-2 gap-2.5 text-xs">

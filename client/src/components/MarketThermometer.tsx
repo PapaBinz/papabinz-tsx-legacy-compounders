@@ -239,14 +239,18 @@ export function useMarketMood(): { avg: number | null; mood: MarketMood; label: 
     (v): v is number => typeof v === "number" && Number.isFinite(v),
   );
   const avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
-  const label = avg === null ? "Neutral" : ratingFromPct(avg);
+  return { avg, ...moodFromPct(avg) };
+}
+
+/** Same 5-level mood scale as the thermometer, for any % change (market or portfolio). */
+export function moodFromPct(pct: number | null): { mood: MarketMood; label: string; rgb: string; color: string } {
+  const label = pct === null ? "Neutral" : ratingFromPct(pct);
   const mood: MarketMood =
     label === "Very Strong" ? "very-strong" : label === "Strong" ? "strong" : label === "Weak" ? "weak" : label === "Very Weak" ? "very-weak" : "neutral";
-  // Red (worse) -> yellow/orange (neutral) -> green (better). Neutral is pinned to amber-orange.
+  // Red (worse) -> yellow/orange (neutral) -> green (better).
   const HUE: Record<MarketMood, number> = { "very-strong": 135, strong: 100, neutral: 40, weak: 12, "very-weak": 0 };
-  const hue = HUE[mood];
-  const [r, g, b] = hslToRgb(hue, 0.88, 0.5);
-  return { avg, mood, label, rgb: `${r}, ${g}, ${b}`, color: `rgb(${r}, ${g}, ${b})` };
+  const [r, g, b] = hslToRgb(HUE[mood], 0.88, 0.5);
+  return { mood, label, rgb: `${r}, ${g}, ${b}`, color: `rgb(${r}, ${g}, ${b})` };
 }
 
 function hslToRgb(h: number, s: number, l: number): [number, number, number] {
@@ -291,6 +295,31 @@ export function MarketMoodAvatar() {
       </span>
       <span className="text-xs sm:text-sm font-bold leading-tight" style={{ color: `rgb(${rgb})` }}>
         {MOOD_WORDS[mood]}
+      </span>
+    </div>
+  );
+}
+
+/** PapaBinZ face that follows a portfolio's own % change today (not the stock market). */
+export function PortfolioMoodFace({ pct, size = "md", testId }: { pct: number | null; size?: "sm" | "md"; testId?: string }) {
+  const { mood, label, rgb } = moodFromPct(pct);
+  const dim = size === "md" ? "w-16 h-16 sm:w-[72px] sm:h-[72px]" : "w-12 h-12 sm:w-14 sm:h-14";
+  return (
+    <div className="flex flex-col items-center gap-0.5" data-testid={testId} data-mood={mood} title={`Portfolio today: ${label}`}>
+      <span
+        className={`relative inline-flex ${dim} p-0.5 rounded-full btn-papabinz-mood-flash border-2 border-white/95 shrink-0`}
+        style={{ ["--mood-rgb" as any]: rgb }}
+      >
+        <img
+          key={mood}
+          src={MOOD_FACE[mood]}
+          alt={`PapaBinZ mood for this portfolio: ${label}`}
+          className="w-full h-full rounded-full object-cover papabinz-face-fade"
+          draggable={false}
+        />
+      </span>
+      <span className="text-[10px] font-bold leading-none" style={{ color: `rgb(${rgb})` }}>
+        {pct === null ? "No data" : label}
       </span>
     </div>
   );

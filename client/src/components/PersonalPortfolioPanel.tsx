@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { StockScreenerRow } from "@shared/schema";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PortfolioMoodFace } from "@/components/MarketThermometer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -807,9 +808,12 @@ export function PersonalPortfolioPanel({
                   >
                     {/* Pierre Total */}
                     <div
-                      className="rounded-xl border border-sky-500/40 bg-sky-500/[0.06] p-3.5 shadow-sm flex flex-col justify-between gap-1.5"
+                      className="relative rounded-xl border border-sky-500/40 bg-sky-500/[0.06] p-3.5 pr-20 shadow-sm flex flex-col justify-between gap-1.5"
                       data-testid="summary-card-pierre"
                     >
+                      <div className="absolute right-3 top-1/2 -translate-y-1/2 mt-2">
+                        <PortfolioMoodFace pct={pierreDayPct} size="sm" testId="portfolio-mood-pierre" />
+                      </div>
                       <div className="flex items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-sky-700 dark:text-sky-300">
                           <span className="w-2 h-2 rounded-full bg-sky-500" />
@@ -847,9 +851,12 @@ export function PersonalPortfolioPanel({
 
                     {/* Flora Total */}
                     <div
-                      className="rounded-xl border border-rose-500/40 bg-rose-500/[0.06] p-3.5 shadow-sm flex flex-col justify-between gap-1.5"
+                      className="relative rounded-xl border border-rose-500/40 bg-rose-500/[0.06] p-3.5 pr-20 shadow-sm flex flex-col justify-between gap-1.5"
                       data-testid="summary-card-flora"
                     >
+                      <div className="absolute right-3 top-1/2 -translate-y-1/2 mt-2">
+                        <PortfolioMoodFace pct={floraDayPct} size="sm" testId="portfolio-mood-flora" />
+                      </div>
                       <div className="flex items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-rose-700 dark:text-rose-300">
                           <span className="w-2 h-2 rounded-full bg-rose-500" />
@@ -887,9 +894,12 @@ export function PersonalPortfolioPanel({
 
                     {/* Combined Total (Pierre + Flora) */}
                     <div
-                      className="rounded-xl border-2 border-emerald-500/50 bg-gradient-to-br from-emerald-500/10 via-card to-sky-500/10 p-3.5 shadow-sm flex flex-col justify-between gap-1.5"
+                      className="relative rounded-xl border-2 border-emerald-500/50 bg-gradient-to-br from-emerald-500/10 via-card to-sky-500/10 p-3.5 pr-24 shadow-sm flex flex-col justify-between gap-1.5"
                       data-testid="summary-card-combined"
                     >
+                      <div className="absolute right-3 top-1/2 -translate-y-1/2 mt-2">
+                        <PortfolioMoodFace pct={combinedDayPct} size="md" testId="portfolio-mood-combined" />
+                      </div>
                       <div className="flex items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
                           <span className="w-2 h-2 rounded-full bg-emerald-500" />
@@ -986,6 +996,7 @@ export function PersonalPortfolioPanel({
           ) : (
             <PersonalPortfolioChartBanner
               analytics={analytics}
+              showMood
               loading={analyticsLoading}
               tickerCount={items.length}
               ownedCount={summary.ownedCount}
