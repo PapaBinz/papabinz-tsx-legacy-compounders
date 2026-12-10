@@ -38,7 +38,7 @@ export const PLAN_STOCKS = [
   { ticker: "RY", symbol: "RY.TO", name: "Royal Bank", fallbackYield: 2.82 },
 ];
 
-const STORAGE_KEY = "papabinz_hhic_plan_v1";
+const STORAGE_KEY = "papabinz_hhic_plan_v2"; // v2: every box starts empty
 
 interface PlanInputs {
   hhicAmount: number;
@@ -57,7 +57,30 @@ interface PlanInputs {
   tickers: string[]; // 10 plan stocks
 }
 
-const DEFAULTS: PlanInputs = {
+/** What the user typed. null = empty box. */
+type RawInputs = {
+  [K in keyof PlanInputs]: PlanInputs[K] extends number ? number | null : K extends "declines" ? (number | null)[] : string[];
+};
+
+const EMPTY: RawInputs = {
+  hhicAmount: null,
+  hhicPrice: null,
+  hhicDist: null,
+  need: null,
+  contrib: null,
+  lumpAmount: null,
+  lumpYear: null,
+  stockGrowth: null,
+  zwbYield: null,
+  startYear: null,
+  years: null,
+  stockYieldOverride: null,
+  declines: [null, null, null, null],
+  tickers: ["", "", "", "", "", "", "", "", "", ""],
+};
+
+/** Example values shown as faint hints inside empty boxes. */
+const EXAMPLES: PlanInputs = {
   hhicAmount: 150000,
   hhicPrice: 12.56,
   hhicDist: 0.2,
@@ -196,17 +219,39 @@ interface LiveQuote {
   dividendYield?: number;
 }
 
-function loadInputs(): PlanInputs {
+function loadInputs(): RawInputs {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
-      const v = { ...DEFAULTS, ...JSON.parse(raw) };
-      if (!Array.isArray(v.declines) || v.declines.length !== 4) v.declines = DEFAULTS.declines;
-      if (!Array.isArray(v.tickers) || v.tickers.length !== 10) v.tickers = DEFAULTS.tickers;
+      const v = { ...EMPTY, ...JSON.parse(raw) };
+      if (!Array.isArray(v.declines) || v.declines.length !== 4) v.declines = EMPTY.declines;
+      if (!Array.isArray(v.tickers) || v.tickers.length !== 10) v.tickers = EMPTY.tickers;
       return v;
     }
   } catch {}
-  return DEFAULTS;
+  return EMPTY;
+}
+
+/** Turn the typed boxes into numbers for the math. Empty boxes count as 0. */
+function resolveInputs(r: RawInputs): PlanInputs {
+  const n = (v: number | null) => (v != null && Number.isFinite(v) ? v : 0);
+  const startYear = r.startYear && r.startYear > 1900 ? r.startYear : new Date().getFullYear() + 1;
+  return {
+    hhicAmount: n(r.hhicAmount),
+    hhicPrice: n(r.hhicPrice),
+    hhicDist: n(r.hhicDist),
+    need: n(r.need),
+    contrib: n(r.contrib),
+    lumpAmount: n(r.lumpAmount),
+    lumpYear: r.lumpYear && r.lumpYear > 1900 ? r.lumpYear : startYear,
+    stockGrowth: n(r.stockGrowth),
+    zwbYield: n(r.zwbYield),
+    startYear,
+    years: r.years && r.years > 0 ? r.years : 20,
+    stockYieldOverride: n(r.stockYieldOverride),
+    declines: r.declines.map(n),
+    tickers: r.tickers,
+  };
 }
 
 function NumField({
@@ -217,14 +262,16 @@ function NumField({
   step = 1,
   prefix,
   suffix,
+  placeholder,
 }: {
   id: string;
   label: string;
-  value: number;
-  onChange: (v: number) => void;
+  value: number | null;
+  onChange: (v: number | null) => void;
   step?: number;
   prefix?: string;
   suffix?: string;
+  placeholder?: number | string;
 }) {
   return (
     <div className="space-y-1">
@@ -238,8 +285,9 @@ function NumField({
           type="number"
           inputMode="decimal"
           step={step}
-          value={Number.isFinite(value) ? value : 0}
-          onChange={(e) => onChange(Number(e.target.value))}
+          value={value != null && Number.isFinite(value) ? value : ""}
+          placeholder={placeholder != null ? `e.g. ${placeholder}` : ""}
+          onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))}
           className="h-8 text-sm num"
           data-testid={`input-${id}`}
         />
@@ -257,18 +305,19 @@ export function HhicIncomePlanner({
   onClose?: () => void;
 }) {
   const open = true;
-  const [p, setP] = useState<PlanInputs>(loadInputs);
+  const [raw, setP] = useState<RawInputs>(loadInputs);
+  const p = useMemo(() => resolveInputs(raw), [raw]);
   const [caseIdx, setCaseIdx] = useState(2);
   const [useSwitch, setUseSwitch] = useState(true);
   const [showAllYears, setShowAllYears] = useState(false);
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(p));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(raw));
     } catch {}
-  }, [p]);
+  }, [raw]);
 
-  const set = (k: keyof PlanInputs) => (v: number) => setP((prev) => ({ ...prev, [k]: v }));
+  const set = (k: keyof PlanInputs) => (v: number | null) => setP((prev) => ({ ...prev, [k]: v }));
 
   const planTickers = p.tickers.map((t) => (t || "").trim().toUpperCase().replace(/\.TO$/, ""));
   const tickers = [...planTickers, "HHIC", "ZWB"];
@@ -297,7 +346,7 @@ export function HhicIncomePlanner({
   const perStock = activeRows.length ? p.contrib / activeRows.length : 0;
   const setTicker = (i: number, v: string) =>
     setP((prev) => ({ ...prev, tickers: prev.tickers.map((t, j) => (j === i ? v.toUpperCase().slice(0, 12) : t)) }));
-  const setDecline = (i: number, v: number) =>
+  const setDecline = (i: number, v: number | null) =>
     setP((prev) => ({ ...prev, declines: prev.declines.map((d, j) => (j === i ? v : d)) }));
   const CASES = p.declines.map((d, i) => ({ label: caseLabel(d), decline: d, color: CASE_COLORS[i] }));
   const liveHhic = q("HHIC");
@@ -316,6 +365,7 @@ export function HhicIncomePlanner({
   const sel = results[caseIdx];
   const selRes = useSwitch ? sel.sw : sel.only;
   const rows = showAllYears ? selRes.years : selRes.years.filter((r, i) => i === 0 || (i + 1) % 5 === 0);
+  const ready = p.hhicAmount > 0 && p.hhicPrice > 0 && p.need > 0;
   const hhicIncomeNow = (p.hhicAmount / p.hhicPrice) * p.hhicDist;
 
   return (
@@ -347,27 +397,29 @@ export function HhicIncomePlanner({
         <CardContent className="space-y-5">
           {/* Inputs */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-            <NumField id="hhic-amount" label="HHIC in TFSA" value={p.hhicAmount} onChange={set("hhicAmount")} step={1000} prefix="$" />
-            <NumField id="hhic-price" label="HHIC price" value={p.hhicPrice} onChange={set("hhicPrice")} step={0.01} prefix="$" />
-            <NumField id="hhic-dist" label="HHIC payout / unit / month" value={p.hhicDist} onChange={set("hhicDist")} step={0.01} prefix="$" />
-            <NumField id="need" label="Monthly need" value={p.need} onChange={set("need")} step={50} prefix="$" />
-            <NumField id="contrib" label="New money / month" value={p.contrib} onChange={set("contrib")} step={10} prefix="$" />
-            <NumField id="lump" label="Lump sum" value={p.lumpAmount} onChange={set("lumpAmount")} step={1000} prefix="$" />
-            <NumField id="lump-year" label="Lump sum year" value={p.lumpYear} onChange={set("lumpYear")} />
-            <NumField id="stock-growth" label="Stock price growth" value={p.stockGrowth} onChange={set("stockGrowth")} step={0.5} suffix="%/yr" />
-            <NumField id="zwb-yield" label="ZWB yield" value={p.zwbYield} onChange={set("zwbYield")} step={0.1} suffix="%" />
-            <NumField id="start-year" label="Start year" value={p.startYear} onChange={set("startYear")} />
-            <NumField id="years" label="Number of years" value={p.years} onChange={set("years")} />
+            <NumField id="hhic-amount" label="HHIC in TFSA" value={raw.hhicAmount} placeholder={EXAMPLES.hhicAmount} onChange={set("hhicAmount")} step={1000} prefix="$" />
+            <NumField id="hhic-price" label="HHIC price" value={raw.hhicPrice} placeholder={EXAMPLES.hhicPrice} onChange={set("hhicPrice")} step={0.01} prefix="$" />
+            <NumField id="hhic-dist" label="HHIC payout / unit / month" value={raw.hhicDist} placeholder={EXAMPLES.hhicDist} onChange={set("hhicDist")} step={0.01} prefix="$" />
+            <NumField id="need" label="Monthly need" value={raw.need} placeholder={EXAMPLES.need} onChange={set("need")} step={50} prefix="$" />
+            <NumField id="contrib" label="New money / month" value={raw.contrib} placeholder={EXAMPLES.contrib} onChange={set("contrib")} step={10} prefix="$" />
+            <NumField id="lump" label="Lump sum" value={raw.lumpAmount} placeholder={EXAMPLES.lumpAmount} onChange={set("lumpAmount")} step={1000} prefix="$" />
+            <NumField id="lump-year" label="Lump sum year" value={raw.lumpYear} placeholder={EXAMPLES.lumpYear} onChange={set("lumpYear")} />
+            <NumField id="stock-growth" label="Stock price growth" value={raw.stockGrowth} placeholder={EXAMPLES.stockGrowth} onChange={set("stockGrowth")} step={0.5} suffix="%/yr" />
+            <NumField id="zwb-yield" label="ZWB yield" value={raw.zwbYield} placeholder={EXAMPLES.zwbYield} onChange={set("zwbYield")} step={0.1} suffix="%" />
+            <NumField id="start-year" label="Start year" value={raw.startYear} placeholder={EXAMPLES.startYear} onChange={set("startYear")} />
+            <NumField id="years" label="Number of years" value={raw.years} placeholder={EXAMPLES.years} onChange={set("years")} />
             <NumField
               id="stock-yield"
               label="Stock yield (0 = live average)"
-              value={p.stockYieldOverride}
+              value={raw.stockYieldOverride}
+              placeholder={0}
               onChange={set("stockYieldOverride")}
               step={0.1}
               suffix="%"
             />
-            {p.declines.map((d, i) => (
+            {raw.declines.map((d, i) => (
               <NumField
+                placeholder={EXAMPLES.declines[i]}
                 key={i}
                 id={`decline-${i}`}
                 label={`Case ${i + 1}: HHIC drop per year`}
@@ -398,25 +450,26 @@ export function HhicIncomePlanner({
             <Button
               size="sm"
               className="h-8 bg-slate-600 hover:bg-slate-700 text-white border-0"
-              onClick={() => setP(DEFAULTS)}
+              onClick={() => setP(EMPTY)}
               data-testid="button-reset-hhic-plan"
             >
-              <RotateCcw className="w-3.5 h-3.5" /> Reset to my plan
+              <RotateCcw className="w-3.5 h-3.5" /> Clear all boxes
             </Button>
             {onLoadStocks && (
               <Button
                 size="sm"
                 className="h-8 bg-violet-600 hover:bg-violet-700 text-white border-0"
+                disabled={activeRows.length === 0}
                 onClick={() => onLoadStocks(activeRows.map((r) => r.ticker), p.contrib, Y)}
                 data-testid="button-load-plan-stocks"
               >
                 <ListPlus className="w-3.5 h-3.5" /> Load these stocks into my Basket
               </Button>
             )}
-            <span className="text-xs text-muted-foreground">
+            {ready && <span className="text-xs text-muted-foreground">
               HHIC pays today about <b className="text-foreground num">{formatCAD(hhicIncomeNow)}</b>/month on{" "}
               {Math.round(p.hhicAmount / p.hhicPrice).toLocaleString("en-CA")} units.
-            </span>
+            </span>}
           </div>
 
           {/* Stocks */}
@@ -449,6 +502,13 @@ export function HhicIncomePlanner({
             </div>
           </div>
 
+          {!ready && (
+            <div className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground text-center" data-testid="text-hhic-plan-empty">
+              Enter your own numbers above. The results, chart and year table appear once you fill in at least
+              HHIC in TFSA, HHIC price and Monthly need. Faint grey numbers in the boxes are examples only.
+            </div>
+          )}
+          {ready && (<>
           {/* Scenario table */}
           <div className="rounded-lg border overflow-x-auto">
             <table className="w-full text-sm min-w-[640px]">
@@ -621,6 +681,7 @@ export function HhicIncomePlanner({
           >
             {showAllYears ? "Show every 5 years" : `Show all ${Y} years`}
           </Button>
+          </>)}
 
           <p className="text-[11px] leading-relaxed text-muted-foreground border-t pt-3">
             For information only, not financial advice. Do your own research. This is a simple model: HHIC keeps

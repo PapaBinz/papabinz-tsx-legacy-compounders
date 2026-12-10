@@ -52,7 +52,7 @@ const newRow = (): RowState => ({
   id: Math.random().toString(36).slice(2, 9),
   query: "",
   stock: null,
-  shares: 100,
+  shares: 0,
   years: 20,
   lossPct: 0,
   growthPct: 7,
@@ -270,7 +270,8 @@ function ProjectionLine({
           type="number"
           min={0}
           inputMode="decimal"
-          value={row.shares}
+          value={row.shares || ""}
+          placeholder="e.g. 100"
           onChange={(e) => onChange({ shares: Math.max(0, Number(e.target.value)) })}
           className="w-full h-9 px-2 rounded-md border bg-background text-sm num"
           data-testid="input-projection-shares"
@@ -306,7 +307,8 @@ function ProjectionLine({
             min={0}
             max={100}
             step={1}
-            value={row.lossPct}
+            value={row.lossPct || ""}
+            placeholder="e.g. 20"
             onChange={(e) => onChange({ lossPct: Math.max(0, Math.min(100, Number(e.target.value))) })}
             className="w-full h-9 px-2 rounded-md border bg-background text-sm num"
             data-testid="input-projection-loss"
