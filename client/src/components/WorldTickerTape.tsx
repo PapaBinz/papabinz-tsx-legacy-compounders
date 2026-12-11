@@ -19,20 +19,20 @@ type Row = {
 const fmt = (v: number, d: number) =>
   v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 
-function TapeItem({ tag, name, price, pct, decimals }: { tag: string; name: string; price: number | null; pct: number | null; decimals: number }) {
+function TapeItem({ tag, name, price, pct, decimals, big = false }: { tag: string; name: string; price: number | null; pct: number | null; decimals: number; big?: boolean }) {
   const p = pct ?? 0;
   const up = pct !== null && p > 0.005;
   const down = pct !== null && p < -0.005;
   const cls = up ? "pb-tape-up" : down ? "pb-tape-down" : "pb-tape-flat";
   return (
-    <div className="flex items-center gap-2 px-4 whitespace-nowrap">
-      <span className="text-[9px] font-bold text-cyan-300/70 border border-cyan-400/30 rounded px-1 leading-4">{tag}</span>
-      <span className="text-[12px] font-bold tracking-widest text-slate-100">{name}</span>
-      <span className={`text-[13px] font-bold ${cls}`}>{price !== null ? fmt(price, decimals) : "--"}</span>
-      <span className={`text-[12px] font-bold ${cls}`}>
+    <div className={`flex items-center whitespace-nowrap ${big ? "gap-3 px-6" : "gap-2 px-4"}`}>
+      <span className={`font-bold text-cyan-300/70 border border-cyan-400/30 rounded ${big ? "text-[13px] px-1.5 leading-6" : "text-[9px] px-1 leading-4"}`}>{tag}</span>
+      <span className={`font-bold tracking-widest text-slate-100 ${big ? "text-[24px]" : "text-[12px]"}`}>{name}</span>
+      <span className={`font-bold ${big ? "text-[26px]" : "text-[13px]"} ${cls}`}>{price !== null ? fmt(price, decimals) : "--"}</span>
+      <span className={`font-bold ${big ? "text-[24px]" : "text-[12px]"} ${cls}`}>
         {up ? "▲" : down ? "▼" : "■"} {pct === null ? "--" : `${p >= 0 ? "+" : ""}${p.toFixed(2)}%`}
       </span>
-      <span className="text-cyan-500/40 pl-2">|</span>
+      <span className={`text-cyan-500/40 pl-2 ${big ? "text-[24px]" : ""}`}>|</span>
     </div>
   );
 }
@@ -45,6 +45,7 @@ function TapeShell({
   testId,
   title,
   className = "",
+  big = false,
 }: {
   label?: string;
   labelClass?: string;
@@ -52,6 +53,7 @@ function TapeShell({
   testId: string;
   title: string;
   className?: string;
+  big?: boolean;
 }) {
   const stripRef = useRef<HTMLDivElement | null>(null);
   const boxRef = useRef<HTMLDivElement | null>(null);
@@ -99,12 +101,12 @@ function TapeShell({
       title={title}
     >
       {label && (
-        <div className={`relative z-10 shrink-0 flex items-center px-2.5 text-[10px] font-extrabold tracking-widest border-r border-cyan-400/30 bg-[#03080f] ${labelClass ?? "text-cyan-300"}`}>
+        <div className={`relative z-10 shrink-0 flex items-center font-extrabold tracking-widest ${big ? "px-3.5 text-[15px] leading-tight text-center w-[92px]" : "px-2.5 text-[10px]"} border-r border-cyan-400/30 bg-[#03080f] ${labelClass ?? "text-cyan-300"}`}>
           {label}
         </div>
       )}
       <div ref={boxRef} className="relative flex-1 overflow-hidden">
-        <div className="pb-tape-track flex w-max py-1.5" style={{ animationDuration: `${duration}s` }}>
+        <div className={`pb-tape-track flex w-max ${big ? "py-3" : "py-1.5"}`} style={{ animationDuration: `${duration}s` }}>
           {strip(false)}
           {strip(true)}
         </div>
@@ -180,14 +182,15 @@ export function PortfolioTickerTape() {
       title={lang === "fr" ? "Titres de votre portefeuille : variation depuis la clôture d'hier. Privé à ce navigateur." : "Your portfolio holdings: change since yesterday's close. Private to this browser."}
       label={lang === "fr" ? "PIERRE & FLORA" : "PIERRE & FLORA"}
       labelClass="text-amber-300"
-      className="mt-2.5"
+      className="mt-3"
+      big
     >
       {(c) =>
         tickers.map((t, i) => {
           const q = (quotes[i]?.data ?? {}) as LiveQ;
           const price = typeof q.price === "number" ? q.price : null;
           const pct = typeof q.changesPercentage === "number" ? q.changesPercentage : null;
-          return <TapeItem key={`${c}-${t}`} tag={tagOf(byTicker.get(t)!)} name={t} price={price} pct={pct} decimals={2} />;
+          return <TapeItem key={`${c}-${t}`} tag={tagOf(byTicker.get(t)!)} name={t} price={price} pct={pct} decimals={2} big />;
         })
       }
     </TapeShell>
