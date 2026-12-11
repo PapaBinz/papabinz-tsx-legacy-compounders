@@ -235,7 +235,7 @@ interface LiveQ {
   exDividendDate?: string | null;
 }
 
-function useOwnedHoldings(): PersonalPortfolioItem[] {
+export function useOwnedHoldings(): PersonalPortfolioItem[] {
   const [items, setItems] = useState<PersonalPortfolioItem[]>(() => loadPersonalPortfolio());
   useEffect(() => {
     const h = () => setItems(loadPersonalPortfolio());

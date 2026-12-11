@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { useEffect } from "react";
 import { DailyInvestorQuote } from "@/components/DailyInvestorQuote";
-import { WorldTickerTape } from "@/components/WorldTickerTape";
+import { WorldTickerTape, PortfolioTickerTape } from "@/components/WorldTickerTape";
 import { TsxMarketStatus, MarketPulse, IncomeSidePanel } from "@/components/ThermoSidePanels";
 
 interface IndexQuote {
@@ -229,6 +229,7 @@ export function MarketThermometer({ aiSlot }: { aiSlot?: React.ReactNode } = {})
             Based on each index's change since yesterday's close. Updates every minute. For information only.
           </p>
           <WorldTickerTape />
+          <PortfolioTickerTape />
           </div>
 
           <div className="hidden lg:flex flex-col gap-3 w-full max-w-[240px]" data-testid="thermo-right-extras">
