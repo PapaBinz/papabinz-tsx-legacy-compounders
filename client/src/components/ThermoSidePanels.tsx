@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { DividendTelemetry } from "@/components/DividendTelemetry";
-import { Activity, Clock, CalendarDays, Target, Pencil, Check, Wallet } from "lucide-react";
+import { Activity, Clock, CalendarDays, Target, Pencil, Check, Wallet, ChevronRight } from "lucide-react";
 import { loadPersonalPortfolio, type PersonalPortfolioItem } from "@/components/PersonalPortfolioPanel";
 
 /* ------------------------------------------------------------------ */
@@ -428,7 +428,20 @@ export function IncomeSidePanel() {
       </div>
 
       {/* Portfolio value behind the monthly income, split by owner when notes name Pierre or Flora */}
-      <div className="rounded-xl border border-violet-500/30 bg-violet-500/5 px-3 py-2" data-testid="portfolio-value-box">
+      <div
+        role="button"
+        tabIndex={0}
+        aria-label="Open my portfolio"
+        onClick={() => window.dispatchEvent(new Event("papabinz-open-portfolio"))}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            window.dispatchEvent(new Event("papabinz-open-portfolio"));
+          }
+        }}
+        className="cursor-pointer rounded-xl border border-violet-500/30 bg-violet-500/5 px-3 py-2 transition hover:border-violet-400 hover:bg-violet-500/10 active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
+        data-testid="portfolio-value-box"
+      >
         <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-violet-400">
           <Wallet className="w-3.5 h-3.5" /> Portfolio Value
         </div>
@@ -470,6 +483,9 @@ export function IncomeSidePanel() {
           );
         })()}
         <div className="mt-1 text-[10px] text-muted-foreground">Amounts you entered for owned holdings. Private to this browser.</div>
+        <div className="mt-1.5 flex items-center justify-end gap-0.5 text-[11px] font-bold text-violet-400" data-testid="link-open-portfolio">
+          Open my portfolio <ChevronRight className="w-3.5 h-3.5" />
+        </div>
       </div>
 
       {monthly > 0 && <DividendTelemetry monthly={monthly} move={moveKnown > 0 ? move : null} movePct={moveKnown > 0 ? (move / (moveKnown - move)) * 100 : null} />}

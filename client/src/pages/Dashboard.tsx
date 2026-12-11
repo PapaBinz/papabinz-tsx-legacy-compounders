@@ -213,6 +213,16 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
     }, 300);
   };
 
+  // The Portfolio Value box in the side panel opens the portfolio page.
+  useEffect(() => {
+    const open = () => {
+      setQuickPanel("personal-portfolio");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+    window.addEventListener("papabinz-open-portfolio", open);
+    return () => window.removeEventListener("papabinz-open-portfolio", open);
+  }, []);
+
   const handleToggleQuickPanel = (panel: Exclude<QuickPanelType, "none">) => {
     const opening = quickPanel !== panel;
     setQuickPanel(opening ? panel : "none");
