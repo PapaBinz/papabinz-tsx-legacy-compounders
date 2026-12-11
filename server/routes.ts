@@ -1,3 +1,7 @@
+import frBaseDict from "../client/src/i18n/fr.json";
+import fs from "fs";
+import os from "os";
+import path from "path";
 import { sanitizeWording } from "@shared/wording";
 import type { Express } from "express";
 import type { Server } from "node:http";
@@ -557,6 +561,124 @@ export async function registerRoutes(
       console.error("Error deleting /api/plans/:id:", err);
       res.status(500).json({ message: "Failed to delete plan" });
     }
+  });
+
+  // ---------- French mode: English -> Quebec French translation (Groq, cached) ----------
+  const FR_GLOSSARY = [
+    "Translate English user-interface text of a Canadian investing app into natural, professional Quebec French (fr-CA).",
+    "Rules:",
+    "- Keep placeholders like {0} {1} exactly as they are, in a sensible position.",
+    "- Keep tickers (e.g. HHIC, ENB, TSX:PG, XIU), numbers, symbols, URLs and the brand name PapaBinZ unchanged.",
+    "- Keep company, fund and index names unchanged (e.g. Johnson & Johnson, Royal Bank of Canada, S&P/TSX Composite, NASDAQ Composite).",
+    "- Glossary: TFSA=CELI, RRSP=REER, FHSA=CELIAPP, RRIF=FERR, RESP=REEE, ETF=FNB, ETFs=FNB, MER=RFG, dividend=dividende, yield=rendement, dividend yield=rendement du dividende, payout ratio=ratio de distribution, Basket=Panier, Watchlist=Liste de surveillance, stock=action, stocks=actions, share/shares=action(s), market cap=capitalisation boursière, ex-dividend date=date ex-dividende, covered call=options d'achat couvertes, return of capital=remboursement de capital, compounding=intérêts composés, backtest=test historique, Strong Value=Valeur forte, Fair Value=Juste valeur, Hold / Watch=Conserver / Surveiller, Very Weak=Très faible, Weak=Faible, Neutral=Neutre, Strong=Fort, Very Strong=Très fort, Quote of the Day=Citation du jour, Close (button)=Fermer.",
+    "- Keep the same capitalization style (ALL CAPS stays ALL CAPS, Title Case may become normal French sentence case).",
+    "- Keep it short; UI labels must stay about the same length. Never add explanations.",
+    "- Never write the words Warren, Buffett or Strong Buy (or Achat fort).",
+    'Return JSON only: {"t": ["translation 1", "translation 2", ...]} with exactly one translation per input, same order.',
+  ].join("\n");
+  const frCache = new Map<string, string>(Object.entries(frBaseDict as Record<string, string>));
+  const frCacheFile = path.join(os.tmpdir(), "papabinz-fr-cache.json");
+  try {
+    const saved = JSON.parse(fs.readFileSync(frCacheFile, "utf-8"));
+    for (const [k, v] of Object.entries(saved)) if (typeof v === "string") frCache.set(k, v);
+  } catch { /* first run */ }
+  let frSaveTimer: NodeJS.Timeout | null = null;
+  const saveFrCache = () => {
+    if (frSaveTimer) return;
+    frSaveTimer = setTimeout(() => {
+      frSaveTimer = null;
+      try { fs.writeFileSync(frCacheFile, JSON.stringify(Object.fromEntries(frCache))); } catch { /* ignore */ }
+    }, 3000);
+  };
+  const frInflight = new Map<string, Promise<void>>();
+
+  async function groqTranslateBatch(texts: string[]): Promise<string[] | null> {
+    const base = process.env.CUSTOM_CRED_API_GROQ_COM_URL?.trim();
+    const key = process.env.CUSTOM_CRED_API_GROQ_COM_PROXY_AUTH_KEY?.trim();
+    if (!base || !key) return null;
+    const endpoint = `${base.replace(/\/$/, "")}/openai/v1/chat/completions`;
+    for (const model of ["llama-3.3-70b-versatile", "openai/gpt-oss-120b"]) {
+      try {
+        const payload: Record<string, any> = {
+          model,
+          temperature: 0,
+          max_tokens: 4000,
+          response_format: { type: "json_object" },
+          messages: [
+            { role: "system", content: FR_GLOSSARY },
+            { role: "user", content: JSON.stringify({ texts }) },
+          ],
+        };
+        if (model.startsWith("openai/")) payload.reasoning_effort = "low";
+        const r = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-api-key": key },
+          body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(45000),
+        });
+        if (!r.ok) { console.warn(`[translate] ${model} HTTP ${r.status}`); continue; }
+        const j: any = await r.json();
+        const out = JSON.parse(j?.choices?.[0]?.message?.content || "{}")?.t;
+        if (Array.isArray(out) && out.length === texts.length) return out.map((x: any) => String(x ?? ""));
+        console.warn(`[translate] ${model} returned ${Array.isArray(out) ? out.length : "no"} items for ${texts.length}`);
+      } catch (e: any) {
+        console.warn(`[translate] ${model} failed:`, e?.message || e);
+      }
+    }
+    return null;
+  }
+
+  const frRate = new Map<string, { at: number; n: number }>();
+  app.post("/api/translate", async (req, res) => {
+    try {
+      const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "?").split(",")[0].trim();
+      const r0 = frRate.get(ip);
+      const nowMs = Date.now();
+      if (!r0 || nowMs - r0.at > 60_000) frRate.set(ip, { at: nowMs, n: 1 });
+      else if (++r0.n > 40) return res.status(429).json({ ok: false, message: "Too many requests" });
+      const raw: unknown[] = Array.isArray(req.body?.texts) ? req.body.texts : [];
+      const texts = Array.from(
+        new Set(raw.filter((t): t is string => typeof t === "string").map((t) => t.trim()).filter((t) => t.length > 1 && t.length <= 400))
+      ).slice(0, 60);
+      const result: Record<string, string> = {};
+      const missing: string[] = [];
+      for (const t of texts) {
+        const hit = frCache.get(t);
+        if (hit !== undefined) result[t] = hit;
+        else missing.push(t);
+      }
+      for (let i = 0; i < missing.length; i += 30) {
+        const batch = missing.slice(i, i + 30).filter((t) => !frInflight.has(t));
+        if (!batch.length) continue;
+        const job = (async () => {
+          const out = await groqTranslateBatch(batch);
+          if (out) {
+            batch.forEach((t, k) => {
+              const fr = sanitizeWording(out[k].trim());
+              if (fr) frCache.set(t, fr);
+            });
+            saveFrCache();
+          }
+        })();
+        batch.forEach((t) => frInflight.set(t, job));
+        await job;
+        batch.forEach((t) => frInflight.delete(t));
+      }
+      // Wait for other requests already translating the same text
+      await Promise.all(missing.map((t) => frInflight.get(t)).filter(Boolean));
+      for (const t of missing) {
+        const hit = frCache.get(t);
+        if (hit !== undefined) result[t] = hit;
+      }
+      res.json({ ok: true, t: result });
+    } catch (err: any) {
+      res.status(500).json({ ok: false, message: err?.message || String(err) });
+    }
+  });
+
+  // Full dictionary snapshot (used once to bake the French dictionary into the app)
+  app.get("/api/translate/dump", (_req, res) => {
+    res.json(Object.fromEntries(frCache));
   });
 
   // PapaBinZ AI Helper endpoint powered by Groq (with live TSX market context)

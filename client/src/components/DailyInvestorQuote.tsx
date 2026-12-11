@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Quote } from "lucide-react";
 import { sanitizeWording } from "@shared/wording";
+import { useAppLang, setAppLang } from "@/lib/i18n";
 
 interface InvestorQuote { moods: string; text: string; fr: string; author: string; who: string; whoFr: string }
 
@@ -34,7 +35,6 @@ const QUOTES: InvestorQuote[] = [
   { moods: "d", text: "To buy when others are despondently selling and to sell when others are avidly buying requires the greatest fortitude and pays the greatest reward.", fr: "Acheter quand les autres vendent dans le désespoir, et vendre quand les autres achètent avec avidité, demande le plus grand courage et procure la plus grande récompense.", author: "Sir John Templeton", who: "Founder of the Templeton Funds", whoFr: "Fondateur des fonds Templeton" },
 ];
 
-const LANG_KEY = "papabinz_quote_lang_v1"; // "auto" | "en" | "fr", private to this browser
 const LOCK_KEY = "papabinz_daily_quote_v2"; // { day, group, idx }: the quote stays the same all day
 
 export type QuoteMood = "very-strong" | "strong" | "neutral" | "weak" | "very-weak";
@@ -119,22 +119,11 @@ export function DailyInvestorQuote({ mood, ready }: { mood: QuoteMood; ready: bo
     try { localStorage.setItem(LOCK_KEY, JSON.stringify(next)); } catch { /* private mode */ }
   }, [day, ready, mood, lock]);
 
-  const [pref, setPref] = useState<"auto" | "en" | "fr">(() => {
-    try {
-      const v = localStorage.getItem(LANG_KEY);
-      return v === "en" || v === "fr" ? v : "auto";
-    } catch {
-      return "auto";
-    }
-  });
+  // The FR / EN button switches the whole app (see lib/i18n). The quote itself uses hand-written French.
+  const appLang = useAppLang();
   const pageFr = usePageFrench();
-  const fr = pref === "fr" || (pref === "auto" && pageFr);
-
-  const toggleLang = () => {
-    const next = fr ? "en" : "fr";
-    setPref(next);
-    try { localStorage.setItem(LANG_KEY, next); } catch { /* private mode */ }
-  };
+  const fr = appLang === "fr" || pageFr;
+  const toggleLang = () => setAppLang(fr ? "en" : "fr");
 
   const active = lock && lock.day === day ? lock : null;
   const group: Group = active?.group ?? groupOf(mood);
@@ -160,8 +149,8 @@ export function DailyInvestorQuote({ mood, ready }: { mood: QuoteMood; ready: bo
         <button
           type="button"
           onClick={toggleLang}
-          aria-label={fr ? "Show quote in English" : "Afficher la citation en français"}
-          title={fr ? "Show in English" : "Afficher en français"}
+          aria-label={fr ? "Show the whole app in English" : "Afficher toute l'application en français"}
+          title={fr ? "Show the whole app in English" : "Afficher toute l'application en français"}
           data-testid="btn-quote-lang"
           className="h-7 px-2.5 rounded-full bg-amber-500 hover:bg-amber-400 text-black text-[11px] font-extrabold"
         >
