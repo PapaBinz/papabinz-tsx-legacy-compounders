@@ -278,6 +278,17 @@ export function IncomeSidePanel() {
   });
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(String(goal));
+  // Pick up a goal changed on the other phone (household sync)
+  useEffect(() => {
+    const h = () => {
+      try {
+        const v = Number(localStorage.getItem(GOAL_KEY));
+        if (v > 0) setGoal(v);
+      } catch { /* ignore */ }
+    };
+    window.addEventListener("papabinz-household-synced", h);
+    return () => window.removeEventListener("papabinz-household-synced", h);
+  }, []);
   const saveGoal = () => {
     const v = Math.round(Number(draft.replace(/[^0-9.]/g, "")));
     if (v > 0) {

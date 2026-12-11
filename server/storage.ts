@@ -144,3 +144,46 @@ export class DatabaseStorage implements IStorage {
 }
 
 export const storage = new DatabaseStorage();
+
+// ===== Household sync: stores ONLY encrypted blobs. The key never leaves the users' phones. =====
+sqlite.exec(`
+  CREATE TABLE IF NOT EXISTS household_sync (
+    room_id TEXT PRIMARY KEY,
+    blob TEXT NOT NULL,
+    version INTEGER NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+`);
+
+export function getHouseholdBlob(roomId: string): { blob: string; version: number; updatedAt: string } | null {
+  const row = sqlite
+    .prepare("SELECT blob, version, updated_at AS updatedAt FROM household_sync WHERE room_id = ?")
+    .get(roomId) as { blob: string; version: number; updatedAt: string } | undefined;
+  return row ?? null;
+}
+
+/** Saves only if baseVersion matches the stored version (0 = new). Returns the new version or the conflict row. */
+export function putHouseholdBlob(
+  roomId: string,
+  blob: string,
+  baseVersion: number,
+): { ok: true; version: number } | { ok: false; current: { blob: string; version: number; updatedAt: string } } {
+  const tx = sqlite.transaction(() => {
+    const cur = getHouseholdBlob(roomId);
+    const curVersion = cur?.version ?? 0;
+    if (cur && curVersion !== baseVersion) return { ok: false as const, current: cur };
+    const version = curVersion + 1;
+    sqlite
+      .prepare(
+        "INSERT INTO household_sync (room_id, blob, version, updated_at) VALUES (?, ?, ?, ?) " +
+          "ON CONFLICT(room_id) DO UPDATE SET blob = excluded.blob, version = excluded.version, updated_at = excluded.updated_at",
+      )
+      .run(roomId, blob, version, new Date().toISOString());
+    return { ok: true as const, version };
+  });
+  return tx();
+}
+
+export function deleteHouseholdBlob(roomId: string): void {
+  sqlite.prepare("DELETE FROM household_sync WHERE room_id = ?").run(roomId);
+}

@@ -36,6 +36,8 @@ import { PortfolioAllocationChart } from "@/components/PortfolioAllocationChart"
 import { computePortfolioAnalytics, fetchPortfolioPrices } from "@/lib/portfolioAnalytics";
 import { ScreenshotImportDialog } from "@/components/ScreenshotImportDialog";
 import { Camera } from "lucide-react";
+import { HouseholdSyncButton } from "@/components/HouseholdSyncButton";
+import { SYNC_EVENT } from "@/lib/householdSync";
 
 export type PortfolioItemStatus = "future" | "owned";
 
@@ -119,6 +121,12 @@ export function PersonalPortfolioPanel({
   const { toast } = useToast();
   const [items, setItems] = useState<PersonalPortfolioItem[]>(() => loadPersonalPortfolio());
   const [filter, setFilter] = useState<"all" | "future" | "owned">("all");
+  // Reload when the other phone's changes arrive through household sync
+  useEffect(() => {
+    const h = () => setItems(loadPersonalPortfolio());
+    window.addEventListener(SYNC_EVENT, h);
+    return () => window.removeEventListener(SYNC_EVENT, h);
+  }, []);
 
   // Add ticker form state
   const [tickerQuery, setTickerQuery] = useState("");
@@ -759,6 +767,7 @@ export function PersonalPortfolioPanel({
             onChange={(e) => void handleImportBackup(e.target.files?.[0] ?? null)}
             data-testid="input-portfolio-import-file"
           />
+          <HouseholdSyncButton />
           <Button
             type="button"
             size="sm"

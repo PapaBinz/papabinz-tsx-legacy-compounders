@@ -11,6 +11,9 @@ import {
   recordVisitorHit,
   removeVisitorRecord,
   getVisitorStats,
+  getHouseholdBlob,
+  putHouseholdBlob,
+  deleteHouseholdBlob,
 } from "./storage";
 import { insertSavedPlanSchema } from "@shared/schema";
 import {
@@ -191,6 +194,46 @@ export async function registerRoutes(
   });
   app.delete("/api/transfer/:id", (req, res) => {
     transferStore.delete(String(req.params.id || "").toUpperCase());
+    res.json({ ok: true });
+  });
+
+  // Household sync between two phones. The server stores only ciphertext under a hashed room id.
+  const syncHits = new Map<string, { n: number; t: number }>();
+  const syncLimited = (ip: string) => {
+    const now = Date.now();
+    const h = syncHits.get(ip);
+    if (!h || now - h.t > 60_000) {
+      syncHits.set(ip, { n: 1, t: now });
+      return false;
+    }
+    h.n += 1;
+    return h.n > 120;
+  };
+  const validRoom = (r: string) => /^[a-f0-9]{40}$/.test(r);
+  app.get("/api/household/:room", (req, res) => {
+    if (syncLimited(String(req.ip))) return res.status(429).json({ message: "Too many requests" });
+    const room = String(req.params.room || "");
+    if (!validRoom(room)) return res.status(400).json({ message: "Invalid household" });
+    res.setHeader("Cache-Control", "no-store");
+    const row = getHouseholdBlob(room);
+    if (!row) return res.status(404).json({ message: "Not found" });
+    res.json(row);
+  });
+  app.put("/api/household/:room", (req, res) => {
+    if (syncLimited(String(req.ip))) return res.status(429).json({ message: "Too many requests" });
+    const room = String(req.params.room || "");
+    const blob = typeof req.body?.blob === "string" ? req.body.blob : "";
+    const baseVersion = Number(req.body?.baseVersion ?? 0);
+    if (!validRoom(room) || !blob || blob.length > 400000 || !/^[A-Za-z0-9_\-.]+$/.test(blob) || !Number.isInteger(baseVersion) || baseVersion < 0) {
+      return res.status(400).json({ message: "Invalid household data" });
+    }
+    const r = putHouseholdBlob(room, blob, baseVersion);
+    if (!r.ok) return res.status(409).json(r.current);
+    res.json({ version: r.version });
+  });
+  app.delete("/api/household/:room", (req, res) => {
+    const room = String(req.params.room || "");
+    if (validRoom(room)) deleteHouseholdBlob(room);
     res.json({ ok: true });
   });
 
