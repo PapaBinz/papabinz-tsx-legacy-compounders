@@ -24,7 +24,7 @@ import {
   getCanadianLiveQuote,
   getAnyLiveQuote,
   getAllListingsForTicker,
-  getPersonalPortfolioAnalytics,
+  getPortfolioPriceHistory,
 } from "./financeService";
 
 const backtestRequestSchema = z.object({
@@ -450,18 +450,15 @@ export async function registerRoutes(
     }
   });
 
-  // Live Personal Portfolio analytics: weighted live value, daily gain/loss, breadth, and 5Y/1D history
-  app.post("/api/portfolio-analytics", async (req, res) => {
+  // Public price history for the Personal Portfolio. Takes ticker symbols only (no amounts):
+  // the visitor's browser does all the math with their private dollar amounts.
+  app.post("/api/portfolio-prices", async (req, res) => {
     try {
-      const rawHoldings = Array.isArray(req.body?.holdings) ? req.body.holdings : [];
-      const data = await getPersonalPortfolioAnalytics(rawHoldings);
-      res.json(data);
+      const symbols = Array.isArray(req.body?.symbols) ? req.body.symbols : [];
+      res.json(await getPortfolioPriceHistory(symbols));
     } catch (err: any) {
-      console.error("Error fetching /api/portfolio-analytics:", err);
-      res.status(500).json({
-        message: "Failed to compute personal portfolio analytics",
-        detail: err?.message || String(err),
-      });
+      console.error("Error fetching /api/portfolio-prices:", err);
+      res.status(500).json({ message: "Failed to fetch portfolio prices", detail: err?.message || String(err) });
     }
   });
 

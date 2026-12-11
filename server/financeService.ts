@@ -1840,6 +1840,33 @@ async function fetchSingleTickerHistory(rawSymbol: string): Promise<TickerHistor
   return entry;
 }
 
+/**
+ * Public price data only: quote + 5Y daily closes + today's 5-minute closes for each symbol.
+ * The browser combines these with the visitor's private dollar amounts, so amounts never reach the server.
+ */
+export async function getPortfolioPriceHistory(rawSymbols: unknown[]): Promise<{
+  prices: Record<string, { quote: PortfolioTickerLiveQuote; daily: [string, number][]; intraday: [string, number][] }>;
+  fetchedAt: string;
+}> {
+  const symbols = Array.from(
+    new Set(
+      rawSymbols
+        .filter((s): s is string => typeof s === "string" && /^[A-Za-z0-9.^\-]{1,15}$/.test(s.trim()))
+        .map((s) => s.trim().toUpperCase())
+    )
+  ).slice(0, 40);
+  const prices: Record<string, { quote: PortfolioTickerLiveQuote; daily: [string, number][]; intraday: [string, number][] }> = {};
+  for (let i = 0; i < symbols.length; i += 6) {
+    const batch = symbols.slice(i, i + 6);
+    const results = await Promise.all(batch.map((sym) => fetchSingleTickerHistory(sym)));
+    batch.forEach((sym, idx) => {
+      const r = results[idx];
+      prices[sym] = { quote: r.quote, daily: Array.from(r.dailyMap.entries()), intraday: Array.from(r.intradayMap.entries()) };
+    });
+  }
+  return { prices, fetchedAt: new Date().toISOString() };
+}
+
 export async function getPersonalPortfolioAnalytics(
   holdings: PortfolioHoldingInput[]
 ): Promise<PersonalPortfolioAnalyticsResponse> {

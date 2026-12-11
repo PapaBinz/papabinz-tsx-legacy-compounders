@@ -33,6 +33,7 @@ import {
   type PersonalPortfolioAnalyticsData,
 } from "@/components/PersonalPortfolioChartBanner";
 import { PortfolioAllocationChart } from "@/components/PortfolioAllocationChart";
+import { computePortfolioAnalytics, fetchPortfolioPrices } from "@/lib/portfolioAnalytics";
 import { ScreenshotImportDialog } from "@/components/ScreenshotImportDialog";
 import { Camera } from "lucide-react";
 
@@ -279,19 +280,13 @@ export function PersonalPortfolioPanel({
       list: PersonalPortfolioItem[]
     ): Promise<PersonalPortfolioAnalyticsData | null> => {
       if (list.length === 0) return null;
-      const res = await fetch(`${API_BASE}/api/portfolio-analytics`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          holdings: list.map((it) => ({
-            symbol: it.symbol,
-            amountCad: it.amountCad,
-            status: it.status,
-          })),
-        }),
-      });
-      if (!res.ok) return null;
-      return (await res.json()) as PersonalPortfolioAnalyticsData;
+      // Only ticker symbols go to the server (public prices). Dollar amounts stay on this device.
+      const prices = await fetchPortfolioPrices(list.map((it) => it.symbol));
+      if (!prices) return null;
+      return computePortfolioAnalytics(
+        list.map((it) => ({ symbol: it.symbol, amountCad: it.amountCad, status: it.status })),
+        prices
+      );
     };
 
     const timer = window.setTimeout(async () => {
