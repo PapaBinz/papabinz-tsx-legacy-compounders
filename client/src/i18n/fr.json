@@ -1183,5 +1183,6 @@
 "Wealthsimple report imported": "Rapport Wealthsimple importé",
 "No holdings found in this file.": "Aucun placement trouvé dans ce fichier.",
 "This file does not look like a Wealthsimple holdings report. In Wealthsimple: Profile > Documents > Generate document > Holdings report (CSV).": "Ce fichier ne ressemble pas à un rapport des placements Wealthsimple. Dans Wealthsimple : Profil > Documents > Générer un document > Rapport des placements (CSV).",
-"Choose Pierre, Flora or Other for each account above.": "Choisissez Pierre, Flora ou Autre pour chaque compte ci-dessus."
+"Choose Pierre, Flora or Other for each account above.": "Choisissez Pierre, Flora ou Autre pour chaque compte ci-dessus.",
+"Whose account is this? Tap a name:": "À qui est ce compte ? Touchez un nom :"
 }

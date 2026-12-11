@@ -136,18 +136,23 @@ export function WealthsimpleCsvDialog({ open, onOpenChange, onConfirm, countMiss
     }
   };
 
-  const ownerBtn = (accKey: string, val: Owner, label: string, color: string) => (
-    <button
-      type="button"
-      onClick={() => setOwners((o) => ({ ...o, [accKey]: val }))}
-      className={`px-2.5 py-1 rounded-md text-xs font-bold border transition ${
-        owners[accKey] === val ? `${color} text-white border-transparent` : "border-border text-muted-foreground hover:bg-muted"
-      }`}
-      data-testid={`btn-owner-${label.toLowerCase()}`}
-    >
-      {label}
-    </button>
-  );
+  const ownerBtn = (accKey: string, val: Owner, label: string, color: string) => {
+    const selected = owners[accKey] === val;
+    return (
+      <button
+        type="button"
+        onClick={() => setOwners((o) => ({ ...o, [accKey]: val }))}
+        className={`flex-1 h-10 rounded-lg text-sm font-extrabold text-white transition ${color} ${
+          selected ? "ring-2 ring-offset-2 ring-offset-background ring-white scale-[1.03]" : owners[accKey] === undefined ? "" : "opacity-40"
+        }`}
+        data-testid={`btn-owner-${label.toLowerCase()}`}
+        aria-pressed={selected}
+      >
+        {selected ? "✓ " : ""}
+        {label}
+      </button>
+    );
+  };
 
   return (
     <Dialog
@@ -205,14 +210,13 @@ export function WealthsimpleCsvDialog({ open, onOpenChange, onConfirm, countMiss
             {report.asOf && <div className="text-xs text-muted-foreground">Report date: {report.asOf}</div>}
             <p className="text-xs text-muted-foreground">Tell the app whose account each one is, so the Pierre and Flora totals stay right.</p>
             {report.accounts.map((a) => (
-              <div key={a.key} className="rounded-xl border p-2.5 space-y-2" data-testid="ws-account">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="text-sm font-bold">{a.label}</div>
-                  <div className="flex gap-1">
-                    {ownerBtn(a.key, "Pierre", "Pierre", "bg-sky-600")}
-                    {ownerBtn(a.key, "Flora", "Flora", "bg-rose-600")}
-                    {ownerBtn(a.key, "", "Other", "bg-slate-600")}
-                  </div>
+              <div key={a.key} className={`rounded-xl border-2 p-2.5 space-y-2 ${owners[a.key] === undefined ? "border-amber-500/70" : "border-border"}`} data-testid="ws-account">
+                <div className="text-sm font-bold">{a.label}</div>
+                <div className="text-xs font-bold text-amber-500">Whose account is this? Tap a name:</div>
+                <div className="flex gap-2">
+                  {ownerBtn(a.key, "Pierre", "Pierre", "bg-sky-600 hover:bg-sky-700")}
+                  {ownerBtn(a.key, "Flora", "Flora", "bg-rose-600 hover:bg-rose-700")}
+                  {ownerBtn(a.key, "", "Other", "bg-slate-600 hover:bg-slate-700")}
                 </div>
                 <div className="space-y-1">
                   {a.holdings.map((h) => {

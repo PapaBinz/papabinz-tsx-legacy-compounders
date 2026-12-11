@@ -123,6 +123,8 @@ export function parseWealthsimpleHoldings(text: string): WsReport {
     const symbol = get(r, "symbol").toUpperCase();
     const qty = num(get(r, "quantity"));
     if (!symbol || !isFinite(qty) || qty <= 0) continue;
+    // Skip cash lines (Wealthsimple lists cash as symbol CAD/USD or security type CASH)
+    if (/^(CAD|USD)$/.test(symbol) || /cash|especes|liquidit/i.test(norm(get(r, "securityType")))) continue;
     let mv = num(get(r, "marketValue"));
     if (!isFinite(mv)) {
       const p = num(get(r, "marketPrice"));
@@ -131,7 +133,7 @@ export function parseWealthsimpleHoldings(text: string): WsReport {
     if (!isFinite(mv) || mv <= 0) continue;
     const currency = (get(r, "marketValueCurrency") || get(r, "marketPriceCurrency") || get(r, "currency") || "CAD").toUpperCase();
     const number = get(r, "accountNumber");
-    const last4 = number.replace(/\s/g, "").slice(-4);
+    const last4 = (number.replace(/\D/g, "") || number.replace(/\s/g, "")).slice(-4);
     const accName = get(r, "accountName") || get(r, "accountType") || "Account";
     const key = `${accName}|${number || get(r, "accountType")}`;
     if (!accounts.has(key)) {
