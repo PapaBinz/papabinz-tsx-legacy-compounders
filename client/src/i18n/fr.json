@@ -1182,5 +1182,6 @@
 "Account numbers are not saved, only the last 4 digits to remember the owner. If Sync 2 Phones is on, the updated portfolio goes to the other phone.": "Les numéros de compte ne sont pas enregistrés, seulement les 4 derniers chiffres pour se souvenir du propriétaire. Si la Synchro 2 téléphones est active, le portefeuille mis à jour va aussi sur l'autre téléphone.",
 "Wealthsimple report imported": "Rapport Wealthsimple importé",
 "No holdings found in this file.": "Aucun placement trouvé dans ce fichier.",
-"This file does not look like a Wealthsimple holdings report. In Wealthsimple: Profile > Documents > Generate document > Holdings report (CSV).": "Ce fichier ne ressemble pas à un rapport des placements Wealthsimple. Dans Wealthsimple : Profil > Documents > Générer un document > Rapport des placements (CSV)."
+"This file does not look like a Wealthsimple holdings report. In Wealthsimple: Profile > Documents > Generate document > Holdings report (CSV).": "Ce fichier ne ressemble pas à un rapport des placements Wealthsimple. Dans Wealthsimple : Profil > Documents > Générer un document > Rapport des placements (CSV).",
+"Choose Pierre, Flora or Other for each account above.": "Choisissez Pierre, Flora ou Autre pour chaque compte ci-dessus."
 }

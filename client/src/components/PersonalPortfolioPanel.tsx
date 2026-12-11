@@ -438,14 +438,19 @@ export function PersonalPortfolioPanel({
       return !g.rows.some((r) => r.ticker.toUpperCase() === it.shortTicker.toUpperCase());
     });
   };
-  const handleCsvImport = async (groups: CsvImportGroup[], removeMissing: boolean) => {
+  const handleCsvImport = async (groups: CsvImportGroup[], removeMissing: boolean, clearOther: boolean) => {
     let next = [...items];
     let added = 0;
     let updated = 0;
     let removed = 0;
+    if (clearOther) {
+      const before = next.length;
+      next = next.filter((it) => !(it.status === "owned" && ownerOf(it) === ""));
+      removed += before - next.length;
+    }
     if (removeMissing) {
       const gone = new Set(missingFor(next, groups).map((it) => it.id));
-      removed = gone.size;
+      removed += gone.size;
       next = next.filter((it) => !gone.has(it.id));
     }
     for (const g of groups) {
@@ -868,6 +873,7 @@ export function PersonalPortfolioPanel({
             onOpenChange={setCsvOpen}
             onConfirm={handleCsvImport}
             countMissing={(groups) => missingFor(items, groups).length}
+            otherTickers={items.filter((it) => it.status === "owned" && ownerOf(it) === "").map((it) => it.shortTicker)}
           />
           <Button
             type="button"

@@ -14,27 +14,36 @@ export interface CsvImportGroup {
 interface Props {
   open: boolean;
   onOpenChange: (v: boolean) => void;
-  onConfirm: (groups: CsvImportGroup[], removeMissing: boolean) => Promise<{ added: number; updated: number; removed: number }>;
+  onConfirm: (
+    groups: CsvImportGroup[],
+    removeMissing: boolean,
+    clearOther: boolean,
+  ) => Promise<{ added: number; updated: number; removed: number }>;
   countMissing: (groups: CsvImportGroup[]) => number;
+  otherTickers: string[]; // owned holdings currently without an owner ("Other")
 }
 
 const OWNER_KEY = "papabinz_ws_account_owner_v1";
-function loadOwners(): Record<string, Owner> {
+function loadOwners(): Record<string, string> {
   try {
     return JSON.parse(localStorage.getItem(OWNER_KEY) || "{}") || {};
   } catch {
     return {};
   }
 }
+// Stored as "Pierre" | "Flora" | "Other"; anything else means "not chosen yet"
+const fromMemo = (v: string | undefined): Owner | undefined =>
+  v === "Pierre" || v === "Flora" ? v : v === "Other" ? "" : undefined;
 const ownerMemoKey = (label: string) => label; // label holds account name and last 4 digits only
 
 const fmt = (v: number) =>
   v.toLocaleString("en-CA", { style: "currency", currency: "CAD", minimumFractionDigits: 0, maximumFractionDigits: 0 });
 
-export function WealthsimpleCsvDialog({ open, onOpenChange, onConfirm, countMissing }: Props) {
+export function WealthsimpleCsvDialog({ open, onOpenChange, onConfirm, countMissing, otherTickers }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [report, setReport] = useState<WsReport | null>(null);
-  const [owners, setOwners] = useState<Record<string, Owner>>({});
+  const [owners, setOwners] = useState<Record<string, Owner | undefined>>({});
+  const [clearOther, setClearOther] = useState(true);
   const [skip, setSkip] = useState<Record<string, boolean>>({});
   const [fx, setFx] = useState<number | null>(null);
   const [error, setError] = useState("");
@@ -59,8 +68,8 @@ export function WealthsimpleCsvDialog({ open, onOpenChange, onConfirm, countMiss
       const text = await f.text();
       const rep = parseWealthsimpleHoldings(text);
       const memo = loadOwners();
-      const o: Record<string, Owner> = {};
-      for (const a of rep.accounts) o[a.key] = memo[ownerMemoKey(a.label)] ?? "";
+      const o: Record<string, Owner | undefined> = {};
+      for (const a of rep.accounts) o[a.key] = fromMemo(memo[ownerMemoKey(a.label)]);
       setOwners(o);
       setSkip({});
       setReport(rep);
@@ -104,17 +113,23 @@ export function WealthsimpleCsvDialog({ open, onOpenChange, onConfirm, countMiss
   const groups = report ? buildGroups() : [];
   const total = groups.reduce((s, g) => s + g.rows.reduce((t, r) => t + r.amountCad, 0), 0);
   const missing = report ? countMissing(groups) : 0;
+  const allChosen = !!report && report.accounts.every((a) => owners[a.key] !== undefined);
+  const importsOther = !!report && report.accounts.some((a) => owners[a.key] === "");
+  const showClearOther = allChosen && !importsOther && otherTickers.length > 0;
 
   const save = async () => {
     if (!report) return;
     setBusy(true);
     try {
       const memo = loadOwners();
-      for (const a of report.accounts) memo[ownerMemoKey(a.label)] = owners[a.key] ?? "";
+      for (const a of report.accounts) {
+        const o = owners[a.key];
+        if (o !== undefined) memo[ownerMemoKey(a.label)] = o === "" ? "Other" : o;
+      }
       try {
         localStorage.setItem(OWNER_KEY, JSON.stringify(memo));
       } catch { /* ignore */ }
-      setDone(await onConfirm(groups, removeMissing));
+      setDone(await onConfirm(groups, removeMissing, showClearOther && clearOther));
       setReport(null);
     } finally {
       setBusy(false);
@@ -126,7 +141,7 @@ export function WealthsimpleCsvDialog({ open, onOpenChange, onConfirm, countMiss
       type="button"
       onClick={() => setOwners((o) => ({ ...o, [accKey]: val }))}
       className={`px-2.5 py-1 rounded-md text-xs font-bold border transition ${
-        (owners[accKey] ?? "") === val ? `${color} text-white border-transparent` : "border-border text-muted-foreground hover:bg-muted"
+        owners[accKey] === val ? `${color} text-white border-transparent` : "border-border text-muted-foreground hover:bg-muted"
       }`}
       data-testid={`btn-owner-${label.toLowerCase()}`}
     >
@@ -228,6 +243,26 @@ export function WealthsimpleCsvDialog({ open, onOpenChange, onConfirm, countMiss
               <span>Total to import</span>
               <span className="num" data-testid="text-ws-total">{fmt(total)}</span>
             </div>
+            {!allChosen && (
+              <p className="text-xs font-bold text-amber-500" data-testid="text-ws-choose-owner">
+                Choose Pierre, Flora or Other for each account above.
+              </p>
+            )}
+            {showClearOther && (
+              <label className="flex items-start gap-2 rounded-md border border-violet-500/40 bg-violet-500/5 px-3 py-2 text-xs cursor-pointer">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 h-4 w-4 accent-violet-600"
+                  checked={clearOther}
+                  onChange={(e) => setClearOther(e.target.checked)}
+                  data-testid="checkbox-ws-clear-other"
+                />
+                <span>
+                  Replace the {otherTickers.length} holding{otherTickers.length === 1 ? "" : "s"} now listed under Other
+                  ({otherTickers.join(", ")}). Use this if they came from an earlier import.
+                </span>
+              </label>
+            )}
             {missing > 0 && (
               <label className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-xs cursor-pointer">
                 <input
@@ -247,7 +282,7 @@ export function WealthsimpleCsvDialog({ open, onOpenChange, onConfirm, countMiss
               <Button variant="outline" className="flex-1" onClick={reset} data-testid="btn-ws-cancel">
                 Cancel
               </Button>
-              <Button onClick={save} disabled={busy || total <= 0} className="flex-1 gap-2 bg-lime-600 hover:bg-lime-700 text-white font-bold" data-testid="btn-ws-save">
+              <Button onClick={save} disabled={busy || total <= 0 || !allChosen} className="flex-1 gap-2 bg-lime-600 hover:bg-lime-700 text-white font-bold" data-testid="btn-ws-save">
                 {busy && <Loader2 className="w-4 h-4 animate-spin" />} Update my portfolio
               </Button>
             </div>
