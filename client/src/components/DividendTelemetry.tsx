@@ -14,15 +14,17 @@ function torontoSecondsToday(d: Date): number {
 }
 
 /** One row of glowing digits, each in its own little window, like a 1969 mission-control readout. */
-function Readout({ value, decimals, color, testId }: { value: number; decimals: number; color: "amber" | "green"; testId: string }) {
-  const text = value.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+function Readout({ value, decimals, color, testId, sign }: { value: number; decimals: number; color: "amber" | "green" | "red"; testId: string; sign?: string }) {
+  const text = Math.abs(value).toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
   const glow =
     color === "amber"
       ? "text-[#ffb000] [text-shadow:0_0_4px_#ffb000,0_0_10px_rgba(255,176,0,0.55)]"
+      : color === "red"
+      ? "text-[#ff4040] [text-shadow:0_0_4px_#ff4040,0_0_10px_rgba(255,64,64,0.55)]"
       : "text-[#39ff6a] [text-shadow:0_0_4px_#39ff6a,0_0_10px_rgba(57,255,106,0.5)]";
   return (
     <div className="flex items-center justify-end gap-[2px]" data-testid={testId} translate="no">
-      <span className={`font-mono text-[12px] font-bold mr-0.5 ${glow}`}>$</span>
+      <span className={`font-mono text-[12px] font-bold mr-0.5 ${glow}`}>{sign ?? ""}$</span>
       {text.split("").map((ch, i) =>
         /\d/.test(ch) ? (
           <span
@@ -41,7 +43,7 @@ function Readout({ value, decimals, color, testId }: { value: number; decimals: 
   );
 }
 
-export function DividendTelemetry({ monthly }: { monthly: number }) {
+export function DividendTelemetry({ monthly, move, movePct }: { monthly: number; move: number | null; movePct: number | null }) {
   const perYear = monthly * 12;
   const perDay = perYear / 365;
   const perHour = perDay / 24;
@@ -79,6 +81,33 @@ export function DividendTelemetry({ monthly }: { monthly: number }) {
           </div>
         ))}
       </div>
+      {move !== null && (
+        <div className="relative mt-1.5 border-t border-dashed border-white/15 pt-1.5" data-testid="market-move-today">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="font-mono text-[8.5px] font-bold tracking-wider text-[#9aa0a8] leading-tight">
+              MARKET MOVE
+              <br />
+              TODAY
+            </span>
+            <Readout
+              value={move}
+              decimals={2}
+              color={move < 0 ? "red" : "green"}
+              sign={move < 0 ? "−" : "+"}
+              testId="readout-market-move"
+            />
+          </div>
+          <div className="mt-0.5 flex items-center justify-between font-mono text-[8.5px] text-[#7d838b]">
+            <span>PAPER CHANGE · DIVIDENDS UNCHANGED</span>
+            {movePct !== null && (
+              <span translate="no" className={move < 0 ? "text-[#ff6b6b]" : "text-[#39ff6a]"}>
+                {move < 0 ? "−" : "+"}
+                {Math.abs(movePct).toFixed(2)}%
+              </span>
+            )}
+          </div>
+        </div>
+      )}
       <div className="relative mt-1.5 flex items-center justify-between border-t border-white/10 pt-1 font-mono text-[8.5px] text-[#7d838b]">
         <span>
           <span className="text-[#39ff6a]">GO</span> · SINCE MIDNIGHT ET

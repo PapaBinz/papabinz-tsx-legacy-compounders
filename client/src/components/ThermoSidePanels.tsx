@@ -227,6 +227,7 @@ const PORTFOLIO_CHANGE_EVENT = "papabinz-personal-portfolio-changed";
 
 interface LiveQ {
   price?: number | null;
+  changesPercentage?: number | null;
   dividendYield?: number | null;
   dividendAmount?: number | null;
   dividendPayDate?: string | null;
@@ -261,7 +262,8 @@ export function IncomeSidePanel() {
   const quotes = useQueries({
     queries: owned.map((it) => ({
       queryKey: [`/api/canadian-quote/${encodeURIComponent(it.shortTicker || it.symbol)}`],
-      staleTime: 10 * 60_000,
+      staleTime: 60_000,
+      refetchInterval: 120_000, // keeps Market Move Today fresh during the day
       retry: 1,
     })),
   });
@@ -286,8 +288,10 @@ export function IncomeSidePanel() {
   };
 
   const today = torontoParts(new Date()).ymd;
-  const { monthly, next, total, groups } = useMemo(() => {
+  const { monthly, next, total, groups, move, moveKnown } = useMemo(() => {
     let monthly = 0;
+    let move = 0;
+    let moveKnown = 0;
     let total = 0;
     // Split by the owner name written in each holding's note (same rule as the Personal Portfolio).
     const groups: Record<"pierre" | "flora" | "other", { value: number; monthly: number }> = {
@@ -303,6 +307,12 @@ export function IncomeSidePanel() {
       const m = yld > 0 ? (amt * yld) / 100 / 12 : 0;
       monthly += m;
       total += amt;
+      // Paper gain or loss since yesterday's close, from the live daily % change.
+      const chg = q.changesPercentage;
+      if (typeof chg === "number" && Number.isFinite(chg)) {
+        move += (amt * chg) / (100 + chg);
+        moveKnown += amt;
+      }
       const n = (it.note || "").toLowerCase();
       const g = /\bpierre\b/.test(n) ? "pierre" : /\bflora\b/.test(n) ? "flora" : "other";
       groups[g].value += amt;
@@ -331,7 +341,7 @@ export function IncomeSidePanel() {
         next = { ...next, ticker: `${next.ticker} + ${ticker}`, amount: (next.amount ?? 0) + amount };
       }
     });
-    return { monthly, next: next as typeof next, total, groups };
+    return { monthly, next: next as typeof next, total, groups, move, moveKnown };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [owned, quotes.map((q) => q.dataUpdatedAt).join(","), today]);
 
@@ -479,7 +489,7 @@ export function IncomeSidePanel() {
         <div className="mt-1 text-[10px] text-muted-foreground">Amounts you entered for owned holdings. Private to this browser.</div>
       </div>
 
-      {monthly > 0 && <DividendTelemetry monthly={monthly} />}
+      {monthly > 0 && <DividendTelemetry monthly={monthly} move={moveKnown > 0 ? move : null} movePct={moveKnown > 0 ? (move / (moveKnown - move)) * 100 : null} />}
     </div>
   );
 }
