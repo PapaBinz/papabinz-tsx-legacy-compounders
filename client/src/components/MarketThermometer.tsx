@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { useEffect } from "react";
 import { DailyInvestorQuote } from "@/components/DailyInvestorQuote";
+import { PaydayBanner } from "@/components/PaydayBanner";
 import { WorldTickerTape, PortfolioTickerTape } from "@/components/WorldTickerTape";
 import { TsxMarketStatus, MarketPulse, IncomeSidePanel } from "@/components/ThermoSidePanels";
 
@@ -194,7 +195,7 @@ export function MarketThermometer({ aiSlot }: { aiSlot?: React.ReactNode } = {})
 
           <div className="min-w-0">
             <div className="mb-4">
-              <DailyInvestorQuote mood={moodFromPct(avg).mood} ready={avg !== null} />
+              <DailyInvestorQuote mood={moodFromPct(avg).mood} ready={avg !== null} notice={<PaydayBanner />} />
             </div>
           <div className="grid grid-cols-3 gap-2 sm:gap-6 max-w-2xl mx-auto">
             <ThermoTube

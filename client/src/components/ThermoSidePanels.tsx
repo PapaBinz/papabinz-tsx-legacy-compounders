@@ -38,7 +38,7 @@ const TSX_EARLY_CLOSE = new Set(["2026-12-24", "2027-12-24"]);
 const OPEN_MIN = 9 * 60 + 30;
 
 /** Toronto wall-clock parts for a given instant. */
-function torontoParts(d: Date) {
+export function torontoParts(d: Date) {
   const p = new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Toronto",
     year: "numeric",
@@ -226,7 +226,7 @@ export function MarketPulse() {
 const GOAL_KEY = "papabinz_income_goal_v1";
 const PORTFOLIO_CHANGE_EVENT = "papabinz-personal-portfolio-changed";
 
-interface LiveQ {
+export interface LiveQ {
   price?: number | null;
   changesPercentage?: number | null;
   dividendYield?: number | null;
@@ -249,7 +249,7 @@ export function useOwnedHoldings(): PersonalPortfolioItem[] {
   return items.filter((i) => i.status === "owned" && Number(i.amountCad) > 0);
 }
 
-function addMonths(ymd: string, n: number): string {
+export function addMonths(ymd: string, n: number): string {
   const d = new Date(`${ymd}T12:00:00Z`);
   d.setUTCMonth(d.getUTCMonth() + n);
   return d.toISOString().slice(0, 10);

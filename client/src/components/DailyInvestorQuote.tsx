@@ -1,3 +1,4 @@
+import type React from "react";
 import { useEffect, useState } from "react";
 import { Quote } from "lucide-react";
 import { sanitizeWording } from "@shared/wording";
@@ -89,7 +90,7 @@ function usePageFrench(): boolean {
  * The mood at the moment the app is first opened that day decides the quote, then it stays locked all day,
  * even if the market changes. A new quote is chosen automatically after midnight (Toronto time).
  */
-export function DailyInvestorQuote({ mood, ready }: { mood: QuoteMood; ready: boolean }) {
+export function DailyInvestorQuote({ mood, ready, notice }: { mood: QuoteMood; ready: boolean; notice?: React.ReactNode }) {
   const [day, setDay] = useState(torontoDay);
   const [lock, setLock] = useState<Lock | null>(() => {
     const l = readLock();
@@ -166,6 +167,7 @@ export function DailyInvestorQuote({ mood, ready }: { mood: QuoteMood; ready: bo
         F
       </button>
     </div>
+    {notice}
     <figure
       // translate="no" keeps the hand-written French exact when the browser translates the page.
       translate="no"
