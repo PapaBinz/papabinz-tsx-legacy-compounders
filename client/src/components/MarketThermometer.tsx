@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { useEffect } from "react";
 import { Thermometer } from "lucide-react";
+import { DailyInvestorQuote } from "@/components/DailyInvestorQuote";
 
 interface IndexQuote {
   price: number | null;
@@ -169,7 +170,8 @@ export function MarketThermometer() {
     <Card className="border-border/80 bg-card/95 shadow-sm overflow-hidden" data-testid="market-thermometer">
       <CardContent className="p-4 sm:p-5">
         {/* Same layout on PC as on iPhone: title, then PapaBinZ face, then overall level */}
-        <div className="flex flex-col items-start gap-2 mb-3">
+        <div className="flex flex-col md:flex-row md:items-center gap-3 mb-4">
+        <div className="flex flex-col items-start gap-2 shrink-0">
           <div className="flex items-center gap-2">
             <Thermometer className="w-4 h-4 text-amber-500" />
             <span className="text-xs sm:text-sm font-bold uppercase tracking-wide text-muted-foreground">
@@ -188,6 +190,10 @@ export function MarketThermometer() {
               {avg.toFixed(2)}%)
             </div>
           )}
+          </div>
+        </div>
+          <div className="flex-1 min-w-0 md:pr-16">
+            <DailyInvestorQuote />
           </div>
         </div>
 
