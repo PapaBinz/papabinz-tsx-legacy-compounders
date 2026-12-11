@@ -283,6 +283,86 @@ export async function registerRoutes(
     }
   });
 
+  // Market Pulse: Canadian fear index (VIXC), CAD/USD and the Canada 10-year bond yield. Free sources, short cache.
+  let pulseCache: { at: number; data: any } | null = null;
+  let bondCache: { at: number; data: any } | null = null;
+  app.get("/api/market-pulse", async (_req, res) => {
+    try {
+      if (pulseCache && Date.now() - pulseCache.at < 60_000) return res.json(pulseCache.data);
+      const UA = { "User-Agent": "Mozilla/5.0" };
+      const num = (v: any) => (typeof v === "number" && isFinite(v) ? v : typeof v === "string" && v.trim() !== "" && isFinite(Number(v)) ? Number(v) : null);
+
+      const vixcP = (async () => {
+        try {
+          const r = await fetch(
+            "https://globeandmail.pl.barchart.com/module/dataTable.json?symbols=VIXC.TO&fields=symbol,lastPrice,previousPrice,percentChange,tradeTime",
+            { headers: UA }
+          );
+          const j: any = await r.json();
+          const raw = j?.data?.[0]?.raw ?? {};
+          const last = num(raw.lastPrice);
+          const prev = num(raw.previousPrice);
+          const value = last && last > 0 ? last : prev;
+          if (!value) throw new Error("no vixc");
+          const changePct = last && last > 0 && prev ? ((last - prev) / prev) * 100 : null;
+          return { value, changePct, live: !!(last && last > 0), label: "VIXC", source: "S&P/TSX 60 VIX" };
+        } catch {
+          // Fallback: US VIX from Yahoo
+          try {
+            const r = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/%5EVIX?range=1d&interval=5m", { headers: UA });
+            const m: any = (await r.json())?.chart?.result?.[0]?.meta;
+            const value = num(m?.regularMarketPrice);
+            const prev = num(m?.chartPreviousClose);
+            if (!value) return null;
+            return { value, changePct: prev ? ((value - prev) / prev) * 100 : null, live: true, label: "VIX (US)", source: "CBOE VIX" };
+          } catch {
+            return null;
+          }
+        }
+      })();
+
+      const fxP = (async () => {
+        try {
+          const r = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/CADUSD=X?range=1d&interval=5m", { headers: UA });
+          const m: any = (await r.json())?.chart?.result?.[0]?.meta;
+          const value = num(m?.regularMarketPrice);
+          const prev = num(m?.chartPreviousClose);
+          if (!value) return null;
+          return { cadusd: value, usdcad: 1 / value, changePct: prev ? ((value - prev) / prev) * 100 : null };
+        } catch {
+          return null;
+        }
+      })();
+
+      const bondP = (async () => {
+        if (bondCache && Date.now() - bondCache.at < 3 * 3600_000) return bondCache.data;
+        try {
+          const r = await fetch("https://www.bankofcanada.ca/valet/observations/BD.CDN.10YR.DQ.YLD/json?recent=2", { headers: UA });
+          const obs: any[] = (await r.json())?.observations ?? [];
+          const vals = obs
+            .map((o) => ({ d: o.d as string, v: num(o?.["BD.CDN.10YR.DQ.YLD"]?.v) }))
+            .filter((o) => o.v !== null)
+            .sort((a, b) => a.d.localeCompare(b.d));
+          if (!vals.length) return null;
+          const last = vals[vals.length - 1];
+          const prev = vals.length > 1 ? vals[vals.length - 2] : null;
+          const data = { yield: last.v, change: prev ? (last.v as number) - (prev.v as number) : null, date: last.d };
+          bondCache = { at: Date.now(), data };
+          return data;
+        } catch {
+          return null;
+        }
+      })();
+
+      const [vixc, fx, bond10y] = await Promise.all([vixcP, fxP, bondP]);
+      const data = { vixc, fx, bond10y, fetchedAt: new Date().toISOString() };
+      pulseCache = { at: Date.now(), data };
+      res.json(data);
+    } catch (err: any) {
+      res.status(500).json({ message: "Failed", detail: err?.message || String(err) });
+    }
+  });
+
   app.get("/api/price-history-stats/:symbol", async (req, res) => {
     try {
       const raw = decodeURIComponent(req.params.symbol || "").trim().toUpperCase();

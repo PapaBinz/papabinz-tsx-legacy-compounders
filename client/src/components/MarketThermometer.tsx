@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { useEffect } from "react";
 import { DailyInvestorQuote } from "@/components/DailyInvestorQuote";
+import { TsxMarketStatus, MarketPulse, IncomeSidePanel } from "@/components/ThermoSidePanels";
 
 interface IndexQuote {
   price: number | null;
@@ -168,61 +169,77 @@ export function MarketThermometer() {
   return (
     <Card className="border-border/80 bg-card/95 shadow-sm overflow-hidden" data-testid="market-thermometer">
       <CardContent className="p-4 sm:p-5">
-        {/* Same layout on PC as on iPhone: title, then PapaBinZ face, then overall level */}
-        {/* PapaBinZ face on the left; Quote of the Day centered over the 3 thermometers (PC). Stacked on phones. */}
-        <div className="flex flex-col gap-3 mb-4 lg:grid lg:grid-cols-[1fr_minmax(0,36rem)_1fr] lg:items-center lg:gap-4">
-        <div className="flex flex-col items-start gap-2 shrink-0" aria-label="Market Thermometer Today">
-          <div className="flex flex-col items-start gap-2">
-          <MarketMoodAvatar />
-          {avg !== null && (
-            <div
-              className="text-[11px] sm:text-xs font-bold px-2.5 py-1 rounded-full"
-              style={{ backgroundColor: avgColor, color: textOnLevel(levelFromPct(avg)) }}
-              data-testid="market-thermometer-overall"
-            >
-              Overall: {ratingFromPct(avg)} ({avg >= 0 ? "+" : ""}
-              {avg.toFixed(2)}%)
+        {/* PC: 3 columns. Left = PapaBinZ face, TSX status, Market Pulse. Center = Quote + thermometers. Right = my income. */}
+        <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(190px,1fr)_minmax(0,42rem)_minmax(190px,1fr)] lg:gap-5 lg:items-start">
+          <div className="flex flex-col items-start gap-2 min-w-0" aria-label="Market Thermometer Today">
+            <MarketMoodAvatar />
+            {avg !== null && (
+              <div
+                className="text-[11px] sm:text-xs font-bold px-2.5 py-1 rounded-full"
+                style={{ backgroundColor: avgColor, color: textOnLevel(levelFromPct(avg)) }}
+                data-testid="market-thermometer-overall"
+              >
+                Overall: {ratingFromPct(avg)} ({avg >= 0 ? "+" : ""}
+                {avg.toFixed(2)}%)
+              </div>
+            )}
+            <div className="hidden lg:flex flex-col gap-3 w-full max-w-[240px] mt-2" data-testid="thermo-left-extras">
+              <TsxMarketStatus />
+              <MarketPulse />
             </div>
-          )}
           </div>
-        </div>
+
           <div className="min-w-0">
-            <DailyInvestorQuote mood={moodFromPct(avg).mood} ready={avg !== null} />
+            <div className="mb-4">
+              <DailyInvestorQuote mood={moodFromPct(avg).mood} ready={avg !== null} />
+            </div>
+          <div className="grid grid-cols-3 gap-2 sm:gap-6 max-w-2xl mx-auto">
+            <ThermoTube
+              label="TSX"
+              sub="S&P/TSX Composite"
+              pct={tsx.data?.changesPercentage ?? null}
+              loading={tsx.isLoading}
+              testId="thermo-tsx"
+            />
+            <ThermoTube
+              label="NYSE"
+              sub="NYSE Composite"
+              pct={nyse.data?.changesPercentage ?? null}
+              loading={nyse.isLoading}
+              testId="thermo-nyse"
+            />
+            <ThermoTube
+              label="IXIC"
+              sub="NASDAQ Composite"
+              pct={nasdaq.data?.changesPercentage ?? null}
+              loading={nasdaq.isLoading}
+              testId="thermo-ixic"
+            />
+          </div>
+
+          <div className="mt-3 flex items-center gap-2 max-w-md mx-auto">
+            <span className="text-[10px] font-bold text-red-500">-2% or worse</span>
+            <div className="flex-1 h-2 rounded-full bg-gradient-to-r from-red-600 via-yellow-500 to-green-600" />
+            <span className="text-[10px] font-bold text-emerald-500">+2% or better</span>
+          </div>
+          <p className="text-[10px] text-muted-foreground text-center mt-1.5">
+            Based on each index's change since yesterday's close. Updates every minute. For information only.
+          </p>
+          </div>
+
+          <div className="hidden lg:flex flex-col gap-3 w-full max-w-[240px]" data-testid="thermo-right-extras">
+            <IncomeSidePanel />
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-2 sm:gap-6 max-w-2xl mx-auto">
-          <ThermoTube
-            label="TSX"
-            sub="S&P/TSX Composite"
-            pct={tsx.data?.changesPercentage ?? null}
-            loading={tsx.isLoading}
-            testId="thermo-tsx"
-          />
-          <ThermoTube
-            label="NYSE"
-            sub="NYSE Composite"
-            pct={nyse.data?.changesPercentage ?? null}
-            loading={nyse.isLoading}
-            testId="thermo-nyse"
-          />
-          <ThermoTube
-            label="IXIC"
-            sub="NASDAQ Composite"
-            pct={nasdaq.data?.changesPercentage ?? null}
-            loading={nasdaq.isLoading}
-            testId="thermo-ixic"
-          />
+        {/* Phones and tablets: the extras go under the thermometers so the top stays light */}
+        <div className="lg:hidden mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3" data-testid="thermo-mobile-extras">
+          <div className="flex flex-col gap-3">
+            <TsxMarketStatus />
+            <MarketPulse />
+          </div>
+          <IncomeSidePanel />
         </div>
-
-        <div className="mt-3 flex items-center gap-2 max-w-md mx-auto">
-          <span className="text-[10px] font-bold text-red-500">-2% or worse</span>
-          <div className="flex-1 h-2 rounded-full bg-gradient-to-r from-red-600 via-yellow-500 to-green-600" />
-          <span className="text-[10px] font-bold text-emerald-500">+2% or better</span>
-        </div>
-        <p className="text-[10px] text-muted-foreground text-center mt-1.5">
-          Based on each index's change since yesterday's close. Updates every minute. For information only.
-        </p>
       </CardContent>
     </Card>
   );

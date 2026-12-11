@@ -1,0 +1,424 @@
+import { useEffect, useMemo, useState } from "react";
+import { useQueries, useQuery } from "@tanstack/react-query";
+import { Activity, Clock, CalendarDays, Target, Pencil, Check } from "lucide-react";
+import { loadPersonalPortfolio, type PersonalPortfolioItem } from "@/components/PersonalPortfolioPanel";
+
+/* ------------------------------------------------------------------ */
+/* TSX Open / Closed status                                            */
+/* ------------------------------------------------------------------ */
+
+// Official TSX calendar (tsx.com). Markets closed on these dates.
+const TSX_HOLIDAYS: Record<string, string> = {
+  "2026-01-01": "New Year's Day",
+  "2026-02-16": "Family Day",
+  "2026-04-03": "Good Friday",
+  "2026-05-18": "Victoria Day",
+  "2026-07-01": "Canada Day",
+  "2026-08-03": "Civic Holiday",
+  "2026-09-07": "Labour Day",
+  "2026-10-12": "Thanksgiving Day",
+  "2026-12-25": "Christmas Day",
+  "2026-12-28": "Boxing Day (observed)",
+  "2027-01-01": "New Year's Day",
+  "2027-02-15": "Family Day",
+  "2027-03-26": "Good Friday",
+  "2027-05-24": "Victoria Day",
+  "2027-07-01": "Canada Day",
+  "2027-08-02": "Civic Holiday",
+  "2027-09-06": "Labour Day",
+  "2027-10-11": "Thanksgiving Day",
+  "2027-12-27": "Christmas Day (observed)",
+  "2027-12-28": "Boxing Day (observed)",
+};
+// Early close at 1:00 p.m. (Christmas Eve)
+const TSX_EARLY_CLOSE = new Set(["2026-12-24", "2027-12-24"]);
+
+const OPEN_MIN = 9 * 60 + 30;
+
+/** Toronto wall-clock parts for a given instant. */
+function torontoParts(d: Date) {
+  const p = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Toronto",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    weekday: "short",
+  }).formatToParts(d);
+  const get = (t: string) => p.find((x) => x.type === t)?.value ?? "";
+  const hour = Number(get("hour")) % 24;
+  return {
+    ymd: `${get("year")}-${get("month")}-${get("day")}`,
+    minutes: hour * 60 + Number(get("minute")),
+    weekday: get("weekday"),
+  };
+}
+
+function addDaysYmd(ymd: string, n: number): string {
+  const d = new Date(`${ymd}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+function weekdayOf(ymd: string): number {
+  return new Date(`${ymd}T12:00:00Z`).getUTCDay(); // 0 = Sunday
+}
+function isTradingDay(ymd: string): boolean {
+  const wd = weekdayOf(ymd);
+  return wd !== 0 && wd !== 6 && !TSX_HOLIDAYS[ymd];
+}
+const closeMinFor = (ymd: string) => (TSX_EARLY_CLOSE.has(ymd) ? 13 * 60 : 16 * 60);
+
+function fmtDuration(mins: number): string {
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return h > 0 ? `${h}h ${m.toString().padStart(2, "0")}m` : `${m} min`;
+}
+
+export function getTsxStatus(now = new Date()) {
+  const { ymd, minutes } = torontoParts(now);
+  const trading = isTradingDay(ymd);
+  const closeMin = closeMinFor(ymd);
+  if (trading && minutes >= OPEN_MIN && minutes < closeMin) {
+    return {
+      open: true,
+      line: `Closes in ${fmtDuration(closeMin - minutes)}`,
+      detail: TSX_EARLY_CLOSE.has(ymd) ? "Early close at 1:00 p.m. today" : "Regular hours 9:30 a.m. to 4:00 p.m. ET",
+    };
+  }
+  // Find the next opening
+  let next = ymd;
+  if (!(trading && minutes < OPEN_MIN)) {
+    next = addDaysYmd(ymd, 1);
+    while (!isTradingDay(next)) next = addDaysYmd(next, 1);
+  }
+  let line: string;
+  if (next === ymd) line = `Opens today 9:30 a.m. (in ${fmtDuration(OPEN_MIN - minutes)})`;
+  else if (next === addDaysYmd(ymd, 1)) line = "Opens tomorrow 9:30 a.m.";
+  else {
+    const day = new Date(`${next}T12:00:00Z`).toLocaleDateString("en-CA", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" });
+    line = `Opens ${day}, 9:30 a.m.`;
+  }
+  const detail = TSX_HOLIDAYS[ymd]
+    ? `Closed today: ${TSX_HOLIDAYS[ymd]}`
+    : weekdayOf(ymd) === 0 || weekdayOf(ymd) === 6
+      ? "Closed for the weekend"
+      : "Regular hours 9:30 a.m. to 4:00 p.m. ET";
+  return { open: false, line, detail };
+}
+
+export function TsxMarketStatus() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 30_000);
+    return () => clearInterval(t);
+  }, []);
+  const s = getTsxStatus(now);
+  return (
+    <div className="flex items-start gap-2" data-testid="tsx-market-status" data-open={s.open ? "yes" : "no"} title={s.detail}>
+      <span className={`mt-1 inline-block w-2.5 h-2.5 rounded-full shrink-0 ${s.open ? "bg-emerald-500 animate-pulse" : "bg-slate-400"}`} />
+      <div className="min-w-0 leading-tight">
+        <div className={`text-xs font-extrabold ${s.open ? "text-emerald-500" : "text-slate-300"}`}>
+          <Clock className="inline w-3 h-3 mr-1 -mt-0.5" />
+          TSX {s.open ? "Open" : "Closed"}
+        </div>
+        <div className="text-[11px] text-muted-foreground">{s.line}</div>
+        <div className="text-[10px] text-muted-foreground/70">{s.detail}</div>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Market Pulse: VIXC, CAD/USD, Canada 10Y                              */
+/* ------------------------------------------------------------------ */
+
+interface PulseData {
+  vixc: { value: number; changePct: number | null; live: boolean; label: string } | null;
+  fx: { cadusd: number; usdcad: number; changePct: number | null } | null;
+  bond10y: { yield: number; change: number | null; date: string } | null;
+}
+
+function fearTag(v: number): { text: string; cls: string } {
+  if (v < 15) return { text: "Calm", cls: "bg-emerald-600 text-white" };
+  if (v < 20) return { text: "Normal", cls: "bg-lime-500 text-black" };
+  if (v < 30) return { text: "Nervous", cls: "bg-orange-500 text-black" };
+  return { text: "Fearful", cls: "bg-red-600 text-white" };
+}
+
+const signed = (v: number | null | undefined, d = 2, suffix = "%") =>
+  v === null || v === undefined || !isFinite(v) ? "" : `${v >= 0 ? "+" : ""}${v.toFixed(d)}${suffix}`;
+const tone = (v: number | null | undefined) =>
+  v === null || v === undefined ? "text-muted-foreground" : v >= 0 ? "text-emerald-500" : "text-red-500";
+
+export function MarketPulse() {
+  const { data, isLoading } = useQuery<PulseData>({
+    queryKey: ["/api/market-pulse"],
+    refetchInterval: 60_000,
+    staleTime: 55_000,
+  });
+  const row = "flex items-center justify-between gap-2 text-[11px] leading-tight";
+  const vix = data?.vixc;
+  const tag = vix ? fearTag(vix.value) : null;
+
+  return (
+    <div className="w-full rounded-xl border border-sky-500/30 bg-sky-500/5 px-3 py-2 space-y-1.5" data-testid="market-pulse">
+      <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-sky-500">
+        <Activity className="w-3.5 h-3.5" /> Market Pulse
+      </div>
+      {isLoading && <div className="text-[11px] text-muted-foreground">Loading…</div>}
+
+      {vix && tag && (
+        <div
+          className={row}
+          data-testid="pulse-vixc"
+          title="Canadian fear index (S&P/TSX 60 VIX). Higher volatility means bigger option premiums for covered-call ETFs like HHIC, but also bigger price swings. Below 15 calm, 15-20 normal, 20-30 nervous, 30+ fearful."
+        >
+          <span className="text-muted-foreground">{vix.label === "VIXC" ? "Fear index (VIXC)" : "Fear index (US VIX)"}</span>
+          <span className="flex items-center gap-1.5">
+            <span className="font-bold num">{vix.value.toFixed(2)}</span>
+            <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-extrabold ${tag.cls}`}>{tag.text}</span>
+          </span>
+        </div>
+      )}
+
+      {data?.fx && (
+        <div className={row} data-testid="pulse-fx" title={`1 CAD = ${data.fx.cadusd.toFixed(4)} USD · 1 USD = ${data.fx.usdcad.toFixed(4)} CAD`}>
+          <span className="text-muted-foreground">CAD / USD</span>
+          <span className="flex items-center gap-1.5">
+            <span className="font-bold num">{data.fx.cadusd.toFixed(4)}</span>
+            <span className={`num text-[10px] ${tone(data.fx.changePct)}`}>{signed(data.fx.changePct)}</span>
+          </span>
+        </div>
+      )}
+
+      {data?.bond10y && (
+        <div
+          className={row}
+          data-testid="pulse-bond"
+          title={`Government of Canada 10-year bond yield, Bank of Canada, ${data.bond10y.date}. When it rises, dividend stocks and utilities often feel pressure.`}
+        >
+          <span className="text-muted-foreground">Canada 10Y bond</span>
+          <span className="flex items-center gap-1.5">
+            <span className="font-bold num">{data.bond10y.yield.toFixed(2)}%</span>
+            {/* Rising yields are usually a headwind for dividend stocks, so a rise is shown in orange */}
+            <span className={`num text-[10px] ${data.bond10y.change === null ? "text-muted-foreground" : data.bond10y.change > 0 ? "text-orange-400" : "text-emerald-500"}`}>
+              {signed(data.bond10y.change, 2, "")}
+            </span>
+          </span>
+        </div>
+      )}
+
+      {!isLoading && !data?.vixc && !data?.fx && !data?.bond10y && (
+        <div className="text-[11px] text-muted-foreground">Market data is not available right now.</div>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Next dividend payday + monthly income goal (private, this browser)   */
+/* ------------------------------------------------------------------ */
+
+const GOAL_KEY = "papabinz_income_goal_v1";
+const PORTFOLIO_CHANGE_EVENT = "papabinz-personal-portfolio-changed";
+
+interface LiveQ {
+  price?: number | null;
+  dividendYield?: number | null;
+  dividendAmount?: number | null;
+  dividendPayDate?: string | null;
+  exDividendDate?: string | null;
+}
+
+function useOwnedHoldings(): PersonalPortfolioItem[] {
+  const [items, setItems] = useState<PersonalPortfolioItem[]>(() => loadPersonalPortfolio());
+  useEffect(() => {
+    const h = () => setItems(loadPersonalPortfolio());
+    window.addEventListener(PORTFOLIO_CHANGE_EVENT, h);
+    window.addEventListener("storage", h);
+    return () => {
+      window.removeEventListener(PORTFOLIO_CHANGE_EVENT, h);
+      window.removeEventListener("storage", h);
+    };
+  }, []);
+  return items.filter((i) => i.status === "owned" && Number(i.amountCad) > 0);
+}
+
+function addMonths(ymd: string, n: number): string {
+  const d = new Date(`${ymd}T12:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+const fmtCad = (v: number, d = 0) =>
+  v.toLocaleString("en-CA", { style: "currency", currency: "CAD", minimumFractionDigits: d, maximumFractionDigits: d });
+
+export function IncomeSidePanel() {
+  const owned = useOwnedHoldings();
+  const quotes = useQueries({
+    queries: owned.map((it) => ({
+      queryKey: [`/api/canadian-quote/${encodeURIComponent(it.shortTicker || it.symbol)}`],
+      staleTime: 10 * 60_000,
+      retry: 1,
+    })),
+  });
+
+  const [goal, setGoal] = useState<number>(() => {
+    try {
+      const v = Number(localStorage.getItem(GOAL_KEY));
+      return v > 0 ? v : 2200;
+    } catch {
+      return 2200;
+    }
+  });
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(String(goal));
+  const saveGoal = () => {
+    const v = Math.round(Number(draft.replace(/[^0-9.]/g, "")));
+    if (v > 0) {
+      setGoal(v);
+      try { localStorage.setItem(GOAL_KEY, String(v)); } catch { /* private mode */ }
+    }
+    setEditing(false);
+  };
+
+  const today = torontoParts(new Date()).ymd;
+  const { monthly, next } = useMemo(() => {
+    let monthly = 0;
+    let next: { ticker: string; date: string; est: boolean; amount: number | null } | null = null;
+    owned.forEach((it, i) => {
+      const q = (quotes[i]?.data ?? {}) as LiveQ;
+      const amt = Number(it.amountCad) || 0;
+      const yld = (q.dividendYield ?? it.dividendYieldTTM ?? 0) as number;
+      if (yld > 0) monthly += (amt * yld) / 100 / 12;
+
+      const pay = q.dividendPayDate?.slice(0, 10);
+      if (!pay) return;
+      // Payment frequency from yield and dividend size: about 12 = monthly, 4 = quarterly.
+      const price = q.price ?? it.lastPrice ?? null;
+      let months = 3;
+      if (price && yld > 0 && q.dividendAmount && q.dividendAmount > 0) {
+        const perYear = (price * yld) / 100 / q.dividendAmount;
+        months = perYear >= 9 ? 1 : perYear >= 3 ? 3 : perYear >= 1.6 ? 6 : 12;
+      }
+      let date = pay;
+      let est = false;
+      let guard = 0;
+      while (date < today && guard++ < 40) {
+        date = addMonths(date, months);
+        est = true;
+      }
+      const amount = price && q.dividendAmount ? (amt / price) * q.dividendAmount : null;
+      const ticker = it.shortTicker || it.symbol;
+      if (!next || date < next.date) next = { ticker, date, est, amount };
+      else if (next && date === next.date && amount) {
+        next = { ...next, ticker: `${next.ticker} + ${ticker}`, amount: (next.amount ?? 0) + amount };
+      }
+    });
+    return { monthly, next: next as typeof next };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [owned, quotes.map((q) => q.dataUpdatedAt).join(","), today]);
+
+  const loading = quotes.some((q) => q.isLoading);
+  const pct = goal > 0 ? Math.min(100, (monthly / goal) * 100) : 0;
+  const nextLabel = next
+    ? new Date(`${next.date}T12:00:00Z`).toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" })
+    : "";
+
+  if (owned.length === 0) {
+    return (
+      <div className="w-full rounded-xl border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-[11px] text-muted-foreground" data-testid="income-side-empty">
+        <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-amber-500 mb-1">
+          <CalendarDays className="w-3.5 h-3.5" /> My Dividend Income
+        </div>
+        Add holdings marked "Owned" in your Personal Portfolio to see your next payday and income goal here. Private to this browser.
+      </div>
+    );
+  }
+
+  return (
+    <div className="w-full space-y-2" data-testid="income-side-panel">
+      <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 px-3 py-2" data-testid="next-payday">
+        <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-amber-500">
+          <CalendarDays className="w-3.5 h-3.5" /> Next Dividend Payday
+        </div>
+        {loading && !next ? (
+          <div className="text-[11px] text-muted-foreground mt-1">Loading…</div>
+        ) : next ? (
+          <div className="mt-1 leading-tight">
+            <div className="text-sm font-extrabold">
+              {nextLabel}
+              {next.est && <span className="ml-1 text-[10px] font-semibold text-muted-foreground">(estimated)</span>}
+            </div>
+            <div className="text-[11px] text-muted-foreground">
+              <span className="font-mono font-bold text-foreground">{next.ticker}</span>
+              {next.amount ? <> · about <span className="font-bold text-emerald-500">{fmtCad(next.amount, 0)}</span></> : null}
+            </div>
+          </div>
+        ) : (
+          <div className="text-[11px] text-muted-foreground mt-1">No payment date published yet.</div>
+        )}
+      </div>
+
+      <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 px-3 py-2" data-testid="income-goal">
+        <div className="flex items-center justify-between gap-2">
+          <span className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-emerald-500">
+            <Target className="w-3.5 h-3.5" /> Monthly Income Goal
+          </span>
+          {!editing && (
+            <button
+              type="button"
+              onClick={() => { setDraft(String(goal)); setEditing(true); }}
+              className="w-6 h-6 rounded-full bg-sky-600 hover:bg-sky-500 text-white inline-flex items-center justify-center"
+              aria-label="Change monthly income goal"
+              title="Change goal"
+              data-testid="btn-edit-goal"
+            >
+              <Pencil className="w-3 h-3" />
+            </button>
+          )}
+        </div>
+        {editing ? (
+          <div className="mt-1.5 flex items-center gap-1.5">
+            <span className="text-xs">$</span>
+            <input
+              autoFocus
+              inputMode="numeric"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && saveGoal()}
+              className="w-20 h-7 rounded-md border bg-background px-2 text-xs num"
+              data-testid="input-goal"
+            />
+            <span className="text-[11px] text-muted-foreground">/mo</span>
+            <button
+              type="button"
+              onClick={saveGoal}
+              className="h-7 px-2 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold inline-flex items-center gap-1"
+              data-testid="btn-save-goal"
+            >
+              <Check className="w-3 h-3" /> Save
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="mt-1 text-sm font-extrabold num" data-testid="text-goal-progress">
+              {fmtCad(monthly, 0)} <span className="text-muted-foreground font-semibold text-xs">/ {fmtCad(goal, 0)}</span>
+            </div>
+            <div className="mt-1 h-2 rounded-full bg-muted overflow-hidden">
+              <div
+                className={`h-full rounded-full ${pct >= 100 ? "bg-emerald-500" : "bg-gradient-to-r from-amber-500 to-emerald-500"}`}
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+            <div className="mt-1 text-[10px] text-muted-foreground">
+              {pct >= 100 ? "Goal reached" : `${pct.toFixed(0)}% of goal`} · estimated from owned holdings, before tax
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
