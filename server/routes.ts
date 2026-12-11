@@ -1,3 +1,4 @@
+import { sanitizeWording } from "@shared/wording";
 import type { Express } from "express";
 import type { Server } from "node:http";
 import { z } from "zod";
@@ -807,7 +808,7 @@ export async function registerRoutes(
         return res.json({ ok: false, fallback: true, reason: "groq_unavailable" });
       }
 
-      return res.json({ ok: true, answer, model: usedModel });
+      return res.json({ ok: true, answer: sanitizeWording(answer), model: usedModel });
     } catch (err: any) {
       console.error("Error in /api/ai-chat:", err);
       return res.json({ ok: false, fallback: true, reason: "internal_error" });
