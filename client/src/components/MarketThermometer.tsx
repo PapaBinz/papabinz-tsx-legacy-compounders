@@ -193,7 +193,7 @@ export function MarketThermometer() {
           </div>
         </div>
           <div className="flex-1 min-w-0 md:pr-16">
-            <DailyInvestorQuote />
+            <DailyInvestorQuote mood={moodFromPct(avg).mood} ready={avg !== null} />
           </div>
         </div>
 
