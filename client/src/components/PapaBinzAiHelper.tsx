@@ -414,6 +414,33 @@ export function PapaBinzAiChatModal({
   const [minimized, setMinimized] = useState(false);
   const lang = useAppLang();
   const [expanded, setExpanded] = useState(false);
+  // Docked box: its bottom lines up exactly with the bottom of the Dividend Telemetry box (PC symmetry)
+  const dockRef = useRef<HTMLDivElement | null>(null);
+  const [dockH, setDockH] = useState<number | null>(null);
+  useEffect(() => {
+    if (!docked) return;
+    const fit = () => {
+      const box = dockRef.current;
+      const tel = (document.querySelector('[data-testid="dividend-telemetry"]') ??
+        document.querySelector('[data-testid="thermo-right-extras"] > :last-child')) as HTMLElement | null;
+      if (!box || !box.offsetParent) return;
+      if (!tel) return setDockH(330);
+      const target = Math.round(tel.getBoundingClientRect().bottom - box.getBoundingClientRect().top);
+      setDockH(target >= 260 ? target : 260);
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    const right = document.querySelector('[data-testid="thermo-right-extras"]');
+    if (right) ro.observe(right);
+    if (document.body) ro.observe(document.body);
+    window.addEventListener("resize", fit);
+    const t = window.setInterval(fit, 3000); // panels above can change height (live data, sync)
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", fit);
+      window.clearInterval(t);
+    };
+  }, [docked, expanded]);
 
   const clampPos = (x: number, y: number) => {
     const el = boxRef.current;
@@ -876,6 +903,8 @@ export function PapaBinzAiChatModal({
             ? "fixed z-50 left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(760px,calc(100vw-32px))] h-[min(82vh,760px)] rounded-2xl border-2 border-emerald-500/60 bg-card text-card-foreground shadow-2xl flex flex-col overflow-hidden"
             : "w-full rounded-2xl border-2 border-emerald-500/45 bg-card text-card-foreground shadow-md flex flex-col overflow-hidden"
         }
+        ref={dockRef}
+        style={!expanded ? { height: dockH ?? 330 } : undefined}
         data-testid="papabinz-ai-docked"
       >
         <div className="flex items-center gap-2.5 px-3 pt-3 pb-2 border-b border-border/60">
@@ -900,7 +929,7 @@ export function PapaBinzAiChatModal({
           </button>
         </div>
         {messages.length === 0 && !thinking ? (
-          <div className={`${expanded ? "flex-1" : "h-56"} p-3 flex flex-col gap-1 justify-end`} data-testid="papabinz-ai-docked-empty">
+          <div className="flex-1 min-h-0 p-3 flex flex-col gap-1 justify-end" data-testid="papabinz-ai-docked-empty">
             <div className="text-[10px] text-muted-foreground">Try a question:</div>
             {(lang === "fr"
               ? ["Comment va le marché aujourd'hui ?", "Quel est le total de mon portefeuille ?", "Compare ENB et TRP"]
@@ -920,7 +949,7 @@ export function PapaBinzAiChatModal({
             ))}
           </div>
         ) : (
-          messageList(expanded ? "flex-1 text-sm" : "h-56")
+          messageList(expanded ? "flex-1 min-h-0 text-sm" : "flex-1 min-h-0 basis-0")
         )}
         <div className="border-t border-border/60">{inputForm}</div>
         {messages.length > 0 && (
