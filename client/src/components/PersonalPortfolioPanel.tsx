@@ -33,6 +33,8 @@ import {
   type PersonalPortfolioAnalyticsData,
 } from "@/components/PersonalPortfolioChartBanner";
 import { PortfolioAllocationChart } from "@/components/PortfolioAllocationChart";
+import { ScreenshotImportDialog } from "@/components/ScreenshotImportDialog";
+import { Camera } from "lucide-react";
 
 export type PortfolioItemStatus = "future" | "owned";
 
@@ -352,6 +354,65 @@ export function PersonalPortfolioPanel({
   const persist = (next: PersonalPortfolioItem[]) => {
     setItems(next);
     savePersonalPortfolio(next);
+  };
+
+  const [shotOpen, setShotOpen] = useState(false);
+  const ownedTickers = useMemo(() => new Set(items.map((it) => it.shortTicker.toUpperCase())), [items]);
+
+  /** Save holdings read from a screenshot: update existing tickers, add new ones as Owned. */
+  const handleScreenshotImport = async (rows: { ticker: string; amountCad: number }[], note: string) => {
+    let next = [...items];
+    let added = 0;
+    let updated = 0;
+    for (const { ticker, amountCad } of rows) {
+      const clean = ticker.replace(/\.(TO|V|NE|CN)$/i, "");
+      const idx = next.findIndex((it) => it.shortTicker.toUpperCase() === clean);
+      if (idx >= 0) {
+        next[idx] = { ...next[idx], status: "owned", amountCad, note: note || next[idx].note };
+        updated++;
+        continue;
+      }
+      let matched = stocks.find(
+        (st) => st.shortTicker.toUpperCase() === clean || st.symbol.toUpperCase() === `${clean}.TO`
+      );
+      if (!matched) {
+        try {
+          const fetched = await fetchCustomCanadianStock(clean);
+          if (fetched) {
+            matched = fetched;
+            onAddCustomStock?.(fetched);
+          }
+        } catch {
+          /* unknown ticker: keep it with basic info */
+        }
+      }
+      const symbol = matched?.symbol ?? `${clean}.TO`;
+      next = [
+        {
+          id: `${symbol}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          symbol,
+          shortTicker: matched?.shortTicker ?? clean,
+          name: matched?.name ?? `${clean} (TSX)`,
+          status: "owned",
+          amountCad,
+          targetPrice: null,
+          note,
+          addedAt: new Date().toISOString(),
+          lastPrice: matched?.price ?? null,
+          dividendYieldTTM: matched?.dividendYieldTTM ?? null,
+          dividendPerShareAnnual: matched?.dividendPerShareAnnual ?? null,
+          exDividendDate: matched?.exDividendDate ?? null,
+          payoutMonths: matched?.payoutMonths ?? null,
+        },
+        ...next,
+      ];
+      added++;
+    }
+    persist(next);
+    toast({
+      title: "Screenshot import saved",
+      description: `${added} added, ${updated} updated in your Owned holdings (saved privately in this browser).`,
+    });
   };
 
   // Live autocomplete across built-in stocks and all Canadian TSX/TSXV/NEO/CSE tickers
@@ -702,6 +763,24 @@ export function PersonalPortfolioPanel({
             className="hidden"
             onChange={(e) => void handleImportBackup(e.target.files?.[0] ?? null)}
             data-testid="input-portfolio-import-file"
+          />
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => setShotOpen(true)}
+            className="h-7 px-2.5 text-xs gap-1 bg-sky-600 hover:bg-sky-700 text-white font-semibold"
+            data-testid="btn-portfolio-screenshot-import"
+            title="Read your holdings from a Wealthsimple screenshot, privately on this device"
+          >
+            <Camera className="w-3.5 h-3.5" />
+            <span>Import from Screenshot</span>
+          </Button>
+          <ScreenshotImportDialog
+            open={shotOpen}
+            onOpenChange={setShotOpen}
+            stocks={stocks}
+            ownedTickers={ownedTickers}
+            onConfirm={handleScreenshotImport}
           />
           <Button
             type="button"
