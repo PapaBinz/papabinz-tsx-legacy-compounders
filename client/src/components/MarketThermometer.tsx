@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { useEffect } from "react";
 import { DailyInvestorQuote } from "@/components/DailyInvestorQuote";
-import { TsxMarketStatus, MarketPulse, IncomeSidePanel, PortfolioPieBox } from "@/components/ThermoSidePanels";
+import { TsxMarketStatus, MarketPulse, IncomeSidePanel } from "@/components/ThermoSidePanels";
 
 interface IndexQuote {
   price: number | null;
@@ -186,7 +186,6 @@ export function MarketThermometer() {
             <div className="hidden lg:flex flex-col gap-3 w-full max-w-[240px] mt-2" data-testid="thermo-left-extras">
               <TsxMarketStatus />
               <MarketPulse />
-              <PortfolioPieBox />
             </div>
           </div>
 
