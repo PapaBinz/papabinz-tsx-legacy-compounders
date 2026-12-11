@@ -1,3 +1,4 @@
+import type React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { useEffect } from "react";
@@ -155,7 +156,7 @@ function ThermoTube({
   );
 }
 
-export function MarketThermometer() {
+export function MarketThermometer({ aiSlot }: { aiSlot?: React.ReactNode } = {}) {
   const tsx = useIndex("/api/tsx-index");
   const nyse = useIndex("/api/us-index/nyse");
   const nasdaq = useIndex("/api/us-index/nasdaq");
@@ -186,6 +187,7 @@ export function MarketThermometer() {
             <div className="hidden lg:flex flex-col gap-3 w-full max-w-[240px] mt-2" data-testid="thermo-left-extras">
               <TsxMarketStatus />
               <MarketPulse />
+              {aiSlot}
             </div>
           </div>
 

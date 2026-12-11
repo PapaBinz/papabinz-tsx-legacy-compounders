@@ -8,6 +8,7 @@ import { loadPersonalPortfolio } from "@/components/PersonalPortfolioPanel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { useAppLang } from "@/lib/i18n";
 import { useMarketMood } from "@/components/MarketThermometer";
 import { ExternalLink, Send, X, Sparkles, Loader2, Minus, Maximize2, Move } from "lucide-react";
 
@@ -377,15 +378,19 @@ export function PapaBinzAiChatModal({
   open,
   onClose,
   stocks,
+  docked = false,
 }: {
   open: boolean;
   onClose: () => void;
   stocks: StockScreenerRow[];
+  /** Docked = always-open chat box inside the page (PC main page), no drag, no close. */
+  docked?: boolean;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [thinking, setThinking] = useState(false);
   const endRef = useRef<HTMLDivElement | null>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
   const boxRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<{ dx: number; dy: number; id: number } | null>(null);
   const POS_KEY = "papabinz_ai_box_pos_v1";
@@ -400,6 +405,7 @@ export function PapaBinzAiChatModal({
     }
   });
   const [minimized, setMinimized] = useState(false);
+  const lang = useAppLang();
 
   const clampPos = (x: number, y: number) => {
     const el = boxRef.current;
@@ -451,12 +457,12 @@ export function PapaBinzAiChatModal({
   }, [open, minimized]);
 
   useEffect(() => {
-    if (open && !minimized) {
-      endRef.current?.scrollIntoView({ behavior: "smooth" });
-    }
-  }, [messages, open, minimized]);
+    // Scroll only inside the chat list (never the whole page)
+    const el = listRef.current;
+    if ((open || docked) && !minimized && el) el.scrollTop = el.scrollHeight;
+  }, [messages, open, minimized, thinking, docked]);
 
-  if (!open) return null;
+  if (!open && !docked) return null;
 
   const answerQuestion = async (rawQ: string) => {
     const q = rawQ.trim();
@@ -478,7 +484,7 @@ export function PapaBinzAiChatModal({
 
       // 1) Private Portfolio Questions (kept strictly in browser localStorage)
       if (
-        /\b(my portfolio|portfolio|pierre|flora|my dividend|my holdings|how much do i|my total)\b/i.test(
+        /\b(my portfolio|portfolio|portefeuille|pierre|flora|my dividend|my holdings|how much do i|my total)\b/i.test(
           q
         )
       ) {
@@ -765,6 +771,128 @@ export function PapaBinzAiChatModal({
     }
   };
 
+  const messageList = (heightClass: string) => (
+    <div ref={listRef} className={`overflow-y-auto p-3 space-y-2.5 text-xs ${heightClass}`} data-testid="papabinz-ai-messages">
+      {messages.map((m) => (
+        <div key={m.id} className={`flex flex-col ${m.role === "user" ? "items-end" : "items-start"}`}>
+          <div
+            className={`max-w-[92%] rounded-xl px-3 py-2 whitespace-pre-line leading-relaxed break-words ${
+              m.role === "user" ? "bg-red-600 text-white font-medium" : "bg-muted/70 text-foreground border"
+            }`}
+          >
+            {m.role === "assistant" ? renderRichText(m.text) : m.text}
+            {m.role === "assistant" && m.webQuery && (
+              <div className="mt-2 pt-2 border-t border-border/60">
+                <a
+                  href={`https://www.perplexity.ai/search?q=${encodeURIComponent(m.webQuery)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-[11px] font-bold text-red-600 dark:text-red-400 hover:underline"
+                  data-testid="link-ask-free-web-ai"
+                >
+                  <Sparkles className="w-3 h-3" />
+                  <span>Ask Free Perplexity AI (Full Web Answer)</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
+            )}
+          </div>
+        </div>
+      ))}
+      {thinking && (
+        <div className="flex items-center gap-1.5 text-muted-foreground text-xs px-1">
+          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+        </div>
+      )}
+      <div ref={endRef} />
+    </div>
+  );
+
+  const inputForm = (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        void answerQuestion(input);
+      }}
+      className="p-2.5 bg-card flex items-center gap-2"
+    >
+      <Input
+        type="text"
+        value={input}
+        onChange={(e) => setInput(e.target.value)}
+        placeholder={lang === "fr" ? "Votre question..." : "Ask anything..."}
+        className="h-9 text-xs flex-1 min-w-0"
+        data-testid="input-papabinz-ai-question"
+      />
+      <Button
+        type="submit"
+        size="sm"
+        disabled={thinking || !input.trim()}
+        className="h-9 px-3 bg-red-600 hover:bg-red-700 text-white border-0 shrink-0 gap-1"
+        data-testid="btn-send-papabinz-ai"
+        aria-label={lang === "fr" ? "Envoyer" : "Send"}
+        title={lang === "fr" ? "Envoyer" : "Send"}
+      >
+        <Send className="w-3.5 h-3.5" />
+        {!docked && <span>Ask</span>}
+      </Button>
+    </form>
+  );
+
+  if (docked) {
+    return (
+      <div
+        className="w-full rounded-2xl border-2 border-emerald-500/45 bg-card text-card-foreground shadow-md flex flex-col overflow-hidden"
+        data-testid="papabinz-ai-docked"
+      >
+        <div className="flex items-center gap-2.5 px-3 pt-3 pb-2 border-b border-border/60">
+          <div className="relative w-14 h-14 shrink-0 p-0.5 rounded-full bg-emerald-500 border-2 border-white/95 shadow-md">
+            <WavingOldManSvg className="w-full h-full" />
+          </div>
+          <div className="min-w-0">
+            <div className="text-sm font-extrabold text-emerald-500 leading-tight">PapaBinZ AI</div>
+            <div className="text-[10px] text-muted-foreground leading-snug">Ask me about TSX stocks, ETFs, dividends or your portfolio.</div>
+          </div>
+        </div>
+        {messages.length === 0 && !thinking ? (
+          <div className="h-56 p-3 flex flex-col gap-1.5 justify-end" data-testid="papabinz-ai-docked-empty">
+            <div className="text-[11px] text-muted-foreground mb-1">Try a question:</div>
+            {(lang === "fr"
+              ? ["Comment va le marché aujourd'hui ?", "Quel est le total de mon portefeuille ?", "Compare ENB et TRP"]
+              : ["How is the market today?", "What is my portfolio total?", "Compare ENB and TRP"]
+            ).map((q, i) => (
+              <button
+                key={q}
+                type="button"
+                onClick={() => void answerQuestion(q)}
+                className={`text-left rounded-lg px-2.5 py-1.5 text-[11px] font-bold text-white ${
+                  ["bg-sky-600 hover:bg-sky-700", "bg-violet-600 hover:bg-violet-700", "bg-amber-600 hover:bg-amber-700"][i]
+                }`}
+                data-testid={`btn-ai-suggest-${i}`}
+              >
+                {q}
+              </button>
+            ))}
+          </div>
+        ) : (
+          messageList("h-56")
+        )}
+        <div className="border-t border-border/60">{inputForm}</div>
+        {messages.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setMessages([])}
+            className="mx-2.5 mb-2 h-7 rounded-md bg-slate-600 hover:bg-slate-700 text-white text-[11px] font-bold"
+            data-testid="btn-ai-clear-chat"
+          >
+            Clear conversation
+          </button>
+        )}
+        <div className="px-3 pb-2 text-[10px] text-muted-foreground">For information only. Not financial advice.</div>
+      </div>
+    );
+  }
+
   return (
     <div
       ref={boxRef}
@@ -821,76 +949,8 @@ export function PapaBinzAiChatModal({
 
       {!minimized && (
       <>
-      {/* Messages */}
-      {(messages.length > 0 || thinking) && (
-      <div className="flex-1 overflow-y-auto p-3 space-y-2.5 text-xs">
-        {messages.map((m) => (
-          <div
-            key={m.id}
-            className={`flex flex-col ${m.role === "user" ? "items-end" : "items-start"}`}
-          >
-            <div
-              className={`max-w-[90%] rounded-xl px-3 py-2 whitespace-pre-line leading-relaxed ${
-                m.role === "user"
-                  ? "bg-red-600 text-white font-medium"
-                  : "bg-muted/70 text-foreground border"
-              }`}
-            >
-              {m.role === "assistant" ? renderRichText(m.text) : m.text}
-              {m.role === "assistant" && m.webQuery && (
-                <div className="mt-2 pt-2 border-t border-border/60">
-                  <a
-                    href={`https://www.perplexity.ai/search?q=${encodeURIComponent(m.webQuery)}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 text-[11px] font-bold text-red-600 dark:text-red-400 hover:underline"
-                    data-testid="link-ask-free-web-ai"
-                  >
-                    <Sparkles className="w-3 h-3" />
-                    <span>Ask Free Perplexity AI (Full Web Answer)</span>
-                    <ExternalLink className="w-3 h-3" />
-                  </a>
-                </div>
-              )}
-            </div>
-          </div>
-        ))}
-        {thinking && (
-          <div className="flex items-center gap-1.5 text-muted-foreground text-xs px-1">
-            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-          </div>
-        )}
-        <div ref={endRef} />
-      </div>
-      )}
-
-      {/* Input Form */}
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void answerQuestion(input);
-        }}
-        className="p-2.5 bg-card flex items-center gap-2"
-      >
-        <Input
-          type="text"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask anything..."
-          className="h-9 text-xs flex-1"
-          data-testid="input-papabinz-ai-question"
-        />
-        <Button
-          type="submit"
-          size="sm"
-          disabled={thinking || !input.trim()}
-          className="h-9 px-3 bg-red-600 hover:bg-red-700 text-white border-0 shrink-0 gap-1"
-          data-testid="btn-send-papabinz-ai"
-        >
-          <Send className="w-3.5 h-3.5" />
-          <span>Ask</span>
-        </Button>
-      </form>
+      {(messages.length > 0 || thinking) && messageList("flex-1")}
+      {inputForm}
       </>
       )}
 

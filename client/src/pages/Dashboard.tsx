@@ -754,7 +754,9 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
           </div>
         ) : (
           <>
-        <MarketThermometer />
+        <MarketThermometer
+          aiSlot={<PapaBinzAiChatModal docked open onClose={() => {}} stocks={allSimulatorStocks} />}
+        />
         <TsxMarketBanner stocks={stocks} />
         <TsxMarketBanner
           stocks={stocks}
@@ -1899,7 +1901,8 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
         onToggleBasket={toggleBasketStock}
       />
 
-      {/* Floating PapaBinZ AI face: always visible, draggable */}
+      {/* Floating PapaBinZ AI face + chat. On PC main page the chat is docked in the thermometer, so hide these there. */}
+      <div className={quickPanel === "personal-portfolio" ? "" : "lg:hidden"} data-testid="papabinz-ai-floating-wrap">
       <FloatingPapaBinzAiButton
         onClick={() => setAiHelperOpen((v) => !v)}
         isOpen={aiHelperOpen}
@@ -1911,6 +1914,7 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
         onClose={() => setAiHelperOpen(false)}
         stocks={allSimulatorStocks}
       />
+      </div>
     </div>
   );
 }

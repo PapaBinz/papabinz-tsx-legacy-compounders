@@ -271,7 +271,8 @@
 :root { --mood-rgb: 245, 158, 11; }
 .btn-papabinz-mood-flash {
   background: radial-gradient(circle at 30% 25%, rgba(255,255,255,.55), rgb(var(--mood-rgb)) 55%, rgba(0,0,0,.35) 100%), rgb(var(--mood-rgb));
-  animation: papabinzMoodFlash 1.5s ease-in-out infinite;
+  /* Steady ring, no non-stop glow */
+  box-shadow: 0 0 0 2px rgba(var(--mood-rgb), 0.55), 0 4px 12px rgba(0,0,0,.4);
   transition: background 0.8s ease;
 }
 @keyframes papabinzMoodFlash {
