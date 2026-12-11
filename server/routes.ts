@@ -333,6 +333,62 @@ export async function registerRoutes(
   // Market Pulse: Canadian fear index (VIXC), CAD/USD and the Canada 10-year bond yield. Free sources, short cache.
   let pulseCache: { at: number; data: any } | null = null;
   let bondCache: { at: number; data: any } | null = null;
+  // World indices for the scrolling ticker tape (Yahoo chart meta, 60 s cache)
+  const WORLD_INDICES: Array<{ sym: string; name: string; region: string; dec?: number }> = [
+    { sym: "^GSPTSE", name: "S&P/TSX", region: "CA" },
+    { sym: "^DJI", name: "DOW JONES", region: "US" },
+    { sym: "^GSPC", name: "S&P 500", region: "US" },
+    { sym: "^IXIC", name: "NASDAQ", region: "US" },
+    { sym: "^RUT", name: "RUSSELL 2000", region: "US" },
+    { sym: "^FCHI", name: "CAC 40", region: "FR" },
+    { sym: "^GDAXI", name: "DAX", region: "DE" },
+    { sym: "^FTSE", name: "FTSE 100", region: "UK" },
+    { sym: "^STOXX50E", name: "EURO STOXX 50", region: "EU" },
+    { sym: "^N225", name: "NIKKEI 225", region: "JP" },
+    { sym: "^HSI", name: "HANG SENG", region: "HK" },
+    { sym: "GC=F", name: "GOLD", region: "USD" },
+    { sym: "CL=F", name: "WTI OIL", region: "USD" },
+    { sym: "CADUSD=X", name: "CAD/USD", region: "FX", dec: 4 },
+  ];
+  let worldCache: { at: number; data: any } | null = null;
+  app.get("/api/world-indices", async (_req, res) => {
+    try {
+      if (worldCache && Date.now() - worldCache.at < 60_000) return res.json(worldCache.data);
+      const rows = await Promise.all(
+        WORLD_INDICES.map(async (ix) => {
+          try {
+            const r = await fetch(
+              `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ix.sym)}?range=1d&interval=15m`,
+              { headers: { "User-Agent": "Mozilla/5.0" } }
+            );
+            const m: any = (await r.json())?.chart?.result?.[0]?.meta;
+            const price = typeof m?.regularMarketPrice === "number" ? m.regularMarketPrice : null;
+            const prev = typeof m?.previousClose === "number" ? m.previousClose : typeof m?.chartPreviousClose === "number" ? m.chartPreviousClose : null;
+            if (price === null) return null;
+            return {
+              symbol: ix.sym,
+              name: ix.name,
+              region: ix.region,
+              decimals: ix.dec ?? 2,
+              price,
+              change: prev ? price - prev : null,
+              changePct: prev ? ((price - prev) / prev) * 100 : null,
+              time: typeof m?.regularMarketTime === "number" ? m.regularMarketTime * 1000 : null,
+            };
+          } catch {
+            return null;
+          }
+        })
+      );
+      const data = { updatedAt: Date.now(), items: rows.filter(Boolean) };
+      if (data.items.length) worldCache = { at: Date.now(), data };
+      res.json(data);
+    } catch (err) {
+      console.error("Error fetching /api/world-indices:", err);
+      res.status(500).json({ items: [] });
+    }
+  });
+
   app.get("/api/market-pulse", async (_req, res) => {
     try {
       if (pulseCache && Date.now() - pulseCache.at < 60_000) return res.json(pulseCache.data);
