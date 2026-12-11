@@ -351,25 +351,32 @@ const FINANCE_KB: Array<{ keywords: RegExp; answer: string }> = [
   },
 ];
 
-function formatStockSummary(s: StockScreenerRow): string {
+const RISK_FR: Record<string, string> = { "Very Low": "Très faible", Low: "Faible", Moderate: "Modéré", Elevated: "Élevé", High: "Très élevé" };
+
+function formatStockSummary(s: StockScreenerRow, fr = false): string {
   const risk = computeStockRisk(s);
+  const x = s as StockScreenerRow & { dividendGrowth5Y?: number | null; payoutMonths?: string | null };
+  const chg = typeof s.changesPercentage === "number" ? s.changesPercentage : 0;
+  const na = fr ? "N/D" : "N/A";
   const parts: string[] = [
     `${s.shortTicker} — ${s.name}`,
-    `• Price: ${formatCAD(s.price)} (${s.changesPercentage >= 0 ? "+" : ""}${s.changesPercentage.toFixed(2)}% today)`,
-    `• Dividend Yield: ${s.dividendYieldTTM !== null ? formatPct(s.dividendYieldTTM) : "N/A"}`,
+    fr
+      ? `• Prix : ${formatCAD(s.price)} (${chg >= 0 ? "+" : ""}${chg.toFixed(2)} % aujourd'hui)`
+      : `• Price: ${formatCAD(s.price)} (${chg >= 0 ? "+" : ""}${chg.toFixed(2)}% today)`,
+    `• ${fr ? "Rendement du dividende :" : "Dividend Yield:"} ${s.dividendYieldTTM != null ? formatPct(s.dividendYieldTTM) : na}`,
   ];
-  if (s.dividendGrowth5Y !== null) {
-    parts.push(`• 5Y Dividend Growth: ${formatPct(s.dividendGrowth5Y)}/yr`);
+  if (typeof x.dividendGrowth5Y === "number") {
+    parts.push(fr ? `• Croissance du dividende 5 ans : ${formatPct(x.dividendGrowth5Y)}/an` : `• 5Y Dividend Growth: ${formatPct(x.dividendGrowth5Y)}/yr`);
   }
-  if (s.pe !== null) {
-    parts.push(`• P/E Ratio: ${s.pe.toFixed(1)}x`);
+  if (typeof s.pe === "number") {
+    parts.push(fr ? `• Ratio cours/bénéfice : ${s.pe.toFixed(1)}x` : `• P/E Ratio: ${s.pe.toFixed(1)}x`);
   }
-  parts.push(`• Risk Rating: ${risk.level}/5 (${risk.label})`);
+  parts.push(fr ? `• Niveau de risque : ${risk.level}/5 (${RISK_FR[risk.label] ?? risk.label})` : `• Risk Rating: ${risk.level}/5 (${risk.label})`);
   if (s.exDividendDate) {
-    parts.push(`• Next/Recent Ex-Div: ${s.exDividendDate}`);
+    parts.push(fr ? `• Date ex-dividende (prochaine ou récente) : ${s.exDividendDate}` : `• Next/Recent Ex-Div: ${s.exDividendDate}`);
   }
-  if (s.payoutMonths) {
-    parts.push(`• Pays: ${s.payoutMonths}`);
+  if (x.payoutMonths) {
+    parts.push(fr ? `• Versements : ${x.payoutMonths}` : `• Pays: ${x.payoutMonths}`);
   }
   return parts.join("\n");
 }
@@ -406,6 +413,7 @@ export function PapaBinzAiChatModal({
   });
   const [minimized, setMinimized] = useState(false);
   const lang = useAppLang();
+  const [expanded, setExpanded] = useState(false);
 
   const clampPos = (x: number, y: number) => {
     const el = boxRef.current;
@@ -462,6 +470,15 @@ export function PapaBinzAiChatModal({
     if ((open || docked) && !minimized && el) el.scrollTop = el.scrollHeight;
   }, [messages, open, minimized, thinking, docked]);
 
+  useEffect(() => {
+    if (!expanded) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setExpanded(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [expanded]);
+
   if (!open && !docked) return null;
 
   const answerQuestion = async (rawQ: string) => {
@@ -490,8 +507,9 @@ export function PapaBinzAiChatModal({
       ) {
         const saved = loadPersonalPortfolio();
         if (saved.length === 0) {
-          reply =
-            "Your Personal Investment Portfolio in this browser is currently empty. Click the Personal Investment Portfolio button to add your tickers and exact dollar amounts, and I can summarize your totals and dividend income anytime.";
+          reply = lang === "fr"
+            ? "Votre portefeuille est vide dans ce navigateur. Cliquez sur le bouton du portefeuille personnel pour ajouter vos titres et leurs montants, et je pourrai résumer vos totaux et vos dividendes."
+            : "Your Personal Investment Portfolio in this browser is currently empty. Click the Personal Investment Portfolio button to add your tickers and exact dollar amounts, and I can summarize your totals and dividend income anytime.";
         } else {
           const calc = (list: typeof saved) => {
             let total = 0;
@@ -519,14 +537,28 @@ export function PapaBinzAiChatModal({
             const f = calc(floraList);
             const combTotal = p.total + f.total;
             const combDiv = p.annualDiv + f.annualDiv;
-            reply = [
+            const m2 = (v: number) => v.toLocaleString("fr-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " $";
+            const m0 = (v: number) => Math.round(v).toLocaleString("fr-CA") + " $";
+            reply = lang === "fr" ? [
+              "Résumé privé du portefeuille (dans votre navigateur seulement) :",
+              `• Pierre (${p.count} titres) : ${m2(p.total)} | Div. estimés : ${m0(p.annualDiv)}/an (${m0(p.monthlyDiv)}/mois)`,
+              `• Flora (${f.count} titres) : ${m2(f.total)} | Div. estimés : ${m0(f.annualDiv)}/an (${m0(f.monthlyDiv)}/mois)`,
+              `• Pierre + Flora (${p.count + f.count} titres) : ${m2(combTotal)} | Div. estimés : ${m0(combDiv)}/an (${m0(combDiv / 12)}/mois)`,
+            ].join("\n") : [
               "Private Portfolio Summary (from your browser only):",
               `• Pierre Portfolio (${p.count} tickers): $${p.total.toLocaleString("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} | Est. Div: $${Math.round(p.annualDiv).toLocaleString("en-CA")}/yr ($${Math.round(p.monthlyDiv).toLocaleString("en-CA")}/mo)`,
               `• Flora Portfolio (${f.count} tickers): $${f.total.toLocaleString("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} | Est. Div: $${Math.round(f.annualDiv).toLocaleString("en-CA")}/yr ($${Math.round(f.monthlyDiv).toLocaleString("en-CA")}/mo)`,
               `• Pierre + Flora Combined (${p.count + f.count} tickers): $${combTotal.toLocaleString("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} | Est. Div: $${Math.round(combDiv).toLocaleString("en-CA")}/yr ($${Math.round(combDiv / 12).toLocaleString("en-CA")}/mo)`,
             ].join("\n");
           } else {
-            reply = [
+            const m2 = (v: number) => v.toLocaleString("fr-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " $";
+            const m0 = (v: number) => Math.round(v).toLocaleString("fr-CA") + " $";
+            reply = lang === "fr" ? [
+              `Votre portefeuille privé (${allStats.count} titres) :`,
+              `• Valeur totale : ${m2(allStats.total)}`,
+              `• Dividendes annuels estimés : ${m0(allStats.annualDiv)}/an (${m0(allStats.monthlyDiv)}/mois)`,
+              `• Titres : ${saved.map((s) => s.shortTicker).join(", ")}`,
+            ].join("\n") : [
               `Your Private Portfolio (${allStats.count} saved tickers):`,
               `• Total Value: $${allStats.total.toLocaleString("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
               `• Est. Annual Dividends: $${Math.round(allStats.annualDiv).toLocaleString("en-CA")}/yr ($${Math.round(allStats.monthlyDiv).toLocaleString("en-CA")}/mo)`,
@@ -733,14 +765,14 @@ export function PapaBinzAiChatModal({
         if (matchedStocks.length >= 2) {
           const [a, b] = matchedStocks;
           reply = [
-            `Side-by-Side Comparison: ${a.shortTicker} vs ${b.shortTicker}`,
+            lang === "fr" ? `Comparaison : ${a.shortTicker} et ${b.shortTicker}` : `Side-by-Side Comparison: ${a.shortTicker} vs ${b.shortTicker}`,
             "",
-            formatStockSummary(a),
+            formatStockSummary(a, lang === "fr"),
             "",
-            formatStockSummary(b),
+            formatStockSummary(b, lang === "fr"),
           ].join("\n");
         } else if (matchedStocks.length === 1) {
-          reply = formatStockSummary(matchedStocks[0]);
+          reply = formatStockSummary(matchedStocks[0], lang === "fr");
         }
       }
 
@@ -752,9 +784,12 @@ export function PapaBinzAiChatModal({
         }
       }
 
-      // 5) Any Other Topic -> Free Perplexity Web AI handoff
+      // 5) Nothing found: answer inside the box (never send the user out of the app)
       if (!reply) {
-        reply = `That is a great general question outside the built-in TSX finance database. Click the free button below to get a full AI answer on "${q}" right away at zero cost.`;
+        reply =
+          lang === "fr"
+            ? "Je n'ai pas trouvé de réponse fiable à cette question pour le moment. Essayez de la reformuler, ou demandez-moi un symbole TSX (ex. ENB), un FNB, les dividendes ou votre portefeuille."
+            : "I could not find a reliable answer to that right now. Try rephrasing it, or ask me about a TSX ticker (e.g. ENB), an ETF, dividends or your portfolio.";
       }
 
       setMessages((prev) => [
@@ -763,7 +798,7 @@ export function PapaBinzAiChatModal({
           id: `a_${Date.now()}`,
           role: "assistant",
           text: reply,
-          webQuery: answeredByLiveAi ? undefined : q,
+          
         },
       ]);
     } finally {
@@ -781,21 +816,6 @@ export function PapaBinzAiChatModal({
             }`}
           >
             {m.role === "assistant" ? renderRichText(m.text) : m.text}
-            {m.role === "assistant" && m.webQuery && (
-              <div className="mt-2 pt-2 border-t border-border/60">
-                <a
-                  href={`https://www.perplexity.ai/search?q=${encodeURIComponent(m.webQuery)}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-[11px] font-bold text-red-600 dark:text-red-400 hover:underline"
-                  data-testid="link-ask-free-web-ai"
-                >
-                  <Sparkles className="w-3 h-3" />
-                  <span>Ask Free Perplexity AI (Full Web Answer)</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
-              </div>
-            )}
           </div>
         </div>
       ))}
@@ -841,21 +861,46 @@ export function PapaBinzAiChatModal({
 
   if (docked) {
     return (
+      <>
+      {expanded && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60"
+          onClick={() => setExpanded(false)}
+          aria-hidden="true"
+          data-testid="ai-expand-backdrop"
+        />
+      )}
       <div
-        className="w-full rounded-2xl border-2 border-emerald-500/45 bg-card text-card-foreground shadow-md flex flex-col overflow-hidden"
+        className={
+          expanded
+            ? "fixed z-50 left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(760px,calc(100vw-32px))] h-[min(82vh,760px)] rounded-2xl border-2 border-emerald-500/60 bg-card text-card-foreground shadow-2xl flex flex-col overflow-hidden"
+            : "w-full rounded-2xl border-2 border-emerald-500/45 bg-card text-card-foreground shadow-md flex flex-col overflow-hidden"
+        }
         data-testid="papabinz-ai-docked"
       >
         <div className="flex items-center gap-2.5 px-3 pt-3 pb-2 border-b border-border/60">
           <div className="relative w-14 h-14 shrink-0 p-0.5 rounded-full bg-emerald-500 border-2 border-white/95 shadow-md">
             <WavingOldManSvg className="w-full h-full" />
           </div>
-          <div className="min-w-0">
-            <div className="text-sm font-extrabold text-emerald-500 leading-tight">PapaBinZ AI</div>
-            <div className="text-[10px] text-muted-foreground leading-snug">Ask me about TSX stocks, ETFs, dividends or your portfolio.</div>
+          <div className="flex-1 text-lg font-extrabold text-emerald-500 leading-tight" data-testid="text-ai-docked-title">
+            {lang === "fr" ? "Question ?" : "Question?"}
           </div>
+          <button
+            type="button"
+            onClick={() => setExpanded((v) => !v)}
+            className={`h-8 px-2 inline-flex items-center gap-1 rounded-md text-white text-[11px] font-bold shrink-0 ${
+              expanded ? "bg-amber-600 hover:bg-amber-700" : "bg-sky-600 hover:bg-sky-700"
+            }`}
+            aria-label={expanded ? (lang === "fr" ? "Réduire" : "Shrink") : (lang === "fr" ? "Agrandir" : "Enlarge")}
+            title={expanded ? (lang === "fr" ? "Réduire" : "Shrink") : (lang === "fr" ? "Agrandir" : "Enlarge")}
+            data-testid="btn-ai-expand"
+          >
+            {expanded ? <Minus className="w-4 h-4" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            {expanded && <span>{lang === "fr" ? "Réduire" : "Shrink"}</span>}
+          </button>
         </div>
         {messages.length === 0 && !thinking ? (
-          <div className="h-56 p-3 flex flex-col gap-1.5 justify-end" data-testid="papabinz-ai-docked-empty">
+          <div className={`${expanded ? "flex-1" : "h-56"} p-3 flex flex-col gap-1.5 justify-end`} data-testid="papabinz-ai-docked-empty">
             <div className="text-[11px] text-muted-foreground mb-1">Try a question:</div>
             {(lang === "fr"
               ? ["Comment va le marché aujourd'hui ?", "Quel est le total de mon portefeuille ?", "Compare ENB et TRP"]
@@ -875,13 +920,13 @@ export function PapaBinzAiChatModal({
             ))}
           </div>
         ) : (
-          messageList("h-56")
+          messageList(expanded ? "flex-1 text-sm" : "h-56")
         )}
         <div className="border-t border-border/60">{inputForm}</div>
         {messages.length > 0 && (
           <button
             type="button"
-            onClick={() => setMessages([])}
+            onClick={() => { setMessages([]); setExpanded(false); }}
             className="mx-2.5 mb-2 h-7 rounded-md bg-slate-600 hover:bg-slate-700 text-white text-[11px] font-bold"
             data-testid="btn-ai-clear-chat"
           >
@@ -890,6 +935,7 @@ export function PapaBinzAiChatModal({
         )}
         <div className="px-3 pb-2 text-[10px] text-muted-foreground">For information only. Not financial advice.</div>
       </div>
+      </>
     );
   }
 
