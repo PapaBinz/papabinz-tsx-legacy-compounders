@@ -1161,5 +1161,8 @@
 "No internet, will sync later": "Pas d'Internet, synchro plus tard",
 "Off": "Désactivé",
 "Wrong household code on this phone.": "Mauvais code de foyer sur ce téléphone.",
-"Starting…": "Démarrage…"
+"Starting…": "Démarrage…",
+"Text the code": "Envoyer le code par texto",
+"Phone number (optional)": "Numéro de téléphone (facultatif)",
+"Opens Messages with the code already written. Add the number once, or pick the person in Messages. The number stays on this phone only.": "Ouvre Messages avec le code déjà écrit. Entrez le numéro une fois, ou choisissez la personne dans Messages. Le numéro reste seulement sur ce téléphone."
 }

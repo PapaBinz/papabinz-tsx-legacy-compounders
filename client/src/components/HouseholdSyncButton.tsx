@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Users, Copy, Check, Share2, Loader2, RefreshCw, ShieldCheck } from "lucide-react";
+import { Users, Copy, Check, Share2, Loader2, RefreshCw, ShieldCheck, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getAppLang } from "@/lib/i18n";
 import { Input } from "@/components/ui/input";
@@ -67,6 +67,13 @@ export function HouseholdSyncButton() {
   const [preview, setPreview] = useState<{ code: string; holdings: number } | null>(null);
   const [copied, setCopied] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [smsTo, setSmsTo] = useState<string>(() => {
+    try {
+      return localStorage.getItem("papabinz_household_sms_to_v1") || "";
+    } catch {
+      return "";
+    }
+  });
 
   const line = statusLine(code, status);
   const localCount = (() => {
@@ -134,6 +141,20 @@ export function HouseholdSyncButton() {
       setTimeout(() => setCopied(false), 2000);
     } catch { /* ignore */ }
   };
+  const smsBody = code
+    ? getAppLang() === "fr"
+      ? `Code du foyer PapaBinZ : ${formatCode(code)}\nOuvre https://papabinz-tsx.pplx.app > Personal Investment Portfolio > Synchro 2 téléphones > Rejoindre avec un code, puis entre ce code.`
+      : `PapaBinZ household code: ${formatCode(code)}\nOpen https://papabinz-tsx.pplx.app > Personal Investment Portfolio > Sync 2 Phones > Join with a code, then type this code.`
+    : "";
+  const doText = () => {
+    const num = smsTo.replace(/[^0-9+]/g, "");
+    try {
+      localStorage.setItem("papabinz_household_sms_to_v1", smsTo.trim());
+    } catch { /* ignore */ }
+    const isApple = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
+    const sep = isApple ? "&" : "?";
+    window.location.href = `sms:${num}${sep}body=${encodeURIComponent(smsBody)}`;
+  };
   const canShare = typeof navigator !== "undefined" && typeof (navigator as any).share === "function";
 
   return (
@@ -180,6 +201,23 @@ export function HouseholdSyncButton() {
                 <div className={`mt-1 text-xs font-semibold ${line.color}`} data-testid="text-sync-status">
                   {line.text}
                 </div>
+              </div>
+              <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/5 p-2.5 space-y-2">
+                <Input
+                  type="tel"
+                  inputMode="tel"
+                  value={smsTo}
+                  onChange={(e) => setSmsTo(e.target.value)}
+                  placeholder="Phone number (optional)"
+                  className="h-9 text-sm"
+                  data-testid="input-household-sms-to"
+                />
+                <Button onClick={doText} className="w-full h-10 gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold" data-testid="btn-text-household-code">
+                  <MessageSquare className="w-4 h-4" /> Text the code
+                </Button>
+                <p className="text-[11px] text-muted-foreground">
+                  Opens Messages with the code already written. Add the number once, or pick the person in Messages. The number stays on this phone only.
+                </p>
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button size="sm" onClick={doCopy} className="flex-1 gap-1 bg-sky-600 hover:bg-sky-700 text-white" data-testid="btn-copy-household-code">
