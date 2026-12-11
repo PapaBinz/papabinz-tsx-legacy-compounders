@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
+import { DividendTelemetry } from "@/components/DividendTelemetry";
 import { Activity, Clock, CalendarDays, Target, Pencil, Check, Wallet } from "lucide-react";
 import { loadPersonalPortfolio, type PersonalPortfolioItem } from "@/components/PersonalPortfolioPanel";
 
@@ -477,6 +478,8 @@ export function IncomeSidePanel() {
         })()}
         <div className="mt-1 text-[10px] text-muted-foreground">Amounts you entered for owned holdings. Private to this browser.</div>
       </div>
+
+      {monthly > 0 && <DividendTelemetry monthly={monthly} />}
     </div>
   );
 }
