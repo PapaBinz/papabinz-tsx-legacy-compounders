@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { DividendTelemetry } from "@/components/DividendTelemetry";
 import { Activity, Clock, CalendarDays, Target, Pencil, Check, Wallet, ChevronRight } from "lucide-react";
+import { useAppLang } from "@/lib/i18n";
 import { loadPersonalPortfolio, type PersonalPortfolioItem } from "@/components/PersonalPortfolioPanel";
 
 /* ------------------------------------------------------------------ */
@@ -618,6 +619,140 @@ export function DistributionWatchBox(_props: { owned: PersonalPortfolioItem[] })
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Portfolio pie: by holding or by owner (computed on this device)     */
+/* ------------------------------------------------------------------ */
+
+const PIE_COLORS = ["#0ea5e9", "#f59e0b", "#10b981", "#8b5cf6", "#f43f5e", "#14b8a6", "#eab308", "#6366f1"];
+const PIE_OTHER = "#64748b";
+const OWNER_COLORS: Record<string, string> = { Pierre: "#0284c7", Flora: "#e11d48", Other: "#64748b" };
+
+export function PortfolioPieBox() {
+  const owned = useOwnedHoldings();
+  const lang = useAppLang();
+  const [mode, setMode] = useState<"holding" | "owner">("holding");
+
+  const { slices, total } = useMemo(() => {
+    const total = owned.reduce((s, it) => s + Number(it.amountCad || 0), 0);
+    const map = new Map<string, number>();
+    for (const it of owned) {
+      let key: string;
+      if (mode === "owner") {
+        const n = (it.note || "").toLowerCase();
+        key = /\bpierre\b/.test(n) ? "Pierre" : /\bflora\b/.test(n) ? "Flora" : "Other";
+      } else key = (it.shortTicker || it.symbol).toUpperCase();
+      map.set(key, (map.get(key) ?? 0) + Number(it.amountCad || 0));
+    }
+    let list = Array.from(map.entries())
+      .map(([label, value]) => ({ label, value }))
+      .sort((a, b) => b.value - a.value);
+    if (mode === "holding" && list.length > 6) {
+      const rest = list.slice(5).reduce((s, x) => s + x.value, 0);
+      list = [...list.slice(0, 5), { label: "Others", value: rest }];
+    }
+    const slices = list.map((x, i) => ({
+      ...x,
+      pct: total > 0 ? (x.value / total) * 100 : 0,
+      color:
+        mode === "owner"
+          ? OWNER_COLORS[x.label] ?? PIE_OTHER
+          : x.label === "Others"
+            ? PIE_OTHER
+            : PIE_COLORS[i % PIE_COLORS.length],
+    }));
+    return { slices, total };
+  }, [owned, mode]);
+
+  if (!owned.length || total <= 0) return null;
+
+  // Donut drawn with plain SVG arcs (light and crisp at this small size)
+  const R = 54;
+  const r = 34;
+  const C = 64;
+  let angle = -Math.PI / 2;
+  const arcs = slices.map((s) => {
+    const sweep = (s.pct / 100) * Math.PI * 2;
+    const a0 = angle;
+    const a1 = angle + Math.max(sweep - (slices.length > 1 ? 0.02 : 0), 0.001);
+    angle += sweep;
+    const big = a1 - a0 > Math.PI ? 1 : 0;
+    const p = (rad: number, a: number) => `${C + rad * Math.cos(a)} ${C + rad * Math.sin(a)}`;
+    const d =
+      slices.length === 1
+        ? `M ${C} ${C - R} A ${R} ${R} 0 1 1 ${C - 0.01} ${C - R} L ${C - 0.01} ${C - r} A ${r} ${r} 0 1 0 ${C} ${C - r} Z`
+        : `M ${p(R, a0)} A ${R} ${R} 0 ${big} 1 ${p(R, a1)} L ${p(r, a1)} A ${r} ${r} 0 ${big} 0 ${p(r, a0)} Z`;
+    return { d, color: s.color, label: s.label };
+  });
+  const top = slices[0];
+
+  return (
+    <div
+      className="rounded-xl border border-amber-500/30 bg-amber-500/5 px-3 py-2"
+      data-testid="portfolio-pie-box"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <div className="text-[10px] font-extrabold uppercase tracking-wider text-amber-400">My Portfolio Pie</div>
+      </div>
+      <div className="mt-1.5 grid grid-cols-2 gap-1">
+        <button
+          type="button"
+          onClick={() => setMode("holding")}
+          className={`h-7 rounded-md text-[11px] font-bold text-white transition ${mode === "holding" ? "bg-amber-600 ring-2 ring-amber-300" : "bg-amber-600/35 hover:bg-amber-600/60"}`}
+          data-testid="btn-pie-by-holding"
+        >
+          By holding
+        </button>
+        <button
+          type="button"
+          onClick={() => setMode("owner")}
+          className={`h-7 rounded-md text-[11px] font-bold text-white transition ${mode === "owner" ? "bg-violet-600 ring-2 ring-violet-300" : "bg-violet-600/35 hover:bg-violet-600/60"}`}
+          data-testid="btn-pie-by-owner"
+        >
+          By owner
+        </button>
+      </div>
+      <button
+        type="button"
+        onClick={() => window.dispatchEvent(new Event("papabinz-open-portfolio"))}
+        className="block mx-auto mt-2"
+        aria-label="Open my portfolio"
+      >
+        <svg viewBox="0 0 128 128" width="140" height="140" data-testid="portfolio-pie-svg">
+          {arcs.map((a) => (
+            <path key={a.label} d={a.d} fill={a.color}>
+              <title>{a.label}</title>
+            </path>
+          ))}
+          <text x="64" y="60" textAnchor="middle" className="fill-current" style={{ fontSize: 13, fontWeight: 800 }}>
+            {top ? `${top.pct.toFixed(0)}%` : ""}
+          </text>
+          <text x="64" y="76" textAnchor="middle" className="fill-current opacity-70" style={{ fontSize: 10, fontWeight: 700 }}>
+            {top?.label}
+          </text>
+        </svg>
+      </button>
+      <div className="mt-1.5 space-y-0.5">
+        {slices.map((s) => (
+          <div key={s.label} className="flex items-center gap-1.5 text-[11px]" data-testid={`pie-row-${s.label}`}>
+            <span className="h-2.5 w-2.5 rounded-sm shrink-0" style={{ background: s.color }} />
+            <span className="font-bold truncate flex-1">{s.label}</span>
+            <span className="num text-muted-foreground">{fmtCad(s.value, 0)}</span>
+            <span className="num font-bold w-10 text-right">{s.pct.toFixed(1)}%</span>
+          </div>
+        ))}
+      </div>
+      {mode === "holding" && top && top.pct >= 50 && top.label !== "Others" && (
+        <div className="mt-1.5 text-[10px] font-semibold text-amber-500" data-testid="text-pie-concentration">
+          {lang === "fr"
+            ? `${top.label} représente ${top.pct.toFixed(0)} % du total. Une grosse position fait bouger tout le portefeuille.`
+            : `${top.label} is ${top.pct.toFixed(0)}% of the total. A large single position moves the whole portfolio.`}
+        </div>
+      )}
+      <div className="mt-1 text-[10px] text-muted-foreground">Amounts you entered. Private to this browser.</div>
     </div>
   );
 }
