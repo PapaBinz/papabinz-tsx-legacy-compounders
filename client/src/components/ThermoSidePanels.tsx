@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { Activity, Clock, CalendarDays, Target, Pencil, Check } from "lucide-react";
+import { Activity, Clock, CalendarDays, Target, Pencil, Check, Wallet } from "lucide-react";
 import { loadPersonalPortfolio, type PersonalPortfolioItem } from "@/components/PersonalPortfolioPanel";
 
 /* ------------------------------------------------------------------ */
@@ -285,14 +285,27 @@ export function IncomeSidePanel() {
   };
 
   const today = torontoParts(new Date()).ymd;
-  const { monthly, next } = useMemo(() => {
+  const { monthly, next, total, groups } = useMemo(() => {
     let monthly = 0;
+    let total = 0;
+    // Split by the owner name written in each holding's note (same rule as the Personal Portfolio).
+    const groups: Record<"pierre" | "flora" | "other", { value: number; monthly: number }> = {
+      pierre: { value: 0, monthly: 0 },
+      flora: { value: 0, monthly: 0 },
+      other: { value: 0, monthly: 0 },
+    };
     let next: { ticker: string; date: string; est: boolean; amount: number | null } | null = null;
     owned.forEach((it, i) => {
       const q = (quotes[i]?.data ?? {}) as LiveQ;
       const amt = Number(it.amountCad) || 0;
       const yld = (q.dividendYield ?? it.dividendYieldTTM ?? 0) as number;
-      if (yld > 0) monthly += (amt * yld) / 100 / 12;
+      const m = yld > 0 ? (amt * yld) / 100 / 12 : 0;
+      monthly += m;
+      total += amt;
+      const n = (it.note || "").toLowerCase();
+      const g = /\bpierre\b/.test(n) ? "pierre" : /\bflora\b/.test(n) ? "flora" : "other";
+      groups[g].value += amt;
+      groups[g].monthly += m;
 
       const pay = q.dividendPayDate?.slice(0, 10);
       if (!pay) return;
@@ -317,7 +330,7 @@ export function IncomeSidePanel() {
         next = { ...next, ticker: `${next.ticker} + ${ticker}`, amount: (next.amount ?? 0) + amount };
       }
     });
-    return { monthly, next: next as typeof next };
+    return { monthly, next: next as typeof next, total, groups };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [owned, quotes.map((q) => q.dataUpdatedAt).join(","), today]);
 
@@ -418,6 +431,51 @@ export function IncomeSidePanel() {
             </div>
           </>
         )}
+      </div>
+
+      {/* Portfolio value behind the monthly income, split by owner when notes name Pierre or Flora */}
+      <div className="rounded-xl border border-violet-500/30 bg-violet-500/5 px-3 py-2" data-testid="portfolio-value-box">
+        <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-violet-400">
+          <Wallet className="w-3.5 h-3.5" /> Portfolio Value
+        </div>
+        <div className="mt-1 text-sm font-extrabold num" data-testid="text-portfolio-total">
+          {fmtCad(total, 0)}
+          <span className="ml-1 text-muted-foreground font-semibold text-[11px]">→ {fmtCad(monthly, 0)}/mo</span>
+        </div>
+        {(groups.pierre.value > 0 || groups.flora.value > 0) && (
+          <div className="mt-1 space-y-0.5 text-[11px]">
+            {([
+              ["pierre", "Pierre"],
+              ["flora", "Flora"],
+              ["other", "Other"],
+            ] as const)
+              .filter(([k]) => groups[k].value > 0)
+              .map(([k, label]) => (
+                <div key={k} className="flex items-center justify-between gap-2" data-testid={`row-value-${k}`}>
+                  <span className="text-muted-foreground">{label}</span>
+                  <span className="num font-bold">
+                    {fmtCad(groups[k].value, 0)}
+                    <span className="ml-1 font-semibold text-emerald-500">{fmtCad(groups[k].monthly, 0)}/mo</span>
+                  </span>
+                </div>
+              ))}
+          </div>
+        )}
+        {total > 0 && monthly > 0 && goal > 0 && (() => {
+          const yieldPct = ((monthly * 12) / total) * 100;
+          const needed = (goal * 12) / (yieldPct / 100);
+          const diff = total - needed;
+          return (
+            <div className="mt-1.5 pt-1.5 border-t border-violet-500/20 text-[10px] text-muted-foreground leading-snug">
+              Average yield <span className="num font-bold text-foreground">{yieldPct.toFixed(2)}%</span>. Value needed for{" "}
+              {fmtCad(goal, 0)}/mo: <span className="num font-bold text-foreground">{fmtCad(needed, 0)}</span>
+              <div className={`mt-0.5 font-bold ${diff >= 0 ? "text-emerald-500" : "text-amber-500"}`}>
+                {diff >= 0 ? `Cushion: ${fmtCad(diff, 0)} above the goal` : `Gap: ${fmtCad(-diff, 0)} to reach the goal`}
+              </div>
+            </div>
+          );
+        })()}
+        <div className="mt-1 text-[10px] text-muted-foreground">Amounts you entered for owned holdings. Private to this browser.</div>
       </div>
     </div>
   );
