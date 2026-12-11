@@ -37,6 +37,8 @@ import { computePortfolioAnalytics, fetchPortfolioPrices } from "@/lib/portfolio
 import { ScreenshotImportDialog } from "@/components/ScreenshotImportDialog";
 import { Camera } from "lucide-react";
 import { HouseholdSyncButton } from "@/components/HouseholdSyncButton";
+import { WealthsimpleCsvDialog, type CsvImportGroup } from "@/components/WealthsimpleCsvDialog";
+import { FileSpreadsheet } from "lucide-react";
 import { SYNC_EVENT } from "@/lib/householdSync";
 
 export type PortfolioItemStatus = "future" | "owned";
@@ -418,6 +420,88 @@ export function PersonalPortfolioPanel({
     });
   };
 
+  // ---- Wealthsimple holdings report (CSV) import ----
+  const [csvOpen, setCsvOpen] = useState(false);
+  const ownerOf = (it: PersonalPortfolioItem): "Pierre" | "Flora" | "" => {
+    const n = (it.note || "").toLowerCase();
+    if (/\bpierre\b/.test(n)) return "Pierre";
+    if (/\bflora\b/.test(n)) return "Flora";
+    return "";
+  };
+  const missingFor = (list: PersonalPortfolioItem[], groups: CsvImportGroup[]) => {
+    const owners = new Set(groups.map((g) => g.owner));
+    return list.filter((it) => {
+      if (it.status !== "owned") return false;
+      const o = ownerOf(it);
+      if (!owners.has(o)) return false;
+      const g = groups.find((x) => x.owner === o)!;
+      return !g.rows.some((r) => r.ticker.toUpperCase() === it.shortTicker.toUpperCase());
+    });
+  };
+  const handleCsvImport = async (groups: CsvImportGroup[], removeMissing: boolean) => {
+    let next = [...items];
+    let added = 0;
+    let updated = 0;
+    let removed = 0;
+    if (removeMissing) {
+      const gone = new Set(missingFor(next, groups).map((it) => it.id));
+      removed = gone.size;
+      next = next.filter((it) => !gone.has(it.id));
+    }
+    for (const g of groups) {
+      for (const row of g.rows) {
+        const clean = row.ticker.toUpperCase();
+        const idx = next.findIndex((it) => it.shortTicker.toUpperCase() === clean && ownerOf(it) === g.owner);
+        if (idx >= 0) {
+          next[idx] = { ...next[idx], status: "owned", amountCad: row.amountCad };
+          updated++;
+          continue;
+        }
+        let matched = stocks.find(
+          (st) => st.shortTicker.toUpperCase() === clean || st.symbol.toUpperCase() === `${clean}.TO`
+        );
+        if (!matched && row.canadian) {
+          try {
+            const fetched = await fetchCustomCanadianStock(clean);
+            if (fetched) {
+              matched = fetched;
+              onAddCustomStock?.(fetched);
+            }
+          } catch {
+            /* unknown ticker: keep basic info */
+          }
+        }
+        const symbol = matched?.symbol ?? (row.canadian ? `${clean}.TO` : clean);
+        next = [
+          {
+            id: `${symbol}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            symbol,
+            shortTicker: matched?.shortTicker ?? clean,
+            name: matched?.name ?? (row.name || clean),
+            status: "owned",
+            amountCad: row.amountCad,
+            targetPrice: null,
+            note: g.owner,
+            addedAt: new Date().toISOString(),
+            lastPrice: matched?.price ?? null,
+            dividendYieldTTM: matched?.dividendYieldTTM ?? null,
+            dividendPerShareAnnual: matched?.dividendPerShareAnnual ?? null,
+            exDividendDate: matched?.exDividendDate ?? null,
+            payoutMonths: matched?.payoutMonths ?? null,
+          },
+          ...next,
+        ];
+        added++;
+      }
+    }
+    persist(next);
+    toast({
+      title: "Wealthsimple report imported",
+      description: `${added} added, ${updated} updated${removed ? `, ${removed} removed` : ""} (saved privately).`,
+    });
+    return { added, updated, removed };
+  };
+
   // Live autocomplete across built-in stocks and all Canadian TSX/TSXV/NEO/CSE tickers
   useEffect(() => {
     const q = tickerQuery.trim();
@@ -768,6 +852,23 @@ export function PersonalPortfolioPanel({
             data-testid="input-portfolio-import-file"
           />
           <HouseholdSyncButton />
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => setCsvOpen(true)}
+            className="h-7 px-2.5 text-xs gap-1 bg-lime-600 hover:bg-lime-700 text-white font-semibold"
+            data-testid="btn-portfolio-ws-csv"
+            title="Exact amounts from a Wealthsimple holdings report (CSV), read on this device"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5" />
+            <span>Import Wealthsimple CSV</span>
+          </Button>
+          <WealthsimpleCsvDialog
+            open={csvOpen}
+            onOpenChange={setCsvOpen}
+            onConfirm={handleCsvImport}
+            countMissing={(groups) => missingFor(items, groups).length}
+          />
           <Button
             type="button"
             size="sm"

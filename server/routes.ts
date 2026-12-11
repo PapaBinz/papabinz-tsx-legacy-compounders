@@ -493,6 +493,24 @@ export async function registerRoutes(
     }
   });
 
+  // USD to CAD rate, used only to convert US holdings from a Wealthsimple holdings report.
+  let fxCache: { at: number; rate: number } | null = null;
+  app.get("/api/fx/usdcad", async (_req, res) => {
+    try {
+      if (fxCache && Date.now() - fxCache.at < 30 * 60_000) return res.json({ rate: fxCache.rate });
+      const r = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/CAD=X?range=1d&interval=1d", {
+        headers: { "User-Agent": "Mozilla/5.0" },
+      });
+      const j: any = await r.json();
+      const rate = Number(j?.chart?.result?.[0]?.meta?.regularMarketPrice);
+      if (!isFinite(rate) || rate < 0.8 || rate > 2) throw new Error("bad rate");
+      fxCache = { at: Date.now(), rate };
+      res.json({ rate });
+    } catch {
+      res.status(502).json({ message: "Rate unavailable" });
+    }
+  });
+
   // Monthly distribution history (ex-dates and amounts) for one fund, from Yahoo dividend events.
   const distCache = new Map<string, { at: number; data: any }>();
   app.get("/api/distribution-history/:symbol", async (req, res) => {

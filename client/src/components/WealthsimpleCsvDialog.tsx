@@ -1,0 +1,263 @@
+import { useRef, useState } from "react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { FileSpreadsheet, Loader2, Lock, Upload } from "lucide-react";
+import { API_BASE } from "@/lib/queryClient";
+import { parseWealthsimpleHoldings, isCanadianExchange, type WsReport } from "@/lib/wealthsimpleCsv";
+
+export type Owner = "Pierre" | "Flora" | "";
+export interface CsvImportGroup {
+  owner: Owner;
+  rows: { ticker: string; name: string; amountCad: number; canadian: boolean }[];
+}
+
+interface Props {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  onConfirm: (groups: CsvImportGroup[], removeMissing: boolean) => Promise<{ added: number; updated: number; removed: number }>;
+  countMissing: (groups: CsvImportGroup[]) => number;
+}
+
+const OWNER_KEY = "papabinz_ws_account_owner_v1";
+function loadOwners(): Record<string, Owner> {
+  try {
+    return JSON.parse(localStorage.getItem(OWNER_KEY) || "{}") || {};
+  } catch {
+    return {};
+  }
+}
+const ownerMemoKey = (label: string) => label; // label holds account name and last 4 digits only
+
+const fmt = (v: number) =>
+  v.toLocaleString("en-CA", { style: "currency", currency: "CAD", minimumFractionDigits: 0, maximumFractionDigits: 0 });
+
+export function WealthsimpleCsvDialog({ open, onOpenChange, onConfirm, countMissing }: Props) {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [report, setReport] = useState<WsReport | null>(null);
+  const [owners, setOwners] = useState<Record<string, Owner>>({});
+  const [skip, setSkip] = useState<Record<string, boolean>>({});
+  const [fx, setFx] = useState<number | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [removeMissing, setRemoveMissing] = useState(true);
+  const [done, setDone] = useState<{ added: number; updated: number; removed: number } | null>(null);
+
+  const reset = () => {
+    setReport(null);
+    setOwners({});
+    setSkip({});
+    setError("");
+    setDone(null);
+  };
+
+  const handleFile = async (f: File | null) => {
+    if (fileRef.current) fileRef.current.value = "";
+    if (!f) return;
+    setError("");
+    setDone(null);
+    try {
+      const text = await f.text();
+      const rep = parseWealthsimpleHoldings(text);
+      const memo = loadOwners();
+      const o: Record<string, Owner> = {};
+      for (const a of rep.accounts) o[a.key] = memo[ownerMemoKey(a.label)] ?? "";
+      setOwners(o);
+      setSkip({});
+      setReport(rep);
+      if (rep.accounts.some((a) => a.holdings.some((h) => h.currency === "USD"))) {
+        try {
+          const r = await fetch(`${API_BASE}/api/fx/usdcad`);
+          if (r.ok) setFx(Number((await r.json()).rate) || null);
+        } catch { /* keep null */ }
+      }
+    } catch (e: any) {
+      setReport(null);
+      setError(e?.message || "Could not read this file.");
+    }
+  };
+
+  const toCad = (v: number, cur: string) => (cur === "USD" ? (fx ? v * fx : NaN) : v);
+
+  const buildGroups = (): CsvImportGroup[] => {
+    if (!report) return [];
+    const map = new Map<Owner, Map<string, { ticker: string; name: string; amountCad: number; canadian: boolean }>>();
+    for (const a of report.accounts) {
+      const owner = owners[a.key] ?? "";
+      if (!map.has(owner)) map.set(owner, new Map());
+      const g = map.get(owner)!;
+      for (const h of a.holdings) {
+        if (skip[`${a.key}|${h.symbol}`]) continue;
+        const cad = toCad(h.marketValue, h.currency);
+        if (!isFinite(cad)) continue;
+        const ticker = h.symbol.replace(/\.(TO|V|NE|CN)$/i, "");
+        const cur = g.get(ticker);
+        if (cur) cur.amountCad += cad;
+        else g.set(ticker, { ticker, name: h.name, amountCad: cad, canadian: isCanadianExchange(h.exchange) });
+      }
+    }
+    return Array.from(map.entries()).map(([owner, g]) => ({
+      owner,
+      rows: Array.from(g.values()).map((r) => ({ ...r, amountCad: Math.round(r.amountCad * 100) / 100 })),
+    }));
+  };
+
+  const groups = report ? buildGroups() : [];
+  const total = groups.reduce((s, g) => s + g.rows.reduce((t, r) => t + r.amountCad, 0), 0);
+  const missing = report ? countMissing(groups) : 0;
+
+  const save = async () => {
+    if (!report) return;
+    setBusy(true);
+    try {
+      const memo = loadOwners();
+      for (const a of report.accounts) memo[ownerMemoKey(a.label)] = owners[a.key] ?? "";
+      try {
+        localStorage.setItem(OWNER_KEY, JSON.stringify(memo));
+      } catch { /* ignore */ }
+      setDone(await onConfirm(groups, removeMissing));
+      setReport(null);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const ownerBtn = (accKey: string, val: Owner, label: string, color: string) => (
+    <button
+      type="button"
+      onClick={() => setOwners((o) => ({ ...o, [accKey]: val }))}
+      className={`px-2.5 py-1 rounded-md text-xs font-bold border transition ${
+        (owners[accKey] ?? "") === val ? `${color} text-white border-transparent` : "border-border text-muted-foreground hover:bg-muted"
+      }`}
+      data-testid={`btn-owner-${label.toLowerCase()}`}
+    >
+      {label}
+    </button>
+  );
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(v) => {
+        if (!v) reset();
+        onOpenChange(v);
+      }}
+    >
+      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto" data-testid="dialog-ws-csv">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <FileSpreadsheet className="w-5 h-5 text-lime-500" /> Import Wealthsimple Report
+          </DialogTitle>
+          <DialogDescription>
+            Exact amounts from your Wealthsimple holdings report. The file is read only on this device.
+          </DialogDescription>
+        </DialogHeader>
+
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".csv,text/csv,text/comma-separated-values,application/vnd.ms-excel"
+          className="hidden"
+          onChange={(e) => void handleFile(e.target.files?.[0] ?? null)}
+          data-testid="input-ws-csv-file"
+        />
+
+        {!report && (
+          <div className="space-y-3">
+            {done && (
+              <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-sm font-semibold text-emerald-500" data-testid="text-ws-done">
+                Saved: {done.added} added, {done.updated} updated{done.removed ? `, ${done.removed} removed` : ""}.
+              </div>
+            )}
+            <Button onClick={() => fileRef.current?.click()} className="w-full h-11 gap-2 bg-lime-600 hover:bg-lime-700 text-white font-bold" data-testid="btn-ws-choose-file">
+              <Upload className="w-4 h-4" /> Choose the CSV file
+            </Button>
+            {error && <p className="text-xs font-semibold text-red-500" data-testid="text-ws-error">{error}</p>}
+            <div className="rounded-lg border bg-muted/30 px-3 py-2 text-xs space-y-1">
+              <div className="font-bold">How to get the file (about 1 minute)</div>
+              <ol className="list-decimal pl-4 space-y-0.5 text-muted-foreground">
+                <li>Log in to Wealthsimple (web browser works best, also on iPhone Safari).</li>
+                <li>Profile menu, then Documents.</li>
+                <li>Generate document, then Holdings report (CSV).</li>
+                <li>Pick today's date and select all your accounts (you can include Flora's if they are in the same login).</li>
+                <li>Download CSV, then come back here and choose the file.</li>
+              </ol>
+            </div>
+          </div>
+        )}
+
+        {report && (
+          <div className="space-y-3">
+            {report.asOf && <div className="text-xs text-muted-foreground">Report date: {report.asOf}</div>}
+            <p className="text-xs text-muted-foreground">Tell the app whose account each one is, so the Pierre and Flora totals stay right.</p>
+            {report.accounts.map((a) => (
+              <div key={a.key} className="rounded-xl border p-2.5 space-y-2" data-testid="ws-account">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-sm font-bold">{a.label}</div>
+                  <div className="flex gap-1">
+                    {ownerBtn(a.key, "Pierre", "Pierre", "bg-sky-600")}
+                    {ownerBtn(a.key, "Flora", "Flora", "bg-rose-600")}
+                    {ownerBtn(a.key, "", "Other", "bg-slate-600")}
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  {a.holdings.map((h) => {
+                    const k = `${a.key}|${h.symbol}`;
+                    const cad = toCad(h.marketValue, h.currency);
+                    return (
+                      <label key={k} className="flex items-center gap-2 text-xs cursor-pointer">
+                        <input
+                          type="checkbox"
+                          className="h-4 w-4 accent-lime-600"
+                          checked={!skip[k] && isFinite(cad)}
+                          disabled={!isFinite(cad)}
+                          onChange={(e) => setSkip((s) => ({ ...s, [k]: !e.target.checked }))}
+                        />
+                        <span className="font-bold w-14 shrink-0">{h.symbol}</span>
+                        <span className="text-muted-foreground truncate flex-1">
+                          {h.quantity.toLocaleString("en-CA", { maximumFractionDigits: 4 })} units
+                          {h.currency === "USD" ? " · USD" : ""}
+                        </span>
+                        <span className="num font-semibold">{isFinite(cad) ? fmt(cad) : "USD rate unavailable"}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+            <div className="flex items-center justify-between text-sm font-bold">
+              <span>Total to import</span>
+              <span className="num" data-testid="text-ws-total">{fmt(total)}</span>
+            </div>
+            {missing > 0 && (
+              <label className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-xs cursor-pointer">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 h-4 w-4 accent-amber-600"
+                  checked={removeMissing}
+                  onChange={(e) => setRemoveMissing(e.target.checked)}
+                  data-testid="checkbox-ws-remove-missing"
+                />
+                <span>
+                  Remove {missing} owned holding{missing === 1 ? "" : "s"} that {missing === 1 ? "is" : "are"} no longer in this report
+                  (for the same owners). Future purchases are never touched.
+                </span>
+              </label>
+            )}
+            <div className="flex gap-2">
+              <Button variant="outline" className="flex-1" onClick={reset} data-testid="btn-ws-cancel">
+                Cancel
+              </Button>
+              <Button onClick={save} disabled={busy || total <= 0} className="flex-1 gap-2 bg-lime-600 hover:bg-lime-700 text-white font-bold" data-testid="btn-ws-save">
+                {busy && <Loader2 className="w-4 h-4 animate-spin" />} Update my portfolio
+              </Button>
+            </div>
+          </div>
+        )}
+        <div className="flex items-start gap-1.5 text-[11px] text-muted-foreground">
+          <Lock className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+          <span>Account numbers are not saved, only the last 4 digits to remember the owner. If Sync 2 Phones is on, the updated portfolio goes to the other phone.</span>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
