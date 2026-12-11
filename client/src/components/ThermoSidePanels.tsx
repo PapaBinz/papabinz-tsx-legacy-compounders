@@ -353,38 +353,21 @@ export function IncomeSidePanel() {
 
   if (owned.length === 0) {
     return (
+      <div className="w-full space-y-2">
+        <DistributionWatchBox owned={owned} />
       <div className="w-full rounded-xl border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-[11px] text-muted-foreground" data-testid="income-side-empty">
-        <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-amber-500 mb-1">
-          <CalendarDays className="w-3.5 h-3.5" /> My Dividend Income
+          <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-amber-500 mb-1">
+            <CalendarDays className="w-3.5 h-3.5" /> My Dividend Income
+          </div>
+          Add holdings marked "Owned" in your Personal Portfolio to see your next payday and income goal here. Private to this browser.
         </div>
-        Add holdings marked "Owned" in your Personal Portfolio to see your next payday and income goal here. Private to this browser.
       </div>
     );
   }
 
   return (
     <div className="w-full space-y-2" data-testid="income-side-panel">
-      <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 px-3 py-2" data-testid="next-payday">
-        <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-amber-500">
-          <CalendarDays className="w-3.5 h-3.5" /> Next Dividend Payday
-        </div>
-        {loading && !next ? (
-          <div className="text-[11px] text-muted-foreground mt-1">Loading…</div>
-        ) : next ? (
-          <div className="mt-1 leading-tight">
-            <div className="text-sm font-extrabold">
-              {nextLabel}
-              {next.est && <span className="ml-1 text-[10px] font-semibold text-muted-foreground">(estimated)</span>}
-            </div>
-            <div className="text-[11px] text-muted-foreground">
-              <span className="font-mono font-bold text-foreground">{next.ticker}</span>
-              {next.amount ? <> · about <span className="font-bold text-emerald-500">{fmtCad(next.amount, 0)}</span></> : null}
-            </div>
-          </div>
-        ) : (
-          <div className="text-[11px] text-muted-foreground mt-1">No payment date published yet.</div>
-        )}
-      </div>
+      <DistributionWatchBox owned={owned} />
 
       <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 px-3 py-2" data-testid="income-goal">
         <div className="flex items-center justify-between gap-2">
@@ -490,6 +473,236 @@ export function IncomeSidePanel() {
       </div>
 
       {monthly > 0 && <DividendTelemetry monthly={monthly} move={moveKnown > 0 ? move : null} movePct={moveKnown > 0 ? (move / (moveKnown - move)) * 100 : null} />}
+    </div>
+  );
+}
+
+/* ---------------- Monthly distribution watch (HHIC by default) ---------------- */
+
+const WATCH_KEY = "papabinz_watch_distribution_v1";
+
+function lastTradingDayOfMonth(ymd: string): string {
+  const d = new Date(`${ymd.slice(0, 7)}-01T12:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() + 1);
+  d.setUTCDate(0);
+  let s = d.toISOString().slice(0, 10);
+  let guard = 0;
+  while (!isTradingDay(s) && guard++ < 10) {
+    d.setUTCDate(d.getUTCDate() - 1);
+    s = d.toISOString().slice(0, 10);
+  }
+  return s;
+}
+function addTradingDays(ymd: string, n: number): string {
+  const d = new Date(`${ymd}T12:00:00Z`);
+  let left = n;
+  let guard = 0;
+  while (left > 0 && guard++ < 30) {
+    d.setUTCDate(d.getUTCDate() + 1);
+    if (isTradingDay(d.toISOString().slice(0, 10))) left--;
+  }
+  return d.toISOString().slice(0, 10);
+}
+const shortDate = (ymd: string, withDay = true) =>
+  new Date(`${ymd}T12:00:00Z`).toLocaleDateString("en-CA", {
+    ...(withDay ? { weekday: "short" as const } : {}),
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+const monthYear = (ymd: string) =>
+  new Date(`${ymd}T12:00:00Z`).toLocaleDateString("en-CA", { month: "short", year: "numeric", timeZone: "UTC" });
+
+export function DistributionWatchBox({ owned }: { owned: PersonalPortfolioItem[] }) {
+  const [ticker, setTicker] = useState<string>(() => {
+    try {
+      return localStorage.getItem(WATCH_KEY) || "HHIC";
+    } catch {
+      return "HHIC";
+    }
+  });
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(ticker);
+  const save = () => {
+    const t = draft.trim().toUpperCase().replace(/\.TO$/, "").replace(/[^A-Z0-9.\-]/g, "");
+    if (t) {
+      setTicker(t);
+      try { localStorage.setItem(WATCH_KEY, t); } catch { /* private mode */ }
+    }
+    setEditing(false);
+  };
+
+  const hist = useQuery<{ history: { exDate: string; amount: number }[] }>({
+    queryKey: [`/api/distribution-history/${encodeURIComponent(ticker)}`],
+    staleTime: 30 * 60_000,
+  });
+  const quote = useQuery<LiveQ & { name?: string }>({
+    queryKey: [`/api/canadian-quote/${encodeURIComponent(ticker)}`],
+    staleTime: 60_000,
+  });
+
+  const today = torontoParts(new Date()).ymd;
+  const history = hist.data?.history ?? [];
+  const q = quote.data;
+  const last = history[history.length - 1];
+  const perUnit = (q?.dividendAmount && q.dividendAmount > 0 ? q.dividendAmount : last?.amount) ?? null;
+
+  // How long the amount has stayed the same, and the last change.
+  let streak = 0;
+  let since: string | null = null;
+  let change: { from: number; to: number; on: string } | null = null;
+  for (let i = history.length - 1; i >= 0; i--) {
+    if (Math.abs(history[i].amount - (last?.amount ?? 0)) < 0.00005) {
+      streak++;
+      since = history[i].exDate;
+    } else {
+      change = { from: history[i].amount, to: last!.amount, on: history[i + 1].exDate };
+      break;
+    }
+  }
+
+  // Payment dates: confirmed when the pay date is still ahead, otherwise estimated from the usual pattern.
+  const payDate = q?.dividendPayDate?.slice(0, 10) ?? null;
+  const exDate = q?.exDividendDate?.slice(0, 10) ?? last?.exDate ?? null;
+  let nextPay: string | null = null;
+  let nextEx: string | null = null;
+  let confirmed = false;
+  if (payDate && payDate >= today) {
+    nextPay = payDate;
+    nextEx = exDate;
+    confirmed = true;
+  } else if (exDate) {
+    let ex = lastTradingDayOfMonth(today);
+    if (ex <= exDate) ex = lastTradingDayOfMonth(addMonths(`${today.slice(0, 7)}-15`, 1));
+    nextEx = ex;
+    nextPay = addTradingDays(ex, 4);
+  }
+
+  // The visitor's own units, estimated from the dollar amounts they entered (private, in this browser).
+  const mine = owned.filter((it) => (it.shortTicker || it.symbol).toUpperCase().replace(/\.TO$/, "") === ticker);
+  const price = q?.price ?? null;
+  const unitsOf = (list: PersonalPortfolioItem[]) =>
+    price && price > 0 ? list.reduce((s, it) => s + (Number(it.amountCad) || 0) / price, 0) : 0;
+  const myUnits = unitsOf(mine);
+  const pierreU = unitsOf(mine.filter((it) => /\bpierre\b/i.test(it.note || "")));
+  const floraU = unitsOf(mine.filter((it) => /\bflora\b/i.test(it.note || "")));
+
+  const bars = history.slice(-12);
+  const maxBar = Math.max(...bars.map((b) => b.amount), 0.0001);
+  const fundUrl =
+    ticker === "HHIC" ? "https://harvestportfolios.com/high-income-shares/HHIC/" : `https://money.tmx.com/en/quote/${ticker}`;
+
+  return (
+    <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 px-3 py-2" data-testid="distribution-watch">
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-amber-500">
+          <CalendarDays className="w-3.5 h-3.5 shrink-0" /> <span><span translate="no">{ticker}</span> Monthly Distribution</span>
+        </span>
+        {!editing && (
+          <button
+            type="button"
+            onClick={() => { setDraft(ticker); setEditing(true); }}
+            className="w-6 h-6 shrink-0 rounded-full bg-sky-600 hover:bg-sky-500 text-white inline-flex items-center justify-center"
+            aria-label="Change the fund to follow"
+            title="Change fund"
+            data-testid="btn-edit-watch-fund"
+          >
+            <Pencil className="w-3 h-3" />
+          </button>
+        )}
+      </div>
+
+      {editing ? (
+        <div className="mt-1.5 flex items-center gap-1.5">
+          <input
+            autoFocus
+            value={draft}
+            onChange={(e) => setDraft(e.target.value.toUpperCase())}
+            onKeyDown={(e) => e.key === "Enter" && save()}
+            className="w-20 h-7 rounded-md border bg-background px-2 text-xs font-mono"
+            placeholder="HHIC"
+            data-testid="input-watch-fund"
+          />
+          <button
+            type="button"
+            onClick={save}
+            className="h-7 px-2 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold inline-flex items-center gap-1"
+          >
+            <Check className="w-3 h-3" /> Save
+          </button>
+        </div>
+      ) : hist.isLoading && !perUnit ? (
+        <div className="text-[11px] text-muted-foreground mt-1">Loading…</div>
+      ) : !perUnit ? (
+        <div className="text-[11px] text-muted-foreground mt-1">No distribution found for this ticker.</div>
+      ) : (
+        <>
+          <div className="mt-1 flex items-baseline gap-1.5">
+            <span className="text-lg font-extrabold num text-amber-400" data-testid="text-per-unit">
+              ${perUnit.toFixed(4)}
+            </span>
+            <span className="text-[11px] text-muted-foreground font-semibold">per unit / month</span>
+          </div>
+          {since && streak > 1 && (
+            <div className="text-[11px] font-semibold text-emerald-500 leading-tight" data-testid="text-streak">
+              Unchanged for {streak} payments (since {monthYear(since)})
+            </div>
+          )}
+          {change && (
+            <div className="text-[10px] text-muted-foreground leading-tight">
+              Last change: {change.to > change.from ? "raised" : "lowered"} from ${change.from.toFixed(2)} to $
+              {change.to.toFixed(2)} ({monthYear(change.on)})
+            </div>
+          )}
+
+          {bars.length > 1 && (
+            <div className="mt-1.5 flex items-end gap-[3px] h-7" aria-label="Last 12 monthly distributions" title="Last 12 monthly distributions">
+              {bars.map((b) => (
+                <div
+                  key={b.exDate}
+                  className={`flex-1 rounded-sm ${Math.abs(b.amount - (last?.amount ?? 0)) < 0.00005 ? "bg-amber-500/80" : "bg-amber-500/35"}`}
+                  style={{ height: `${Math.max(15, (b.amount / maxBar) * 100)}%` }}
+                  title={`${monthYear(b.exDate)}: $${b.amount.toFixed(4)}`}
+                />
+              ))}
+            </div>
+          )}
+
+          {nextPay && (
+            <div className="mt-1.5 text-[11px] leading-tight">
+              <span className="text-muted-foreground">{confirmed ? "Next payment:" : "Next payment (est.): around"}</span>{" "}
+              <span className="font-bold">{shortDate(nextPay)}</span>
+              {nextEx && (
+                <div className="text-[10px] text-muted-foreground">
+                  Own it before the ex-date {shortDate(nextEx, false)}
+                  {confirmed ? "" : " (usual pattern, not yet announced)"}
+                </div>
+              )}
+            </div>
+          )}
+
+          {myUnits > 0 && (
+            <div className="mt-1.5 pt-1.5 border-t border-amber-500/20 text-[11px] leading-snug" data-testid="text-my-distribution">
+              <div className="flex justify-between gap-2">
+                <span className="text-muted-foreground">Your ≈{Math.round(myUnits).toLocaleString("en-CA")} units</span>
+                <span className="num font-extrabold text-emerald-500">≈ {fmtCad(myUnits * perUnit, 0)}/mo</span>
+              </div>
+              {pierreU > 0 && floraU > 0 && (
+                <div className="text-[10px] text-muted-foreground">
+                  Pierre ≈ {fmtCad(pierreU * perUnit, 0)} · Flora ≈ {fmtCad(floraU * perUnit, 0)}
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="mt-1.5 text-[10px] leading-snug text-amber-600 dark:text-amber-300/90">
+            Not guaranteed: the fund sets this amount each month and it can go up or down.{" "}
+            <a href={fundUrl} target="_blank" rel="noreferrer" className="underline font-semibold">
+              Official page
+            </a>
+          </div>
+        </>
+      )}
     </div>
   );
 }

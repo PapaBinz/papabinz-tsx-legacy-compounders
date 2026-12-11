@@ -450,6 +450,36 @@ export async function registerRoutes(
     }
   });
 
+  // Monthly distribution history (ex-dates and amounts) for one fund, from Yahoo dividend events.
+  const distCache = new Map<string, { at: number; data: any }>();
+  app.get("/api/distribution-history/:symbol", async (req, res) => {
+    try {
+      const raw = String(req.params.symbol || "").toUpperCase().replace(/[^A-Z0-9.\-]/g, "").slice(0, 15);
+      if (!raw) return res.status(400).json({ message: "Missing symbol" });
+      const ysym = /\.[A-Z]{1,2}$/.test(raw) ? raw : `${raw}.TO`;
+      const hit = distCache.get(ysym);
+      if (hit && Date.now() - hit.at < 30 * 60_000) return res.json(hit.data);
+      const r = await fetch(
+        `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ysym)}?range=2y&interval=1d&events=div`,
+        { headers: { "User-Agent": "Mozilla/5.0" } }
+      );
+      const j: any = r.ok ? await r.json() : null;
+      const ev = j?.chart?.result?.[0]?.events?.dividends ?? {};
+      const history = Object.values(ev)
+        .map((d: any) => ({
+          exDate: new Date(Number(d.date) * 1000).toLocaleDateString("en-CA", { timeZone: "America/Toronto" }),
+          amount: Math.round(Number(d.amount) * 10000) / 10000,
+        }))
+        .filter((d) => d.amount > 0)
+        .sort((a, b) => a.exDate.localeCompare(b.exDate));
+      const data = { symbol: raw, history, fetchedAt: new Date().toISOString() };
+      distCache.set(ysym, { at: Date.now(), data });
+      res.json(data);
+    } catch (err: any) {
+      res.status(500).json({ message: "Failed to fetch distribution history", detail: err?.message || String(err) });
+    }
+  });
+
   // Public price history for the Personal Portfolio. Takes ticker symbols only (no amounts):
   // the visitor's browser does all the math with their private dollar amounts.
   app.post("/api/portfolio-prices", async (req, res) => {
