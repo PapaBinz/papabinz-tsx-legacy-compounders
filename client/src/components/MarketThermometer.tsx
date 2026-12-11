@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { useEffect } from "react";
-import { Thermometer } from "lucide-react";
 import { DailyInvestorQuote } from "@/components/DailyInvestorQuote";
 
 interface IndexQuote {
@@ -170,14 +169,9 @@ export function MarketThermometer() {
     <Card className="border-border/80 bg-card/95 shadow-sm overflow-hidden" data-testid="market-thermometer">
       <CardContent className="p-4 sm:p-5">
         {/* Same layout on PC as on iPhone: title, then PapaBinZ face, then overall level */}
-        <div className="flex flex-col md:flex-row md:items-center gap-3 mb-4">
-        <div className="flex flex-col items-start gap-2 shrink-0">
-          <div className="flex items-center gap-2">
-            <Thermometer className="w-4 h-4 text-amber-500" />
-            <span className="text-xs sm:text-sm font-bold uppercase tracking-wide text-muted-foreground">
-              Market Thermometer · Today
-            </span>
-          </div>
+        {/* PapaBinZ face on the left; Quote of the Day centered over the 3 thermometers (PC). Stacked on phones. */}
+        <div className="flex flex-col gap-3 mb-4 lg:grid lg:grid-cols-[1fr_minmax(0,36rem)_1fr] lg:items-center lg:gap-4">
+        <div className="flex flex-col items-start gap-2 shrink-0" aria-label="Market Thermometer Today">
           <div className="flex flex-col items-start gap-2">
           <MarketMoodAvatar />
           {avg !== null && (
@@ -192,7 +186,7 @@ export function MarketThermometer() {
           )}
           </div>
         </div>
-          <div className="flex-1 min-w-0 md:pr-16">
+          <div className="min-w-0">
             <DailyInvestorQuote mood={moodFromPct(avg).mood} ready={avg !== null} />
           </div>
         </div>
