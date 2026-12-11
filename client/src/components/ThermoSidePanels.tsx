@@ -123,7 +123,7 @@ export function TsxMarketStatus() {
       <div className="min-w-0 leading-tight">
         <div className={`text-xs font-extrabold ${s.open ? "text-emerald-500" : "text-slate-300"}`}>
           <Clock className="inline w-3 h-3 mr-1 -mt-0.5" />
-          TSX {s.open ? "Open" : "Closed"}
+          {s.open ? "TSX Open" : "TSX Closed"}
         </div>
         <div className="text-[11px] text-muted-foreground">{s.line}</div>
         <div className="text-[10px] text-muted-foreground/70">{s.detail}</div>

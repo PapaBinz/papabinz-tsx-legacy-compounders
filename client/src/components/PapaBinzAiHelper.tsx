@@ -900,8 +900,8 @@ export function PapaBinzAiChatModal({
           </button>
         </div>
         {messages.length === 0 && !thinking ? (
-          <div className={`${expanded ? "flex-1" : "h-56"} p-3 flex flex-col gap-1.5 justify-end`} data-testid="papabinz-ai-docked-empty">
-            <div className="text-[11px] text-muted-foreground mb-1">Try a question:</div>
+          <div className={`${expanded ? "flex-1" : "h-56"} p-3 flex flex-col gap-1 justify-end`} data-testid="papabinz-ai-docked-empty">
+            <div className="text-[10px] text-muted-foreground">Try a question:</div>
             {(lang === "fr"
               ? ["Comment va le marché aujourd'hui ?", "Quel est le total de mon portefeuille ?", "Compare ENB et TRP"]
               : ["How is the market today?", "What is my portfolio total?", "Compare ENB and TRP"]
@@ -910,7 +910,7 @@ export function PapaBinzAiChatModal({
                 key={q}
                 type="button"
                 onClick={() => void answerQuestion(q)}
-                className={`text-left rounded-lg px-2.5 py-1.5 text-[11px] font-bold text-white ${
+                className={`text-left rounded-md px-2 py-0.5 text-[10px] font-semibold leading-tight text-white truncate ${
                   ["bg-sky-600 hover:bg-sky-700", "bg-violet-600 hover:bg-violet-700", "bg-amber-600 hover:bg-amber-700"][i]
                 }`}
                 data-testid={`btn-ai-suggest-${i}`}

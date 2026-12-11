@@ -123,7 +123,7 @@ export function DailyInvestorQuote({ mood, ready }: { mood: QuoteMood; ready: bo
   const appLang = useAppLang();
   const pageFr = usePageFrench();
   const fr = appLang === "fr" || pageFr;
-  const toggleLang = () => setAppLang(fr ? "en" : "fr");
+  const appIsFr = appLang === "fr";
 
   const active = lock && lock.day === day ? lock : null;
   const group: Group = active?.group ?? groupOf(mood);
@@ -132,6 +132,40 @@ export function DailyInvestorQuote({ mood, ready }: { mood: QuoteMood; ready: bo
   const who = sanitizeWording(fr ? q.whoFr : q.who);
 
   return (
+    <>
+    {/* Language choice: English is the default. A = English, F = Français. */}
+    <div
+      translate="no"
+      className="notranslate w-full max-w-xl mx-auto mb-1.5 flex items-center justify-end gap-1.5"
+      data-testid="lang-switch"
+    >
+      <button
+        type="button"
+        onClick={() => setAppLang("en")}
+        aria-pressed={!appIsFr}
+        aria-label="English"
+        title="English"
+        data-testid="btn-lang-en"
+        className={`h-7 min-w-7 px-2 rounded-md text-[12px] font-extrabold text-white transition ${
+          !appIsFr ? "bg-sky-600 ring-2 ring-sky-300" : "bg-sky-600/40 hover:bg-sky-600/70"
+        }`}
+      >
+        A
+      </button>
+      <button
+        type="button"
+        onClick={() => setAppLang("fr")}
+        aria-pressed={appIsFr}
+        aria-label="Français"
+        title="Français"
+        data-testid="btn-lang-fr"
+        className={`h-7 min-w-7 px-2 rounded-md text-[12px] font-extrabold text-white transition ${
+          appIsFr ? "bg-rose-600 ring-2 ring-rose-300" : "bg-rose-600/40 hover:bg-rose-600/70"
+        }`}
+      >
+        F
+      </button>
+    </div>
     <figure
       // translate="no" keeps the hand-written French exact when the browser translates the page.
       translate="no"
@@ -146,16 +180,6 @@ export function DailyInvestorQuote({ mood, ready }: { mood: QuoteMood; ready: bo
         <span className="inline-flex items-center gap-1.5 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
           <Quote className="w-3.5 h-3.5" /> {fr ? "Citation du jour" : "Quote of the Day"}
         </span>
-        <button
-          type="button"
-          onClick={toggleLang}
-          aria-label={fr ? "Show the whole app in English" : "Afficher toute l'application en français"}
-          title={fr ? "Show the whole app in English" : "Afficher toute l'application en français"}
-          data-testid="btn-quote-lang"
-          className="h-7 px-2.5 rounded-full bg-amber-500 hover:bg-amber-400 text-black text-[11px] font-extrabold"
-        >
-          {fr ? "EN" : "FR"}
-        </button>
       </div>
       <blockquote className="text-sm sm:text-base font-semibold leading-snug text-foreground" data-testid="text-quote">
         {fr ? `« ${text} »` : `“${text}”`}
@@ -167,5 +191,6 @@ export function DailyInvestorQuote({ mood, ready }: { mood: QuoteMood; ready: bo
         {fr ? GROUP_LABEL[group].fr : GROUP_LABEL[group].en}
       </div>
     </figure>
+    </>
   );
 }

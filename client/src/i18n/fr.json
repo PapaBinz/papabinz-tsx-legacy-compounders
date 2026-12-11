@@ -1198,5 +1198,14 @@
 "Clear conversation": "Effacer la conversation",
 "For information only. Not financial advice.": "À titre informatif seulement. Pas un conseil financier.",
 "Ask anything...": "Posez votre question...",
-"Ask": "Demander"
+"Ask": "Demander",
+"Neutral": "Neutre",
+"Strong": "Fort",
+"Weak": "Faible",
+"STRONG": "FORT",
+"NEUTRAL": "NEUTRE",
+"WEAK": "FAIBLE",
+"VERY STRONG": "TRÈS FORT",
+"VERY WEAK": "TRÈS FAIBLE",
+"Unchanged": "Inchangé"
 }
