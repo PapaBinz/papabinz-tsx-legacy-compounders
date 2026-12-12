@@ -36,6 +36,43 @@ const FREQ: Record<string, { en: string; fr: string }> = {
   annual: { en: "Once a year", fr: "Annuelle" },
 };
 
+// French company names -> the English name the search service knows (keys without accents, lowercase)
+const FR_ALIASES: [RegExp, string][] = [
+  [/^banque royale( du canada)?$/, "royal bank"],
+  [/^banque (toronto[- ]dominion|td)$/, "toronto-dominion"],
+  [/^banque de montreal$/, "bank of montreal"],
+  [/^banque (scotia|de nouvelle[- ]ecosse)$/, "bank of nova scotia"],
+  [/^banque nationale( du canada)?$/, "national bank of canada"],
+  [/^banque canadienne imperiale( de commerce)?$/, "canadian imperial bank"],
+  [/^banque laurentienne$/, "laurentian bank"],
+  [/^(canadien national|cn|chemin de fer canadien national|compagnie des chemins de fer nationaux du canada)$/, "canadian national railway"],
+  [/^(canadien pacifique|cp|canadien pacifique kansas city)$/, "canadian pacific kansas city"],
+  [/^financiere sun life$/, "sun life financial"],
+  [/^(financiere )?manuvie$/, "manulife"],
+  [/^petroliere imperiale$/, "imperial oil"],
+  [/^(alimentation )?couche[- ]tard$/, "alimentation couche-tard"],
+  [/^pembina$/, "pembina pipeline"],
+  [/^ressources naturelles canadiennes$/, "canadian natural resources"],
+  [/^pneus canadian tire|canadian tire$/, "canadian tire"],
+  [/^thomson reuters$/, "thomson reuters"],
+  [/^groupe ?tmx$/, "tmx group"],
+  [/^intact( corporation financiere)?$/, "intact financial"],
+  [/^power corporation( du canada)?$/, "power corporation of canada"],
+  [/^great[- ]west lifeco$/, "great-west lifeco"],
+  [/^hydro one$/, "hydro one"],
+  [/^les compagnies loblaw( limitee)?|loblaw$/, "loblaw"],
+  [/^metro( inc)?$/, "metro inc"],
+  [/^saputo$/, "saputo"],
+  [/^cgi$/, "cgi inc"],
+  [/^bce|bell canada$/, "bce inc"],
+];
+const noAccents = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+function aliasName(q: string): string | null {
+  const k = noAccents(q).toLowerCase().replace(/\s+/g, " ").trim();
+  for (const [re, en] of FR_ALIASES) if (re.test(k)) return en;
+  return null;
+}
+
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
 export function TickerSearchBar() {
@@ -44,10 +81,12 @@ export function TickerSearchBar() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [res, setRes] = useState<Result | null>(null);
+  const [others, setOthers] = useState<{ sym: string; name: string }[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const T = {
-    placeholder: fr ? "Rechercher un Ticker ou FNB" : "Search a Ticker or ETF",
+    placeholder: fr ? "Rechercher" : "Search",
+    others: fr ? "Autres résultats :" : "Other matches:",
     search: fr ? "Rechercher" : "Search",
     intro: (t: string) => (fr ? `Voici mon résumé de ${t}` : `Here is my summary of ${t}`),
     price: fr ? "Prix" : "Price",
@@ -63,9 +102,9 @@ export function TickerSearchBar() {
     na: fr ? "N/D" : "N/A",
     notFound: (t: string) =>
       fr
-        ? `Je ne trouve pas « ${t} ». Vérifiez le symbole (ex. : HHIC, ZEB, CNR).`
-        : `I can't find "${t}". Please check the symbol (e.g. HHIC, ZEB, CNR).`,
-    empty: fr ? "Écrivez un symbole d'abord (ex. : HHIC)." : "Type a symbol first (e.g. HHIC).",
+        ? `Je ne trouve pas « ${t} ». Essayez le symbole ou le nom de l'entreprise (ex. : CNR ou Canadien National).`
+        : `I can't find "${t}". Try the symbol or the company name (e.g. CNR or Canadian National).`,
+    empty: fr ? "Écrivez un symbole ou un nom d'abord (ex. : HHIC ou Enbridge)." : "Type a symbol or a name first (e.g. HHIC or Enbridge).",
     note: fr
       ? "À titre informatif seulement. Les distributions ne sont jamais garanties. Faites vos propres recherches."
       : "For information only. Distributions are never guaranteed. Do your own research.",
@@ -91,36 +130,78 @@ export function TickerSearchBar() {
     return d.toLocaleDateString(fr ? "fr-CA" : "en-CA", { day: "numeric", month: "long", year: "numeric" });
   };
 
+  async function loadQuote(sym: string): Promise<Result | null> {
+    const [qr, dr] = await Promise.all([
+      fetch(`${API_BASE}/api/canadian-quote/${encodeURIComponent(sym)}`).catch(() => null),
+      fetch(`${API_BASE}/api/dividend-info/${encodeURIComponent(sym)}`).catch(() => null),
+    ]);
+    if (!qr || !qr.ok) return null;
+    const q: Quote = await qr.json().catch(() => ({}));
+    if (num(q.price) === null) return null;
+    let d: DivInfo | null = null;
+    try {
+      if (dr && dr.ok) d = await dr.json();
+    } catch {
+      d = null;
+    }
+    const ticker = /\.US$/i.test(sym) ? sym.toUpperCase() : String(q.tmxSymbol || sym).toUpperCase();
+    return { ticker, q, d };
+  }
+
+  // Company-name search: returns the best Canadian listing first (common shares on the TSX).
+  async function searchByName(query: string): Promise<{ sym: string; name: string }[]> {
+    try {
+      const r = await fetch(`${API_BASE}/api/canadian-search?q=${encodeURIComponent(query)}`);
+      if (!r.ok) return [];
+      const j = await r.json();
+      const list: { symbol: string; tmxSymbol?: string; name: string }[] = j?.results ?? [];
+      const score = (x: { symbol: string }) =>
+        /\.TO$/i.test(x.symbol) && !/-/.test(x.symbol) ? 0 : /\.TO$/i.test(x.symbol) ? 1 : /\.(V|NE|CN)$/i.test(x.symbol) ? 2 : 3;
+      const seen = new Set<string>();
+      return [...list]
+        .sort((a, b) => score(a) - score(b))
+        .map((x) => ({
+          sym: /\.US$/i.test(x.symbol) ? x.symbol.toUpperCase() : String(x.tmxSymbol || x.symbol.replace(/\.(TO|V|NE|CN)$/i, "")).toUpperCase(),
+          name: x.name,
+        }))
+        .filter((x) => (seen.has(x.sym) ? false : (seen.add(x.sym), true)));
+    } catch {
+      return [];
+    }
+  }
+
   async function run(raw?: string) {
-    const cleaned = (raw ?? text).trim().toUpperCase().replace(/\s+/g, "").replace(/^(TSX|TSXV|CVE):/, "");
-    if (raw) setText(cleaned);
-    if (!cleaned) {
+    const typed = (raw ?? text).trim().toUpperCase().replace(/\s+/g, " ").replace(/^(TSX|TSXV|CVE):/, "");
+    if (raw) setText(typed);
+    if (!typed) {
       setRes(null);
       setErr(T.empty);
       return;
     }
     inputRef.current?.blur(); // close the phone keyboard so the answer is visible
-    const sym = cleaned.replace(/\.TO$/, "");
     setBusy(true);
     setErr(null);
     setRes(null);
+    setOthers([]);
     try {
-      const [qr, dr] = await Promise.all([
-        fetch(`${API_BASE}/api/canadian-quote/${encodeURIComponent(sym)}`),
-        fetch(`${API_BASE}/api/dividend-info/${encodeURIComponent(sym)}`).catch(() => null),
-      ]);
-      if (!qr.ok) throw new Error("nf");
-      const q: Quote = await qr.json();
-      if (num(q.price) === null) throw new Error("nf");
-      let d: DivInfo | null = null;
-      try {
-        if (dr && dr.ok) d = await dr.json();
-      } catch {
-        d = null;
+      const looksLikeSymbol = /^[A-Z0-9]{1,6}([.-][A-Z]{1,3})?$/.test(typed);
+      const alias = aliasName(typed);
+      const namesP = searchByName(alias ?? noAccents(typed));
+      let result: Result | null = looksLikeSymbol && !alias ? await loadQuote(typed.replace(/\.TO$/, "")) : null;
+      const bySymbol = !!result;
+      const names = await namesP;
+      if (!result) {
+        for (const n of names.slice(0, 3)) {
+          result = await loadQuote(n.sym);
+          if (result) break;
+        }
       }
-      setRes({ ticker: String(q.tmxSymbol || sym).toUpperCase(), q, d });
+      if (!result) throw new Error("nf");
+      setRes(result);
+      // "Other matches" only when the user typed a name (a symbol already points to one listing)
+      setOthers(bySymbol ? [] : names.filter((n) => n.sym !== result!.ticker).slice(0, 3));
     } catch {
-      setErr(T.notFound(cleaned));
+      setErr(T.notFound(typed));
     } finally {
       setBusy(false);
     }
@@ -139,7 +220,10 @@ export function TickerSearchBar() {
     let yld = num(q.dividendYield);
     if ((!yld || yld <= 0) && perPay && ppy && price) yld = ((perPay * ppy) / price) * 100;
     const freq = d?.frequency ? FREQ[d.frequency]?.[fr ? "fr" : "en"] ?? null : null;
-    const ex = date(d?.lastExDate || q.exDividendDate);
+    // Use the most recent ex-dividend date known by either source (one may already show the next one)
+    const exA = (d?.lastExDate || "").slice(0, 10);
+    const exB = (q.exDividendDate || "").slice(0, 10);
+    const ex = date(exA > exB ? exA : exB || exA);
     const pay = date(q.dividendPayDate);
     const up = (chgPct ?? 0) > 0;
     const down = (chgPct ?? 0) < 0;
@@ -195,6 +279,22 @@ export function TickerSearchBar() {
             </div>
           ))}
         </dl>
+        {others.length > 0 && (
+          <div className="mt-3 flex flex-wrap items-center gap-2" data-testid="ticker-search-others">
+            <span className="text-sm text-muted-foreground">{T.others}</span>
+            {others.map((o) => (
+              <button
+                key={o.sym}
+                type="button"
+                onClick={() => run(o.sym)}
+                title={o.name}
+                className="h-9 max-w-full px-3 rounded-lg bg-sky-700 text-white text-sm font-bold hover:bg-sky-600 truncate"
+              >
+                {o.sym} <span className="font-normal opacity-90">· {o.name.length > 26 ? `${o.name.slice(0, 25)}…` : o.name}</span>
+              </button>
+            ))}
+          </div>
+        )}
         <p className="mt-3 text-xs text-amber-200/90">{T.note}</p>
       </>
     );
@@ -223,7 +323,7 @@ export function TickerSearchBar() {
             autoComplete="off"
             spellCheck={false}
             enterKeyHint="search"
-            maxLength={16}
+            maxLength={40}
             className="h-14 w-full rounded-xl border-2 border-sky-500/70 bg-background/80 pl-4 pr-12 text-lg sm:text-xl font-bold uppercase tracking-wide placeholder:normal-case placeholder:font-medium placeholder:tracking-normal placeholder:text-muted-foreground/80 focus:outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-400/40 [&::-webkit-search-cancel-button]:hidden"
             data-testid="ticker-search-input"
           />
