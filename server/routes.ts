@@ -351,6 +351,44 @@ export async function registerRoutes(
     { sym: "CADUSD=X", name: "CAD/USD", region: "FX", dec: 4 },
   ];
   let worldCache: { at: number; data: any } | null = null;
+  // Dividend frequency + last distribution from the last ~13 months of payments (Yahoo chart events)
+  const divInfoCache = new Map<string, { at: number; data: any }>();
+  app.get("/api/dividend-info/:symbol", async (req, res) => {
+    try {
+      let sym = String(req.params.symbol || "").trim().toUpperCase().replace(/^(TSX|TSXV|CVE):/, "");
+      if (!/^[A-Z0-9.\-]{1,12}$/.test(sym)) return res.status(400).json({ message: "Bad symbol" });
+      if (!/\.[A-Z]{1,3}$/.test(sym)) sym = `${sym}.TO`;
+      sym = sym.replace(/\.US$/, "");
+      const hit = divInfoCache.get(sym);
+      if (hit && Date.now() - hit.at < 6 * 3600_000) return res.json(hit.data);
+      const r = await fetch(
+        `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=13mo&interval=1d&events=div`,
+        { headers: { "User-Agent": "Mozilla/5.0" } }
+      );
+      const j: any = await r.json();
+      const ev = j?.chart?.result?.[0]?.events?.dividends ?? {};
+      const list = Object.values(ev as Record<string, any>)
+        .filter((v: any) => typeof v?.amount === "number" && typeof v?.date === "number")
+        .sort((a: any, b: any) => a.date - b.date) as { amount: number; date: number }[];
+      const since = Date.now() / 1000 - 365 * 86400 - 10 * 86400;
+      const n = list.filter((v) => v.date >= since).length;
+      const frequency = n === 0 ? null : n >= 40 ? "weekly" : n >= 10 ? "monthly" : n >= 3 ? "quarterly" : n === 2 ? "semiannual" : "annual";
+      const last = list[list.length - 1];
+      const data = {
+        symbol: sym,
+        frequency,
+        paymentsPerYear: frequency === "weekly" ? 52 : frequency === "monthly" ? 12 : frequency === "quarterly" ? 4 : frequency === "semiannual" ? 2 : frequency === "annual" ? 1 : 0,
+        lastAmount: last ? last.amount : null,
+        lastExDate: last ? new Date(last.date * 1000).toISOString().slice(0, 10) : null,
+      };
+      divInfoCache.set(sym, { at: Date.now(), data });
+      res.json(data);
+    } catch (err) {
+      console.error("Error fetching /api/dividend-info:", err);
+      res.status(500).json({ frequency: null });
+    }
+  });
+
   app.get("/api/world-indices", async (_req, res) => {
     try {
       if (worldCache && Date.now() - worldCache.at < 60_000) return res.json(worldCache.data);

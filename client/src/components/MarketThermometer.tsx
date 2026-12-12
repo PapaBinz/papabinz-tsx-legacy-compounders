@@ -4,6 +4,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { useEffect } from "react";
 import { DailyInvestorQuote } from "@/components/DailyInvestorQuote";
 import { PaydayBanner } from "@/components/PaydayBanner";
+import { TickerSearchBar } from "@/components/TickerSearchBar";
 import { WorldTickerTape, PortfolioTickerTape } from "@/components/WorldTickerTape";
 import { TsxMarketStatus, MarketPulse, IncomeSidePanel } from "@/components/ThermoSidePanels";
 
@@ -80,7 +81,7 @@ function ThermoTube({
       <div className="text-[10px] text-muted-foreground mb-1 truncate max-w-full">{sub}</div>
 
       <div className="flex items-stretch">
-        <svg viewBox="0 0 70 160" className="h-[150px] sm:h-[170px] w-auto" aria-hidden="true">
+        <svg viewBox="0 0 70 160" className="h-[120px] sm:h-[150px] w-auto" aria-hidden="true">
           <defs>
             <linearGradient id={gid} x1="0" y1="1" x2="0" y2="0">
               <stop offset="0%" stopColor="#dc2626" />
@@ -197,6 +198,7 @@ export function MarketThermometer({ aiSlot }: { aiSlot?: React.ReactNode } = {})
             <div className="mb-4">
               <DailyInvestorQuote mood={moodFromPct(avg).mood} ready={avg !== null} notice={<PaydayBanner />} />
             </div>
+            <TickerSearchBar />
           <div className="grid grid-cols-3 gap-2 sm:gap-6 max-w-2xl mx-auto">
             <ThermoTube
               label="TSX"
