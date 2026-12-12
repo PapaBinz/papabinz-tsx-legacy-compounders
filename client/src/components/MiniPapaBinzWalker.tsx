@@ -4,7 +4,7 @@ import { usePaydaysDue } from "@/components/PaydayBanner";
 /**
  * Mini PapaBinZ: appears ONLY on a dividend payday. He pushes a gold sign with the ticker and the
  * estimated amount (e.g. "HHIC $1,622") along the top line of the Quote of the Day, then disappears
- * when he reaches the blue A button. One pass about every 40 s; several payments take turns.
+ * when he reaches the blue A button. One pass about every 40 s; several payments take turns, one sign per owner (Pierre, then Flora).
  * Hidden for people who ask their device for reduced motion. Amounts are estimates, not guaranteed.
  */
 function Glasses() {
@@ -67,9 +67,23 @@ export function MiniPapaBinzWalker() {
   const [turn, setTurn] = useState(0);
   if (!paidToday.length) return null;
 
-  const d = paidToday[turn % paidToday.length];
+  // One sign per owner: Pierre and Flora each get their own amount (household split by holding note)
+  const order = ["Pierre", "Flora"];
+  const signs = paidToday.flatMap((p) =>
+    Object.entries(p.byOwner)
+      .sort(([a], [b]) => (order.indexOf(a) < 0 ? 9 : order.indexOf(a)) - (order.indexOf(b) < 0 ? 9 : order.indexOf(b)))
+      .map(([owner, amount]) => ({ ticker: p.ticker, owner, amount })),
+  );
+  if (!signs.length) return null;
+  const d = signs[turn % signs.length];
   const amt = Math.round(d.amount);
   const money = fr ? `${amt.toLocaleString("fr-CA")} $` : `$${amt.toLocaleString("en-CA")}`;
+  const tag =
+    d.owner === "Pierre"
+      ? "bg-sky-600 text-white border-sky-800"
+      : d.owner === "Flora"
+        ? "bg-rose-600 text-white border-rose-800"
+        : "bg-slate-600 text-white border-slate-800";
 
   return (
     <div
@@ -85,6 +99,12 @@ export function MiniPapaBinzWalker() {
         className="mb-[1px] -ml-0.5 flex items-center gap-1 rounded-md border border-amber-700 bg-gradient-to-br from-yellow-100 via-yellow-300 to-amber-500 px-1.5 h-[24px] shadow-[0_2px_4px_rgba(0,0,0,.45)] whitespace-nowrap"
         data-testid="mini-papabinz-sign"
       >
+        <span
+          className={`rounded border px-1 py-[1px] text-[10px] font-bold leading-none ${tag}`}
+          data-testid="mini-papabinz-owner"
+        >
+          {d.owner}
+        </span>
         <span className="font-mono text-[12px] font-black text-emerald-900 leading-none">
           {d.ticker}/{money}
         </span>
