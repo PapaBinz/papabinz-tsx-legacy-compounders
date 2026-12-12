@@ -26,7 +26,8 @@ function addDaysYmd(ymd: string, n: number) {
   return d.toISOString().slice(0, 10);
 }
 
-export function PaydayBanner() {
+/** Dividend payments due today or tomorrow (Toronto time), from the owned holdings. */
+export function usePaydaysDue() {
   const owned = useOwnedHoldings();
   const lang = useAppLang();
   const fr = lang === "fr";
@@ -88,6 +89,11 @@ export function PaydayBanner() {
   }, [owned, quotes.map((q) => q.dataUpdatedAt).join(","), today, fr]);
 
   // "Got it" hides the notice for this payment and this phase (day before / payday), so payday still shows.
+  return { due, today, fr };
+}
+
+export function PaydayBanner() {
+  const { due, today, fr } = usePaydaysDue();
   const sig = due.map((d) => `${d.date}|${d.ticker}|${d.date === today ? "T" : "D"}`).join(",");
   const [seen, setSeen] = useState<string>(() => {
     try {

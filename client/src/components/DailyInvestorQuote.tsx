@@ -139,7 +139,6 @@ export function DailyInvestorQuote({ mood, ready, notice }: { mood: QuoteMood; r
     <div
       translate="no"
       className="notranslate relative w-full max-w-xl mx-auto mb-1.5 flex items-center justify-end gap-1.5 h-10"
-      style={{ ["--pb-walk-end" as string]: "calc(100% - 132px)" }}
       data-testid="lang-switch"
     >
       <MiniPapaBinzWalker />
