@@ -49,7 +49,6 @@ export function TickerSearchBar() {
   const T = {
     placeholder: fr ? "Rechercher un Ticker ou FNB" : "Search a Ticker or ETF",
     search: fr ? "Rechercher" : "Search",
-    try: fr ? "Essayez :" : "Try:",
     intro: (t: string) => (fr ? `Voici mon résumé de ${t}` : `Here is my summary of ${t}`),
     price: fr ? "Prix" : "Price",
     day: fr ? "Variation du jour" : "Day change",
@@ -255,27 +254,6 @@ export function TickerSearchBar() {
           {busy ? <Loader2 className="h-7 w-7 animate-spin" /> : <Search className="h-7 w-7" strokeWidth={2.75} />}
         </button>
       </form>
-
-      {!res && !err && !busy && (
-        <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-          <span>{T.try}</span>
-          {[
-            ["HHIC", "bg-amber-400 text-amber-950"],
-            ["ZEB", "bg-sky-500 text-sky-950"],
-            ["CNR", "bg-rose-500 text-white"],
-          ].map(([t, c]) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => run(t)}
-              className={`h-9 px-3 rounded-lg font-bold font-mono ${c}`}
-              data-testid={`ticker-search-try-${t}`}
-            >
-              {t}
-            </button>
-          ))}
-        </div>
-      )}
 
       {err && (
         <div className="mt-2 rounded-xl border border-red-500/50 bg-red-950/40 px-3 py-2 text-base text-red-200" data-testid="ticker-search-error" role="alert">
