@@ -141,6 +141,8 @@ export function DailyInvestorQuote({ mood, ready, notice }: { mood: QuoteMood; r
       className="notranslate relative w-full max-w-xl mx-auto mb-1.5 flex items-center justify-end gap-1.5 h-10"
       data-testid="lang-switch"
     >
+      {/* Thin ground line that Mini PapaBinZ walks on (the Quote of the Day box was removed to save room) */}
+      <div aria-hidden="true" className="pointer-events-none absolute left-0 right-0 -bottom-2 h-px bg-gradient-to-r from-emerald-500/50 via-sky-500/40 to-amber-500/50" />
       <MiniPapaBinzWalker />
       <button
         type="button"
@@ -170,31 +172,6 @@ export function DailyInvestorQuote({ mood, ready, notice }: { mood: QuoteMood; r
       </button>
     </div>
     {notice}
-    <figure
-      // translate="no" keeps the hand-written French exact when the browser translates the page.
-      translate="no"
-      lang={fr ? "fr" : "en"}
-      className={`notranslate relative w-full max-w-xl mx-auto rounded-2xl border border-emerald-500/40 bg-gradient-to-br from-emerald-500/10 via-sky-500/10 to-amber-500/10 px-4 py-3 sm:px-5 sm:py-4 transition-opacity duration-500 ${active ? "opacity-100" : "opacity-0"}`}
-      data-testid="daily-investor-quote"
-      data-lang={fr ? "fr" : "en"}
-      data-quote-group={group}
-      data-quote-locked={active ? "yes" : "no"}
-    >
-      <div className="flex items-center justify-between gap-2 mb-1.5">
-        <span className="inline-flex items-center gap-1.5 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-          <Quote className="w-3.5 h-3.5" /> {fr ? "Citation du jour" : "Quote of the Day"}
-        </span>
-      </div>
-      <blockquote className="text-sm sm:text-base font-semibold leading-snug text-foreground" data-testid="text-quote">
-        {fr ? `« ${text} »` : `“${text}”`}
-      </blockquote>
-      <figcaption className="mt-1.5 text-xs text-muted-foreground" data-testid="text-quote-author">
-        <span className="font-bold text-amber-600 dark:text-amber-400">{q.author}</span> · {who}
-      </figcaption>
-      <div className="mt-1 text-[10px] sm:text-[11px] text-muted-foreground/80" data-testid="text-quote-mood">
-        {fr ? GROUP_LABEL[group].fr : GROUP_LABEL[group].en}
-      </div>
-    </figure>
     </>
   );
 }
