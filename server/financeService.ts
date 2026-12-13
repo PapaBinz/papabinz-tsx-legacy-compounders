@@ -1153,6 +1153,7 @@ export async function getTsxIndexOverview(): Promise<TsxIndexResponse> {
 const US_INDEXES: Record<string, { yahoo: string; symbol: string; name: string }> = {
   nyse: { yahoo: "^NYA", symbol: "^NYA", name: "NYSE Composite Index" },
   nasdaq: { yahoo: "^IXIC", symbol: "^IXIC", name: "NASDAQ Composite Index" },
+  sp500: { yahoo: "^GSPC", symbol: "^GSPC", name: "S&P 500 Index" },
 };
 const usIndexCache = new Map<string, { data: TsxIndexResponse; expiresAt: number }>();
 

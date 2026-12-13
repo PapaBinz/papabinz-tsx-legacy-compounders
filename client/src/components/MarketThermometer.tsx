@@ -168,6 +168,7 @@ export function MarketThermometer({ aiSlot }: { aiSlot?: React.ReactNode } = {})
   const nasdaq = useIndex("/api/us-index/nasdaq");
   // Centre thermometer shows Bitcoin. PapaBinZ's mood still uses the 3 stock indexes (TSX, NYSE, Nasdaq).
   const btc = useIndex("/api/crypto-quote/BTC");
+  const sp500 = useIndex("/api/us-index/sp500");
 
   const vals = [tsx.data?.changesPercentage, nyse.data?.changesPercentage, nasdaq.data?.changesPercentage].filter(
     (v): v is number => typeof v === "number" && Number.isFinite(v),
@@ -204,10 +205,10 @@ export function MarketThermometer({ aiSlot }: { aiSlot?: React.ReactNode } = {})
               <DailyInvestorQuote mood={moodFromPct(avg).mood} ready={avg !== null} notice={<PaydayBanner />} />
             </div>
             <TickerSearchBar />
-          <div className="grid grid-cols-3 gap-2 sm:gap-6 max-w-2xl mx-auto">
+          <div className="grid grid-cols-4 gap-1 sm:gap-4 max-w-2xl mx-auto">
             <ThermoTube
               label="TSX"
-              sub="S&P/TSX Composite"
+              sub="Canada"
               pct={tsx.data?.changesPercentage ?? null}
               loading={tsx.isLoading}
               testId="thermo-tsx"
@@ -221,11 +222,18 @@ export function MarketThermometer({ aiSlot }: { aiSlot?: React.ReactNode } = {})
               scale={5}
             />
             <ThermoTube
-              label="IXIC"
-              sub="NASDAQ Composite"
+              label="NASDAQ"
+              sub="Composite"
               pct={nasdaq.data?.changesPercentage ?? null}
               loading={nasdaq.isLoading}
               testId="thermo-ixic"
+            />
+            <ThermoTube
+              label="S&P 500"
+              sub="USA"
+              pct={sp500.data?.changesPercentage ?? null}
+              loading={sp500.isLoading}
+              testId="thermo-sp500"
             />
           </div>
 

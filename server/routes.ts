@@ -339,6 +339,7 @@ export async function registerRoutes(
     { sym: "^DJI", name: "DOW JONES", region: "US" },
     { sym: "^GSPC", name: "S&P 500", region: "US" },
     { sym: "^IXIC", name: "NASDAQ", region: "US" },
+    { sym: "BTC-CAD", name: "BITCOIN", region: "CAD", dec: 0 },
     { sym: "^RUT", name: "RUSSELL 2000", region: "US" },
     { sym: "^FCHI", name: "CAC 40", region: "FR" },
     { sym: "^GDAXI", name: "DAX", region: "DE" },
@@ -455,8 +456,13 @@ export async function registerRoutes(
               region: ix.region,
               decimals: ix.dec ?? 2,
               price,
-              change: prev ? price - prev : null,
-              changePct: prev ? ((price - prev) / prev) * 100 : null,
+              // Crypto trades 24/7: use the 24 h change (same as the Bitcoin thermometer)
+              ...(ix.sym.endsWith("-CAD") && typeof m?.regularMarketChangePercent === "number"
+                ? {
+                    change: price - price / (1 + m.regularMarketChangePercent / 100),
+                    changePct: m.regularMarketChangePercent,
+                  }
+                : { change: prev ? price - prev : null, changePct: prev ? ((price - prev) / prev) * 100 : null }),
               time: typeof m?.regularMarketTime === "number" ? m.regularMarketTime * 1000 : null,
             };
           } catch {
