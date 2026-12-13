@@ -17,9 +17,9 @@ interface IndexQuote {
 /** Scale: -2% (full red, bottom) to +2% (full green, top). 0% sits in the middle. */
 const SCALE_MAX = 2;
 
-function levelFromPct(pct: number): number {
-  const clamped = Math.max(-SCALE_MAX, Math.min(SCALE_MAX, pct));
-  return (clamped + SCALE_MAX) / (2 * SCALE_MAX); // 0..1
+function levelFromPct(pct: number, max: number = SCALE_MAX): number {
+  const clamped = Math.max(-max, Math.min(max, pct));
+  return (clamped + max) / (2 * max); // 0..1
 }
 
 /** Red (0) -> amber (0.5) -> green (1) */
@@ -57,15 +57,18 @@ function ThermoTube({
   pct,
   loading,
   testId,
+  scale = SCALE_MAX,
 }: {
   label: string;
   sub: string;
   pct: number | null;
   loading: boolean;
   testId: string;
+  /** Scale end in % (default 2). Bitcoin moves more, so its tube goes to 5%. */
+  scale?: number;
 }) {
   const has = pct !== null && Number.isFinite(pct);
-  const level = has ? levelFromPct(pct as number) : 0.5;
+  const level = has ? levelFromPct(pct as number, scale) : 0.5;
   const color = has ? colorFromLevel(level) : "hsl(var(--muted-foreground))";
 
   // Tube geometry (SVG units)
@@ -108,11 +111,11 @@ function ThermoTube({
             />
           ))}
           {[
-            [0, "-2%", "#ef4444"],
-            [0.25, "-1%", "hsl(var(--muted-foreground))"],
+            [0, `-${scale}%`, "#ef4444"],
+            [0.25, `-${scale / 2}%`, "hsl(var(--muted-foreground))"],
             [0.5, "0%", "hsl(var(--muted-foreground))"],
-            [0.75, "+1%", "hsl(var(--muted-foreground))"],
-            [1, "+2%", "#10b981"],
+            [0.75, `+${scale / 2}%`, "hsl(var(--muted-foreground))"],
+            [1, `+${scale}%`, "#10b981"],
           ].map(([t, txt, fill]) => (
             <text
               key={String(txt)}
@@ -153,7 +156,7 @@ function ThermoTube({
         style={{ backgroundColor: has ? color : "hsl(var(--muted))", color: has ? textOnLevel(level) : undefined }}
         data-testid={`${testId}-rating`}
       >
-        {has ? ratingFromPct(pct as number) : "No data"}
+        {has ? ratingFromPct(((pct as number) * SCALE_MAX) / scale) : "No data"}
       </div>
     </div>
   );
@@ -163,6 +166,8 @@ export function MarketThermometer({ aiSlot }: { aiSlot?: React.ReactNode } = {})
   const tsx = useIndex("/api/tsx-index");
   const nyse = useIndex("/api/us-index/nyse");
   const nasdaq = useIndex("/api/us-index/nasdaq");
+  // Centre thermometer shows Bitcoin. PapaBinZ's mood still uses the 3 stock indexes (TSX, NYSE, Nasdaq).
+  const btc = useIndex("/api/crypto-quote/BTC");
 
   const vals = [tsx.data?.changesPercentage, nyse.data?.changesPercentage, nasdaq.data?.changesPercentage].filter(
     (v): v is number => typeof v === "number" && Number.isFinite(v),
@@ -208,11 +213,12 @@ export function MarketThermometer({ aiSlot }: { aiSlot?: React.ReactNode } = {})
               testId="thermo-tsx"
             />
             <ThermoTube
-              label="NYSE"
-              sub="NYSE Composite"
-              pct={nyse.data?.changesPercentage ?? null}
-              loading={nyse.isLoading}
-              testId="thermo-nyse"
+              label="BITCOIN"
+              sub="BTC · 24 h"
+              pct={btc.data?.changesPercentage ?? null}
+              loading={btc.isLoading}
+              testId="thermo-btc"
+              scale={5}
             />
             <ThermoTube
               label="IXIC"
@@ -229,7 +235,7 @@ export function MarketThermometer({ aiSlot }: { aiSlot?: React.ReactNode } = {})
             <span className="text-[10px] font-bold text-emerald-500">+2% or better</span>
           </div>
           <p className="text-[10px] text-muted-foreground text-center mt-1.5">
-            Based on each index's change since yesterday's close. Updates every minute. For information only.
+            Stock indexes: change since yesterday's close. Bitcoin: last 24 hours, scale ±5%. Updates every minute. For information only.
           </p>
           <WorldTickerTape />
           <PortfolioTickerTape />

@@ -26,7 +26,42 @@ type Quote = {
   exchange?: string;
 };
 type DivInfo = { frequency: string | null; paymentsPerYear: number; lastAmount: number | null; lastExDate: string | null };
-type Result = { ticker: string; q: Quote; d: DivInfo | null };
+type Crypto = { symbol: string; name: string; currency: string; price: number; priceUsd: number | null; change: number | null; changesPercentage: number | null; yearHigh: number | null; yearLow: number | null };
+type Result = { ticker: string; q: Quote; d: DivInfo | null; crypto?: Crypto };
+
+// Crypto: well-known symbols and names (English and French) -> symbol
+const CRYPTO_SYMS = new Set(["BTC", "ETH", "SOL", "XRP", "ADA", "DOGE", "LTC", "USDT", "USDC", "BNB", "DOT", "AVAX", "LINK", "SHIB", "TRX", "XLM", "BCH", "MATIC", "ATOM", "HBAR"]);
+const CRYPTO_NAMES: [RegExp, string][] = [
+  [/^bitcoin cash$/, "BCH"],
+  [/^bitcoin$/, "BTC"],
+  [/^(ethereum|ether)$/, "ETH"],
+  [/^solana$/, "SOL"],
+  [/^(ripple|xrp)$/, "XRP"],
+  [/^cardano$/, "ADA"],
+  [/^dogecoin$/, "DOGE"],
+  [/^litecoin$/, "LTC"],
+  [/^tether$/, "USDT"],
+  [/^usd coin$/, "USDC"],
+  [/^(binance coin|bnb)$/, "BNB"],
+  [/^polkadot$/, "DOT"],
+  [/^avalanche$/, "AVAX"],
+  [/^chainlink$/, "LINK"],
+  [/^shiba( inu)?$/, "SHIB"],
+  [/^tron$/, "TRX"],
+  [/^stellar$/, "XLM"],
+  [/^polygon$/, "MATIC"],
+  [/^cosmos$/, "ATOM"],
+  [/^hedera$/, "HBAR"],
+];
+function cryptoSymbol(q: string): string | null {
+  const up = q.trim().toUpperCase().replace(/\s+/g, " ");
+  const pair = up.match(/^([A-Z0-9]{2,10})-(USD|CAD)$/);
+  if (pair) return pair[1];
+  if (CRYPTO_SYMS.has(up)) return up;
+  const k = up.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  for (const [re, sym] of CRYPTO_NAMES) if (re.test(k)) return sym;
+  return null;
+}
 
 const FREQ: Record<string, { en: string; fr: string }> = {
   weekly: { en: "Weekly", fr: "Hebdomadaire" },
@@ -87,8 +122,14 @@ export function TickerSearchBar() {
   const T = {
     placeholder: fr ? "Rechercher" : "Search",
     others: fr ? "Autres résultats :" : "Other matches:",
+    day24: fr ? "Variation sur 24 h" : "24 h change",
+    range: fr ? "Plage sur 52 semaines" : "52-week range",
+    cryptoNoDist: fr ? "Aucune (pas de dividende)" : "None (no dividend)",
+    cryptoNote: fr
+      ? "À titre informatif seulement. Les cryptomonnaies ne versent aucun dividende et sont très volatiles. Faites vos propres recherches."
+      : "For information only. Cryptocurrencies pay no dividend and are very volatile. Do your own research.",
     search: fr ? "Rechercher" : "Search",
-    intro: (t: string) => (fr ? `Voici mon résumé de ${t}` : `Here is my summary of ${t}`),
+    intro: (t: string) => (fr ? `Voici mon résumé pour ${t}` : `Here is my summary of ${t}`),
     price: fr ? "Prix" : "Price",
     day: fr ? "Variation du jour" : "Day change",
     yld: fr ? "Rendement" : "Yield",
@@ -184,6 +225,17 @@ export function TickerSearchBar() {
     setRes(null);
     setOthers([]);
     try {
+      const cs = cryptoSymbol(typed);
+      if (cs) {
+        const cr = await fetch(`${API_BASE}/api/crypto-quote/${encodeURIComponent(cs)}`).catch(() => null);
+        if (cr && cr.ok) {
+          const c: Crypto = await cr.json();
+          if (num(c.price) !== null) {
+            setRes({ ticker: `${c.name} (${c.symbol})`, q: { name: fr ? "Cryptomonnaie" : "Cryptocurrency" }, d: null, crypto: c });
+            return;
+          }
+        }
+      }
       const looksLikeSymbol = /^[A-Z0-9]{1,6}([.-][A-Z]{1,3})?$/.test(typed);
       const alias = aliasName(typed);
       const namesP = searchByName(alias ?? noAccents(typed));
@@ -252,6 +304,30 @@ export function TickerSearchBar() {
       rows.push({ id: "pay", k: String(q.dividendPayDate).slice(0, 10) >= todayIso ? T.payNext : T.payLast, v: pay });
     }
 
+    if (res.crypto) {
+      const c = res.crypto;
+      const cp = num(c.changesPercentage);
+      const cc = num(c.change);
+      rows.length = 0;
+      rows.push(
+        { id: "price", k: `${T.price} (${c.currency})`, v: money(c.price, "CAD", c.price < 1 ? 6 : 2) },
+        ...(c.priceUsd !== null && c.currency === "CAD" ? [{ id: "usd", k: `${T.price} (USD)`, v: money(c.priceUsd, "USD", c.priceUsd < 1 ? 6 : 2) }] : []),
+        {
+          id: "day",
+          k: T.day24,
+          v: (
+            <span className={(cp ?? 0) > 0 ? "text-emerald-400" : (cp ?? 0) < 0 ? "text-red-400" : ""}>
+              {cc !== null ? `${cc > 0 ? "+" : cc < 0 ? "-" : ""}${money(Math.abs(cc), "CAD", c.price < 1 ? 6 : 2)} ` : ""}({pct(cp, true)})
+            </span>
+          ),
+        },
+        ...(c.yearLow !== null && c.yearHigh !== null
+          ? [{ id: "range", k: T.range, v: `${money(c.yearLow, "CAD", c.price < 1 ? 4 : c.price < 100 ? 2 : 0)} – ${money(c.yearHigh, "CAD", c.price < 1 ? 4 : c.price < 100 ? 2 : 0)}` }]
+          : []),
+        { id: "dist", k: T.dist, v: T.cryptoNoDist },
+      );
+    }
+
     body = (
       <>
         <div className="flex items-start gap-3">
@@ -295,7 +371,7 @@ export function TickerSearchBar() {
             ))}
           </div>
         )}
-        <p className="mt-3 text-xs text-amber-200/90">{T.note}</p>
+        <p className="mt-3 text-xs text-amber-200/90">{res.crypto ? T.cryptoNote : T.note}</p>
       </>
     );
   }

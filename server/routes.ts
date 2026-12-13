@@ -351,6 +351,52 @@ export async function registerRoutes(
     { sym: "CADUSD=X", name: "CAD/USD", region: "FX", dec: 4 },
   ];
   let worldCache: { at: number; data: any } | null = null;
+  // Crypto quote (Bitcoin thermometer + crypto search). Prices in CAD with USD alongside; 24 h change.
+  const CRYPTO_NAMES: Record<string, string> = {
+    BTC: "Bitcoin", ETH: "Ethereum", SOL: "Solana", XRP: "XRP", ADA: "Cardano", DOGE: "Dogecoin", LTC: "Litecoin",
+    USDT: "Tether", USDC: "USD Coin", BNB: "BNB", DOT: "Polkadot", AVAX: "Avalanche", LINK: "Chainlink",
+    SHIB: "Shiba Inu", TRX: "TRON", XLM: "Stellar", BCH: "Bitcoin Cash", MATIC: "Polygon", ATOM: "Cosmos", HBAR: "Hedera",
+  };
+  const cryptoCache = new Map<string, { at: number; data: any }>();
+  app.get("/api/crypto-quote/:symbol", async (req, res) => {
+    try {
+      const sym = String(req.params.symbol || "").trim().toUpperCase().replace(/-(USD|CAD)$/, "");
+      if (!/^[A-Z0-9]{2,10}$/.test(sym)) return res.status(400).json({ message: "Bad symbol" });
+      const hit = cryptoCache.get(sym);
+      if (hit && Date.now() - hit.at < 60_000) return res.json(hit.data);
+      const get = async (pair: string) => {
+        const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${pair}?range=1d&interval=15m`, {
+          headers: { "User-Agent": "Mozilla/5.0" },
+        });
+        return (await r.json())?.chart?.result?.[0]?.meta ?? null;
+      };
+      const [cad, usd] = await Promise.all([get(`${sym}-CAD`).catch(() => null), get(`${sym}-USD`).catch(() => null)]);
+      const m: any = cad?.regularMarketPrice ? cad : usd;
+      if (!m || typeof m.regularMarketPrice !== "number") return res.status(404).json({ message: "Crypto not found" });
+      const price = m.regularMarketPrice;
+      const prev = typeof m.chartPreviousClose === "number" ? m.chartPreviousClose : null;
+      const pct =
+        typeof m.regularMarketChangePercent === "number" ? m.regularMarketChangePercent : prev ? ((price - prev) / prev) * 100 : null;
+      const data = {
+        symbol: sym,
+        name: CRYPTO_NAMES[sym] ?? String(m.shortName || sym).replace(/\s+(CAD|USD)$/, ""),
+        currency: m === cad ? "CAD" : "USD",
+        price,
+        priceUsd: typeof usd?.regularMarketPrice === "number" ? usd.regularMarketPrice : null,
+        changesPercentage: pct,
+        change: pct !== null ? price - price / (1 + pct / 100) : null,
+        yearHigh: typeof m.fiftyTwoWeekHigh === "number" ? m.fiftyTwoWeekHigh : null,
+        yearLow: typeof m.fiftyTwoWeekLow === "number" ? m.fiftyTwoWeekLow : null,
+        time: typeof m.regularMarketTime === "number" ? m.regularMarketTime * 1000 : null,
+      };
+      cryptoCache.set(sym, { at: Date.now(), data });
+      res.json(data);
+    } catch (err) {
+      console.error("Error fetching /api/crypto-quote:", err);
+      res.status(500).json({ message: "Crypto quote failed" });
+    }
+  });
+
   // Dividend frequency + last distribution from the last ~13 months of payments (Yahoo chart events)
   const divInfoCache = new Map<string, { at: number; data: any }>();
   app.get("/api/dividend-info/:symbol", async (req, res) => {
