@@ -10,6 +10,7 @@ import { MarketMiniCharts } from "@/components/MarketCharts";
 /** false = 4 live mini-charts (option 3). true = the original 4 thermometers. */
 const SHOW_THERMOMETERS = false;
 import { WorldTickerTape, PortfolioTickerTape } from "@/components/WorldTickerTape";
+import { PcPortfolioExtras } from "@/components/PcPortfolioExtras";
 import { TsxMarketStatus, MarketPulse, IncomeSidePanel } from "@/components/ThermoSidePanels";
 
 interface IndexQuote {
@@ -256,6 +257,7 @@ export function MarketThermometer({ aiSlot }: { aiSlot?: React.ReactNode } = {})
           )}
           <WorldTickerTape />
           <PortfolioTickerTape />
+          <PcPortfolioExtras />
           </div>
 
           <div className="hidden lg:flex flex-col gap-3 w-full max-w-[240px]" data-testid="thermo-right-extras">
