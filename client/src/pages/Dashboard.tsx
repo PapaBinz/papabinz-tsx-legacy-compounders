@@ -24,7 +24,6 @@ import { getStockQuoteUrl } from "@/lib/quoteLinks";
 import { Sparkline } from "@/components/Sparkline";
 import { PapaBinzLogo } from "@/components/PapaBinzLogo";
 import { LiveUsersButton } from "@/components/LiveUsersButton";
-import { TsxMarketBanner } from "@/components/TsxMarketBanner";
 import { MarketThermometer } from "@/components/MarketThermometer";
 import { SendToIphoneButton, ImportFromDeviceDialog } from "@/components/SendToIphoneButton";
 import { QuickPanelsDrawer, type QuickPanelType } from "@/components/QuickPanelsDrawer";
@@ -757,28 +756,6 @@ export default function Dashboard({ theme, onToggleTheme }: DashboardProps) {
         <MarketThermometer
           aiSlot={<PapaBinzAiChatModal docked open onClose={() => {}} stocks={allSimulatorStocks} />}
         />
-        {/* Big index charts: phones and tablets only. On PC the live mini-charts above already show them. */}
-        <div className="lg:hidden space-y-6" data-testid="big-index-banners">
-          <TsxMarketBanner stocks={stocks} />
-          <TsxMarketBanner
-            stocks={stocks}
-            endpoint="/api/us-index/nyse"
-            title="New York Stock Exchange · ^NYA"
-            shortName="NYSE"
-            defaultName="NYSE Composite Index"
-            testPrefix="nyse"
-            showBreadth={false}
-          />
-          <TsxMarketBanner
-            stocks={stocks}
-            endpoint="/api/us-index/nasdaq"
-            title="NASDAQ Stock Market · ^IXIC"
-            shortName="NASDAQ"
-            defaultName="NASDAQ Composite Index"
-            testPrefix="nasdaq"
-            showBreadth={false}
-          />
-        </div>
         <Tabs
           value={activeTab}
           onValueChange={(val) => {
