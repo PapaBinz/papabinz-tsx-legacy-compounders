@@ -79,6 +79,7 @@ export function NewsTape() {
         label={fr ? "INFOS" : "NEWS"}
         labelClass="text-amber-300"
         className="flex-1 min-w-0 h-8"
+        speed={33}
       >
         {(c) =>
           items.map((n, i) => (

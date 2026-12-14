@@ -46,6 +46,7 @@ export function TapeShell({
   title,
   className = "",
   big = false,
+  speed = TAPE_PX_PER_SEC,
 }: {
   label?: string;
   labelClass?: string;
@@ -54,6 +55,7 @@ export function TapeShell({
   title: string;
   className?: string;
   big?: boolean;
+  speed?: number;
 }) {
   const stripRef = useRef<HTMLDivElement | null>(null);
   const boxRef = useRef<HTMLDivElement | null>(null);
@@ -74,7 +76,7 @@ export function TapeShell({
         setRepeat(need);
         return;
       }
-      setDuration(Math.max(8, w / TAPE_PX_PER_SEC));
+      setDuration(Math.max(8, w / speed));
     };
     measure();
     const ro = new ResizeObserver(measure);
