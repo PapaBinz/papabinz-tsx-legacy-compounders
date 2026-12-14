@@ -352,6 +352,89 @@ export async function registerRoutes(
     { sym: "CADUSD=X", name: "CAD/USD", region: "FX", dec: 4 },
   ];
   let worldCache: { at: number; data: any } | null = null;
+  // Intraday / history chart for the 4 market cards (TSX, S&P 500, Nasdaq, Bitcoin) and their detail window.
+  const CHART_SYMS: Record<string, { yahoo: string; name: string; crypto?: boolean }> = {
+    tsx: { yahoo: "^GSPTSE", name: "S&P/TSX Composite" },
+    sp500: { yahoo: "^GSPC", name: "S&P 500" },
+    nasdaq: { yahoo: "^IXIC", name: "NASDAQ Composite" },
+    btc: { yahoo: "BTC-CAD", name: "Bitcoin (CAD)", crypto: true },
+  };
+  const CHART_RANGES: Record<string, { range: string; interval: string }> = {
+    "1d": { range: "1d", interval: "5m" },
+    "5d": { range: "5d", interval: "15m" },
+    "1mo": { range: "1mo", interval: "60m" },
+    "6mo": { range: "6mo", interval: "1d" },
+    "1y": { range: "1y", interval: "1d" },
+    "5y": { range: "5y", interval: "1wk" },
+  };
+  const chartCache = new Map<string, { at: number; data: any }>();
+  app.get("/api/index-chart/:which", async (req, res) => {
+    try {
+      const cfg = CHART_SYMS[String(req.params.which || "").toLowerCase()];
+      const rk = String(req.query.range || "1d").toLowerCase();
+      const rg = CHART_RANGES[rk];
+      if (!cfg || !rg) return res.status(400).json({ message: "Unknown chart" });
+      const key = `${cfg.yahoo}|${rk}`;
+      const hit = chartCache.get(key);
+      const ttl = rk === "1d" ? 30_000 : rk === "5d" ? 120_000 : 15 * 60_000;
+      if (hit && Date.now() - hit.at < ttl) return res.json(hit.data);
+      // Crypto trades 24/7: "1 day" = the last 24 hours
+      const fetchRange = cfg.crypto && rk === "1d" ? "2d" : rg.range;
+      const r = await fetch(
+        `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(cfg.yahoo)}?range=${fetchRange}&interval=${rg.interval}`,
+        { headers: { "User-Agent": "Mozilla/5.0" } }
+      );
+      const j: any = await r.json();
+      const result = j?.chart?.result?.[0];
+      const m = result?.meta;
+      if (!m) return res.status(502).json({ message: "No data" });
+      const ts: number[] = result.timestamp ?? [];
+      const q = result.indicators?.quote?.[0] ?? {};
+      let points = ts
+        .map((t, i) => ({ t: t * 1000, o: q.open?.[i], h: q.high?.[i], l: q.low?.[i], c: q.close?.[i] }))
+        .filter((p) => typeof p.c === "number" && Number.isFinite(p.c))
+        .map((p) => ({
+          t: p.t,
+          c: p.c as number,
+          o: typeof p.o === "number" ? p.o : (p.c as number),
+          h: typeof p.h === "number" ? p.h : (p.c as number),
+          l: typeof p.l === "number" ? p.l : (p.c as number),
+        }));
+      if (cfg.crypto && rk === "1d") {
+        const since = Date.now() - 24 * 3600_000;
+        points = points.filter((p) => p.t >= since);
+      }
+      const price = typeof m.regularMarketPrice === "number" ? m.regularMarketPrice : points[points.length - 1]?.c ?? null;
+      let prevClose: number | null = null;
+      if (rk === "1d") {
+        if (cfg.crypto && typeof m.regularMarketChangePercent === "number" && price) prevClose = price / (1 + m.regularMarketChangePercent / 100);
+        else prevClose = typeof m.chartPreviousClose === "number" ? m.chartPreviousClose : typeof m.previousClose === "number" ? m.previousClose : null;
+      } else {
+        prevClose = points[0]?.c ?? null; // start of the period
+      }
+      const data = {
+        which: req.params.which,
+        name: cfg.name,
+        range: rk,
+        currency: m.currency || (cfg.crypto ? "CAD" : "USD"),
+        price,
+        base: prevClose,
+        change: price !== null && prevClose ? price - prevClose : null,
+        changePct: price !== null && prevClose ? ((price - prevClose) / prevClose) * 100 : null,
+        dayHigh: typeof m.regularMarketDayHigh === "number" ? m.regularMarketDayHigh : null,
+        dayLow: typeof m.regularMarketDayLow === "number" ? m.regularMarketDayLow : null,
+        time: typeof m.regularMarketTime === "number" ? m.regularMarketTime * 1000 : null,
+        crypto: !!cfg.crypto,
+        points,
+      };
+      if (points.length) chartCache.set(key, { at: Date.now(), data });
+      res.json(data);
+    } catch (err) {
+      console.error("Error fetching /api/index-chart:", err);
+      res.status(500).json({ message: "Chart failed" });
+    }
+  });
+
   // Crypto quote (Bitcoin thermometer + crypto search). Prices in CAD with USD alongside; 24 h change.
   const CRYPTO_NAMES: Record<string, string> = {
     BTC: "Bitcoin", ETH: "Ethereum", SOL: "Solana", XRP: "XRP", ADA: "Cardano", DOGE: "Dogecoin", LTC: "Litecoin",

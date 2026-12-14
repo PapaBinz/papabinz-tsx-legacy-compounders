@@ -5,6 +5,10 @@ import { useEffect } from "react";
 import { DailyInvestorQuote } from "@/components/DailyInvestorQuote";
 import { PaydayBanner } from "@/components/PaydayBanner";
 import { TickerSearchBar } from "@/components/TickerSearchBar";
+import { MarketMiniCharts } from "@/components/MarketCharts";
+
+/** false = 4 live mini-charts (option 3). true = the original 4 thermometers. */
+const SHOW_THERMOMETERS = false;
 import { WorldTickerTape, PortfolioTickerTape } from "@/components/WorldTickerTape";
 import { TsxMarketStatus, MarketPulse, IncomeSidePanel } from "@/components/ThermoSidePanels";
 
@@ -204,6 +208,8 @@ export function MarketThermometer({ aiSlot }: { aiSlot?: React.ReactNode } = {})
               <DailyInvestorQuote mood={moodFromPct(avg).mood} ready={avg !== null} notice={<PaydayBanner />} />
             </div>
             <TickerSearchBar />
+          {SHOW_THERMOMETERS ? (
+            <>
           <div className="grid grid-cols-4 gap-1 sm:gap-4 max-w-2xl mx-auto">
             <ThermoTube
               label="TSX"
@@ -244,6 +250,10 @@ export function MarketThermometer({ aiSlot }: { aiSlot?: React.ReactNode } = {})
           <p className="text-[10px] text-muted-foreground text-center mt-1.5">
             Stock indexes: change since yesterday's close. Bitcoin: last 24 hours, scale ±5%. Updates every minute. For information only.
           </p>
+            </>
+          ) : (
+            <MarketMiniCharts />
+          )}
           <WorldTickerTape />
           <PortfolioTickerTape />
           </div>
