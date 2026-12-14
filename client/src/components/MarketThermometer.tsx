@@ -164,13 +164,12 @@ function ThermoTube({
 
 export function MarketThermometer({ aiSlot }: { aiSlot?: React.ReactNode } = {}) {
   const tsx = useIndex("/api/tsx-index");
-  const nyse = useIndex("/api/us-index/nyse");
   const nasdaq = useIndex("/api/us-index/nasdaq");
-  // Centre thermometer shows Bitcoin. PapaBinZ's mood still uses the 3 stock indexes (TSX, NYSE, Nasdaq).
-  const btc = useIndex("/api/crypto-quote/BTC");
   const sp500 = useIndex("/api/us-index/sp500");
+  // Bitcoin is shown on its thermometer only. PapaBinZ's mood = average of TSX, S&P 500 and Nasdaq (no Bitcoin).
+  const btc = useIndex("/api/crypto-quote/BTC");
 
-  const vals = [tsx.data?.changesPercentage, nyse.data?.changesPercentage, nasdaq.data?.changesPercentage].filter(
+  const vals = [tsx.data?.changesPercentage, sp500.data?.changesPercentage, nasdaq.data?.changesPercentage].filter(
     (v): v is number => typeof v === "number" && Number.isFinite(v),
   );
   const avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
@@ -272,10 +271,11 @@ export type MarketMood = "very-strong" | "strong" | "neutral" | "weak" | "very-w
 
 /** Overall market mood from the same index data as the thermometer (no extra network calls). */
 export function useMarketMood(): { avg: number | null; mood: MarketMood; label: string; rgb: string; color: string } {
+  // Same 3 indexes as the thermometer mood: TSX, S&P 500, Nasdaq (Bitcoin excluded)
   const tsx = useIndex("/api/tsx-index");
-  const nyse = useIndex("/api/us-index/nyse");
+  const sp500 = useIndex("/api/us-index/sp500");
   const nasdaq = useIndex("/api/us-index/nasdaq");
-  const vals = [tsx.data?.changesPercentage, nyse.data?.changesPercentage, nasdaq.data?.changesPercentage].filter(
+  const vals = [tsx.data?.changesPercentage, sp500.data?.changesPercentage, nasdaq.data?.changesPercentage].filter(
     (v): v is number => typeof v === "number" && Number.isFinite(v),
   );
   const avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
