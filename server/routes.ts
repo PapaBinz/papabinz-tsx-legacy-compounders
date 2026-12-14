@@ -999,6 +999,71 @@ export async function registerRoutes(
   });
 
   // PapaBinZ AI Helper endpoint powered by Groq (with live TSX market context)
+
+  /* ---------------- World news tape (headlines only, no links) ---------------- */
+  const NEWS_FEEDS: Record<"en" | "fr", { url: string; tag: string; take: number }[]> = {
+    en: [
+      { url: "https://www.cbc.ca/webfeed/rss/rss-business", tag: "MARKETS", take: 9 },
+      { url: "https://www.cbc.ca/webfeed/rss/rss-world", tag: "WORLD", take: 6 },
+      { url: "https://www.cbc.ca/webfeed/rss/rss-topstories", tag: "CANADA", take: 4 },
+    ],
+    fr: [
+      { url: "https://ici.radio-canada.ca/rss/5717", tag: "ÉCONOMIE", take: 9 },
+      { url: "https://ici.radio-canada.ca/rss/96", tag: "MONDE", take: 6 },
+      { url: "https://ici.radio-canada.ca/rss/4159", tag: "CANADA", take: 4 },
+    ],
+  };
+  const NEWS_BLOCK = /\b(porn|nude|nudes|sexual|rape|pornograph|agression sexuelle|nudit)/i;
+  const newsCache: Record<string, { at: number; items: any[] }> = {};
+  const decodeXml = (v: string) =>
+    v
+      .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+      .replace(/<[^>]+>/g, "")
+      .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+      .replace(/&#(\d+);/g, (_m, n) => String.fromCharCode(Number(n)))
+      .replace(/\s+/g, " ")
+      .trim();
+
+  app.get("/api/news", async (req, res) => {
+    const lang: "en" | "fr" = req.query.lang === "fr" ? "fr" : "en";
+    const hit = newsCache[lang];
+    if (hit && Date.now() - hit.at < 15 * 60_000) return res.json({ lang, items: hit.items, cached: true });
+    const outlet = lang === "fr" ? "Radio-Canada" : "CBC News";
+    const results = await Promise.all(
+      NEWS_FEEDS[lang].map(async (f) => {
+        try {
+          const r = await fetch(f.url, { headers: { "User-Agent": "Mozilla/5.0 PapaBinZ" }, signal: AbortSignal.timeout(8000) });
+          if (!r.ok) return [];
+          const xml = await r.text();
+          const items = xml.split(/<item[\s>]/).slice(1);
+          const out: any[] = [];
+          for (const it of items) {
+            const title = decodeXml((it.match(/<title>([\s\S]*?)<\/title>/) || [])[1] || "");
+            if (!title || NEWS_BLOCK.test(title)) continue;
+            const desc = decodeXml((it.match(/<description>([\s\S]*?)<\/description>/) || [])[1] || "").slice(0, 400);
+            const pd = (it.match(/<pubDate>([\s\S]*?)<\/pubDate>/) || [])[1];
+            const t = pd ? Date.parse(pd.trim()) : NaN;
+            out.push({ title, summary: desc, tag: f.tag, source: outlet, time: Number.isFinite(t) ? new Date(t).toISOString() : null });
+            if (out.length >= f.take) break;
+          }
+          return out;
+        } catch {
+          return [];
+        }
+      }),
+    );
+    const seen = new Set<string>();
+    const items = results
+      .flat()
+      .filter((x) => (seen.has(x.title) ? false : (seen.add(x.title), true)))
+      .sort((a, b) => (b.time || "").localeCompare(a.time || ""))
+      .slice(0, 18);
+    if (items.length) newsCache[lang] = { at: Date.now(), items };
+    else if (hit) return res.json({ lang, items: hit.items, cached: true });
+    res.json({ lang, items });
+  });
+
   app.post("/api/ai-chat", async (req, res) => {
     const question =
       typeof req.body?.question === "string" ? req.body.question.trim().slice(0, 1500) : "";

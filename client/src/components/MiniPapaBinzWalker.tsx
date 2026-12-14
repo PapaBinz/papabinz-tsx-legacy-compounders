@@ -87,7 +87,7 @@ export function MiniPapaBinzWalker() {
 
   return (
     <div
-      className="pb-walker pointer-events-none absolute -bottom-2 left-0 z-10 flex items-end"
+      className="pb-walker pointer-events-none absolute -bottom-2 left-0 z-30 flex items-end"
       onAnimationIteration={(e) => {
         if (e.animationName === "pbWalkAcross") setTurn((t) => t + 1);
       }}

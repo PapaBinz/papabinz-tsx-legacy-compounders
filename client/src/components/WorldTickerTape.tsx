@@ -38,7 +38,7 @@ function TapeItem({ tag, name, price, pct, decimals, big = false }: { tag: strin
 }
 
 /** Shared futuristic tape shell: continuous loop, hover pauses, constant speed. */
-function TapeShell({
+export function TapeShell({
   label,
   labelClass,
   children,

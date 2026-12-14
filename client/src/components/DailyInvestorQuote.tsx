@@ -1,5 +1,6 @@
 import type React from "react";
 import { MiniPapaBinzWalker } from "@/components/MiniPapaBinzWalker";
+import { NewsTape } from "@/components/NewsTape";
 import { useEffect, useState } from "react";
 import { Quote } from "lucide-react";
 import { sanitizeWording } from "@shared/wording";
@@ -138,12 +139,13 @@ export function DailyInvestorQuote({ mood, ready, notice }: { mood: QuoteMood; r
     {/* Language choice: English is the default. A = English, F = Français. */}
     <div
       translate="no"
-      className="notranslate relative w-full max-w-xl mx-auto mb-1.5 flex items-center justify-end gap-1.5 h-10"
+      className="notranslate relative w-full max-w-xl lg:max-w-none mx-auto mb-1.5 flex items-center justify-end gap-1.5 h-10"
       data-testid="lang-switch"
     >
       {/* Thin ground line that Mini PapaBinZ walks on (the Quote of the Day box was removed to save room) */}
       <div aria-hidden="true" className="pointer-events-none absolute left-0 right-0 -bottom-2 h-px bg-gradient-to-r from-emerald-500/50 via-sky-500/40 to-amber-500/50" />
       <MiniPapaBinzWalker />
+      <NewsTape />
       <button
         type="button"
         onClick={() => setAppLang("en")}
