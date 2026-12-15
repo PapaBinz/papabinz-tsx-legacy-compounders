@@ -78,7 +78,7 @@ export function NewsTape() {
         title={fr ? "Nouvelles : touchez un titre pour plus de détails." : "News: tap a headline for details."}
         label={fr ? "INFOS" : "NEWS"}
         labelClass="text-amber-300"
-        className="flex-1 min-w-0 h-8"
+        className="flex-1 min-w-0 h-8 lg:h-9"
         speed={33}
       >
         {(c) =>
@@ -90,9 +90,9 @@ export function NewsTape() {
               className="flex items-center gap-2 px-3 whitespace-nowrap text-left hover:bg-white/5 rounded"
               data-testid={c === 0 ? `news-item-${i}` : undefined}
             >
-              <span className={`text-[9px] font-bold border rounded px-1 leading-4 ${TAG_COLOR[n.tag] ?? "text-cyan-300 border-cyan-400/40"}`}>{n.tag}</span>
-              <span className="text-[13px] font-semibold text-slate-100 font-sans">{n.title}</span>
-              <span className="text-[10px] text-slate-400 font-sans">{ago(n.time, fr)}</span>
+              <span className={`text-[9px] lg:text-[11px] font-bold border rounded px-1 leading-4 lg:leading-5 ${TAG_COLOR[n.tag] ?? "text-cyan-300 border-cyan-400/40"}`}>{n.tag}</span>
+              <span className="text-[13px] lg:text-[15px] font-semibold text-slate-100 font-sans">{n.title}</span>
+              <span className="text-[10px] lg:text-[12px] text-slate-400 font-sans">{ago(n.time, fr)}</span>
               <span className="text-cyan-500/40 pl-1">|</span>
             </button>
           ))
