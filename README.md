@@ -1,4 +1,8 @@
-# PapaBinZ · TSX Legacy Compounders
+<p align="center">
+  <img src="docs/logo.png" alt="PapaBinZ logo" width="140">
+</p>
+
+<h1 align="center">PapaBinZ · TSX Legacy Compounders</h1>
 
 A free web app for Canadian investors who like dividend-growth companies and long-term compounding.
 
