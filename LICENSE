@@ -1,21 +1,114 @@
-MIT License
+PapaBinZ Non-Commercial License
+Version 1.0 — December 17, 2026
 
-Copyright (c) 2026 Pierre Binette (PapaBinZ)
+Copyright (c) 2026 Pierre Binette (PapaBinZ). All rights reserved except as
+granted below.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+This license applies to the source code, design, text, images and other files
+in this repository (the "Software"). The French version below is provided for
+convenience; both versions have the same intent.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+1. WHAT YOU MAY DO (FREE OF CHARGE)
+   Subject to the conditions below, you may, without paying anything:
+   a) use the Software for personal, educational or other non-commercial
+      purposes;
+   b) study and modify the Software;
+   c) share copies of the Software, modified or not, free of charge.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+2. WHAT YOU MAY NOT DO
+   Without prior written permission from the copyright holder, you may not:
+   a) sell, resell, rent or license the Software, or any part or modified
+      version of it, for money or any other compensation;
+   b) include the Software, or any part of it, in a product, app, template,
+      course or package that is sold or offered for a fee;
+   c) offer the Software, or a modified version, as a paid service, a
+      subscription, or a service supported by paid access;
+   d) remove or change the copyright notice, this license, or the
+      "for information only" disclaimer shown in the Software;
+   e) present the Software, or a modified version, as your own original work,
+      or use the "PapaBinZ" name or logo to promote another product.
+
+3. CONDITIONS
+   a) Every copy or modified version you share must include this LICENSE file
+      unchanged and a clear credit: "Based on PapaBinZ by Pierre Binette".
+   b) Modified versions must be clearly marked as modified.
+   c) Any shared copy must be distributed under this same license.
+
+4. COMMERCIAL USE
+   Any commercial use not allowed above requires a separate written agreement
+   with the copyright holder. To ask, open an issue on the GitHub repository:
+   https://github.com/PapaBinz/papabinz-tsx-legacy-compounders
+
+5. TERMINATION
+   If you break this license, your rights under it end automatically.
+
+6. NO WARRANTY AND NO FINANCIAL ADVICE
+   The Software is provided "AS IS", without warranty of any kind, express or
+   implied, including warranties of merchantability, fitness for a particular
+   purpose and non-infringement. The Software is for information and education
+   only and is not financial, tax or legal advice. Market data may be delayed or
+   wrong, and distributions are never guaranteed. In no event shall the
+   copyright holder be liable for any claim, loss or damages, including
+   investment losses, arising from the use of the Software.
+
+7. GOVERNING LAW
+   This license is governed by the laws of the Province of Quebec and the
+   federal laws of Canada that apply there.
+
+-------------------------------------------------------------------------------
+
+Licence non commerciale PapaBinZ
+Version 1.0 — 17 décembre 2026
+
+Droits d'auteur (c) 2026 Pierre Binette (PapaBinZ). Tous droits réservés, sauf
+ceux accordés ci-dessous.
+
+1. CE QUE VOUS POUVEZ FAIRE (GRATUITEMENT)
+   a) utiliser le Logiciel à des fins personnelles, éducatives ou autrement non
+      commerciales;
+   b) étudier et modifier le Logiciel;
+   c) partager gratuitement des copies du Logiciel, modifiées ou non.
+
+2. CE QUE VOUS NE POUVEZ PAS FAIRE
+   Sans permission écrite préalable du titulaire des droits, vous ne pouvez pas :
+   a) vendre, revendre, louer ou concéder sous licence le Logiciel, en tout ou en
+      partie, modifié ou non, contre de l'argent ou toute autre compensation;
+   b) inclure le Logiciel, en tout ou en partie, dans un produit, une
+      application, un gabarit, un cours ou un ensemble vendu ou offert contre
+      paiement;
+   c) offrir le Logiciel, ou une version modifiée, comme service payant,
+      abonnement ou service à accès payant;
+   d) retirer ou modifier l'avis de droits d'auteur, cette licence ou
+      l'avertissement « à titre informatif seulement » affiché dans le Logiciel;
+   e) présenter le Logiciel, ou une version modifiée, comme votre propre œuvre
+      originale, ou utiliser le nom ou le logo « PapaBinZ » pour promouvoir un
+      autre produit.
+
+3. CONDITIONS
+   a) Toute copie ou version modifiée partagée doit inclure ce fichier LICENSE
+      sans modification et la mention : « Basé sur PapaBinZ de Pierre Binette ».
+   b) Les versions modifiées doivent être clairement identifiées comme telles.
+   c) Toute copie partagée doit l'être sous cette même licence.
+
+4. USAGE COMMERCIAL
+   Tout usage commercial non permis ci-dessus exige une entente écrite distincte
+   avec le titulaire des droits. Pour en faire la demande, ouvrez un « issue »
+   sur le dépôt GitHub :
+   https://github.com/PapaBinz/papabinz-tsx-legacy-compounders
+
+5. FIN DES DROITS
+   Si vous ne respectez pas cette licence, vos droits prennent fin
+   automatiquement.
+
+6. AUCUNE GARANTIE ET AUCUN CONSEIL FINANCIER
+   Le Logiciel est fourni « TEL QUEL », sans garantie d'aucune sorte, expresse
+   ou implicite. Il est offert à titre informatif et éducatif seulement et ne
+   constitue pas un conseil financier, fiscal ou juridique. Les données peuvent
+   être en retard ou erronées et les distributions ne sont jamais garanties. Le
+   titulaire des droits ne pourra en aucun cas être tenu responsable de toute
+   réclamation, perte ou dommage, y compris les pertes de placement, découlant
+   de l'utilisation du Logiciel.
+
+7. DROIT APPLICABLE
+   Cette licence est régie par les lois de la province de Québec et les lois
+   fédérales du Canada qui s'y appliquent.

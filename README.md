@@ -30,4 +30,6 @@ For information and education only. This app is not financial, tax or legal advi
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+PapaBinZ Non-Commercial License (English and French). See [LICENSE](LICENSE).
+
+You may use, study, modify and share this code for free, for non-commercial purposes, with credit to "PapaBinZ by Pierre Binette". Selling or reselling the code, or using it in a paid product or service, is not allowed without written permission.
