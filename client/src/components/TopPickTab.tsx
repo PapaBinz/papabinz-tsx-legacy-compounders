@@ -8,11 +8,13 @@ import {
   formatCAD,
   formatPct,
   formatShortDate,
+  formatPayMonths,
   formatDeclaredDividend,
   runCompoundingSimulation,
   computePortfolioAssumptions,
 } from "@/lib/compounding";
 import { getStockQuoteUrl } from "@/lib/quoteLinks";
+import { useAppLang } from "@/lib/i18n";
 import { RiskBadge, computeStockRisk } from "@/components/RiskBadge";
 import {
   ArrowUpDown,
@@ -193,6 +195,11 @@ interface TopPickTabProps {
   onToggleBasket: (symbol: string) => void;
 }
 
+function exLabel(upcoming: boolean | null | undefined, fr: boolean, short = false) {
+  if (short) return fr ? (upcoming ? "Ex-div" : "Dernier ex-div") : upcoming ? "Ex" : "Last Ex";
+  return fr ? (upcoming ? "Ex-div" : "Dernier ex-div") : upcoming ? "Ex-Div" : "Last Ex-Div";
+}
+
 export function TopPickTab({
   stocks,
   monthlyContribution,
@@ -204,6 +211,7 @@ export function TopPickTab({
   onSimulateSingleStock,
   onToggleBasket,
 }: TopPickTabProps) {
+  const fr = useAppLang() === "fr";
   const [internalPanel, setInternalPanel] = useState<"none" | "top5" | "defensive">("none");
   const activePanel = quickPanel ?? internalPanel;
   const setActivePanel = (next: "none" | "top5" | "defensive") => {
@@ -555,7 +563,7 @@ export function TopPickTab({
                               <div className="text-xs text-muted-foreground truncate">
                                 {stock.sector}
                                 {stock.exDividendDate
-                                  ? ` · ${stock.exDividendIsUpcoming ? "Ex-Div" : "Last Ex-Div"} ${formatShortDate(stock.exDividendDate)}`
+                                  ? <span translate="no">{` · ${exLabel(stock.exDividendIsUpcoming, fr)} ${formatShortDate(stock.exDividendDate)}`}</span>
                                   : ""}
                               </div>
                             </div>
@@ -815,11 +823,11 @@ export function TopPickTab({
                     return divAmt ? ` · ${divAmt}` : "";
                   })()}
                   {topPick.exDividendDate
-                    ? ` · ${topPick.exDividendIsUpcoming ? "Ex-Div" : "Last Ex-Div"} ${formatShortDate(topPick.exDividendDate)}`
+                    ? <span translate="no">{` · ${exLabel(topPick.exDividendIsUpcoming, fr)} ${formatShortDate(topPick.exDividendDate)}`}</span>
                     : ""}
                   {topPick.dividendPayDate
-                    ? ` · Pay ${formatShortDate(topPick.dividendPayDate)} (${topPick.dividendPayMonths})`
-                    : ` · Pays ${topPick.dividendPayMonths}`}
+                    ? <span translate="no">{` · ${fr ? "Versement" : "Pay"} ${formatShortDate(topPick.dividendPayDate)} (${formatPayMonths(topPick.dividendPayMonths)})`}</span>
+                    : <span translate="no">{` · ${fr ? "Versements" : "Pays"} ${formatPayMonths(topPick.dividendPayMonths)}`}</span>}
                 </Badge>
               </div>
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
@@ -1078,11 +1086,11 @@ export function TopPickTab({
                         return divAmt ? ` · ${divAmt}` : "";
                       })()}
                       {stock.exDividendDate
-                        ? ` · ${stock.exDividendIsUpcoming ? "Ex-Div" : "Last Ex-Div"} ${formatShortDate(stock.exDividendDate)}`
+                        ? <span translate="no">{` · ${exLabel(stock.exDividendIsUpcoming, fr)} ${formatShortDate(stock.exDividendDate)}`}</span>
                         : ""}
                       {stock.dividendPayDate
-                        ? ` · Pay ${formatShortDate(stock.dividendPayDate)} (${stock.dividendPayMonths})`
-                        : ` · Pays ${stock.dividendPayMonths}`}
+                        ? <span translate="no">{` · ${fr ? "Versement" : "Pay"} ${formatShortDate(stock.dividendPayDate)} (${formatPayMonths(stock.dividendPayMonths)})`}</span>
+                        : <span translate="no">{` · ${fr ? "Versements" : "Pays"} ${formatPayMonths(stock.dividendPayMonths)}`}</span>}
                     </div>
                   </div>
                   <div className="text-right shrink-0">
@@ -1578,7 +1586,7 @@ export function TopPickTab({
                             </div>
                             <div className="text-[10px] text-muted-foreground">
                               {stock.exDividendDate
-                                ? `${stock.exDividendIsUpcoming ? "Ex" : "Last Ex"}: ${formatShortDate(stock.exDividendDate)}`
+                                ? <span translate="no">{`${exLabel(stock.exDividendIsUpcoming, fr, true)}${fr ? " : " : ": "}${formatShortDate(stock.exDividendDate)}`}</span>
                                 : stock.dividendFrequency}
                             </div>
                           </td>

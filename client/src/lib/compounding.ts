@@ -1,4 +1,5 @@
 import type { StockScreenerRow, BasketAllocation } from "@shared/schema";
+import { getAppLang } from "@/lib/i18n";
 
 export type AccountType = "TFSA" | "NON_REG";
 export type SimulationScenario = "BASE" | "CONSERVATIVE" | "CRASH_Y5";
@@ -269,7 +270,20 @@ export function formatShortDate(isoDate: string | null | undefined): string {
   if (!Number.isFinite(year) || monthIdx < 0 || monthIdx > 11 || !Number.isFinite(day)) {
     return isoDate;
   }
+  if (getAppLang() === "fr") return `${day === 1 ? "1er" : day} ${FR_SHORT_MONTHS[monthIdx]} ${year}`;
   return `${SHORT_MONTHS[monthIdx]} ${day}, ${year}`;
+}
+
+const FR_SHORT_MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+const EN_TO_FR_MONTH: Record<string, string> = {
+  Jan: "janv.", Feb: "févr.", Mar: "mars", Apr: "avr.", May: "mai", Jun: "juin",
+  Jul: "juil.", Aug: "août", Sep: "sept.", Oct: "oct.", Nov: "nov.", Dec: "déc.",
+};
+/** "Jan/Apr/Jul/Oct" -> "janv./avr./juil./oct." in French mode. */
+export function formatPayMonths(months: string | null | undefined): string {
+  if (!months) return "";
+  if (getAppLang() !== "fr") return months;
+  return months.replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?/g, (m, k) => EN_TO_FR_MONTH[k] ?? m);
 }
 
 export function formatDeclaredDividend(
