@@ -38,6 +38,43 @@ The daily pick with its quality and value score, plus the #2 and #3 contenders.
 
 Screenshots use a sample portfolio (Enbridge, Fortis, RBC, CN, TD) for illustration only. They are not recommendations.
 
+<details>
+<summary><strong>Captures d'écran en français (cliquez pour ouvrir)</strong></summary>
+
+<br>
+
+L'application est offerte en anglais et en français : utilisez les boutons A / F en haut de la page.
+
+### Page d'accueil (PC)
+
+Humeur du marché, bandeau d'infos, recherche, mini-graphiques en direct, objectif de revenu mensuel et prochains versements.
+
+![Page d'accueil PapaBinZ sur PC](docs/screenshots/fr/pc-home.png)
+
+### PapaBinZ #1 choix d'action unique aujourd'hui (TSX)
+
+Le choix du jour avec son pointage qualité et valeur, ainsi que les concurrents #2 et #3.
+
+![PapaBinZ #1 choix d'action unique aujourd'hui](docs/screenshots/fr/pc-top-pick.png)
+
+### Achats du 7 du mois et calendrier des dividendes
+
+![Meilleures 6 actions pour le 7 du mois et calendrier de paiement sur 12 mois](docs/screenshots/fr/pc-calendar.png)
+
+### Simulateur mensuel sur 25 ans
+
+![Simulateur mensuel sur 25 ans](docs/screenshots/fr/pc-simulator.png)
+
+### Sur un téléphone
+
+<p align="center">
+  <img src="docs/screenshots/fr/phone-home.png" alt="PapaBinZ sur un téléphone" width="320">
+</p>
+
+Les captures utilisent un portefeuille d'exemple (Enbridge, Fortis, RBC, CN, TD), à titre d'illustration seulement. Ce ne sont pas des recommandations.
+
+</details>
+
 ## What it does
 
 - **Market dashboard:** live mini-charts for TSX, Bitcoin, Nasdaq and S&P 500, with a detail window (1D to 5Y, line or candles).
