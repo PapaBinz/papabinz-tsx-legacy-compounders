@@ -563,7 +563,7 @@ export function TopPickTab({
                               <div className="text-xs text-muted-foreground truncate">
                                 {stock.sector}
                                 {stock.exDividendDate
-                                  ? <span translate="no">{` · ${exLabel(stock.exDividendIsUpcoming, fr)} ${formatShortDate(stock.exDividendDate)}`}</span>
+                                  ? <span translate="no">{`\u00a0· ${exLabel(stock.exDividendIsUpcoming, fr)} ${formatShortDate(stock.exDividendDate)}`}</span>
                                   : ""}
                               </div>
                             </div>
@@ -823,11 +823,11 @@ export function TopPickTab({
                     return divAmt ? ` · ${divAmt}` : "";
                   })()}
                   {topPick.exDividendDate
-                    ? <span translate="no">{` · ${exLabel(topPick.exDividendIsUpcoming, fr)} ${formatShortDate(topPick.exDividendDate)}`}</span>
+                    ? <span translate="no">{`\u00a0· ${exLabel(topPick.exDividendIsUpcoming, fr)} ${formatShortDate(topPick.exDividendDate)}`}</span>
                     : ""}
                   {topPick.dividendPayDate
-                    ? <span translate="no">{` · ${fr ? "Versement" : "Pay"} ${formatShortDate(topPick.dividendPayDate)} (${formatPayMonths(topPick.dividendPayMonths)})`}</span>
-                    : <span translate="no">{` · ${fr ? "Versements" : "Pays"} ${formatPayMonths(topPick.dividendPayMonths)}`}</span>}
+                    ? <span translate="no">{`\u00a0· ${fr ? "Versement" : "Pay"} ${formatShortDate(topPick.dividendPayDate)} (${formatPayMonths(topPick.dividendPayMonths)})`}</span>
+                    : <span translate="no">{`\u00a0· ${fr ? "Versements" : "Pays"} ${formatPayMonths(topPick.dividendPayMonths)}`}</span>}
                 </Badge>
               </div>
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
@@ -1086,11 +1086,11 @@ export function TopPickTab({
                         return divAmt ? ` · ${divAmt}` : "";
                       })()}
                       {stock.exDividendDate
-                        ? <span translate="no">{` · ${exLabel(stock.exDividendIsUpcoming, fr)} ${formatShortDate(stock.exDividendDate)}`}</span>
+                        ? <span translate="no">{`\u00a0· ${exLabel(stock.exDividendIsUpcoming, fr)} ${formatShortDate(stock.exDividendDate)}`}</span>
                         : ""}
                       {stock.dividendPayDate
-                        ? <span translate="no">{` · ${fr ? "Versement" : "Pay"} ${formatShortDate(stock.dividendPayDate)} (${formatPayMonths(stock.dividendPayMonths)})`}</span>
-                        : <span translate="no">{` · ${fr ? "Versements" : "Pays"} ${formatPayMonths(stock.dividendPayMonths)}`}</span>}
+                        ? <span translate="no">{`\u00a0· ${fr ? "Versement" : "Pay"} ${formatShortDate(stock.dividendPayDate)} (${formatPayMonths(stock.dividendPayMonths)})`}</span>
+                        : <span translate="no">{`\u00a0· ${fr ? "Versements" : "Pays"} ${formatPayMonths(stock.dividendPayMonths)}`}</span>}
                     </div>
                   </div>
                   <div className="text-right shrink-0">
