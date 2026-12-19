@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { DividendTelemetry } from "@/components/DividendTelemetry";
 import { Activity, Clock, CalendarDays, Target, Pencil, Check, Wallet, ChevronRight } from "lucide-react";
-import { useAppLang } from "@/lib/i18n";
+import { useAppLang, getAppLang } from "@/lib/i18n";
 import { loadPersonalPortfolio, type PersonalPortfolioItem } from "@/components/PersonalPortfolioPanel";
 
 /* ------------------------------------------------------------------ */
@@ -99,8 +99,9 @@ export function getTsxStatus(now = new Date()) {
   if (next === ymd) line = `Opens today 9:30 a.m. (in ${fmtDuration(OPEN_MIN - minutes)})`;
   else if (next === addDaysYmd(ymd, 1)) line = "Opens tomorrow 9:30 a.m.";
   else {
-    const day = new Date(`${next}T12:00:00Z`).toLocaleDateString("en-CA", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" });
-    line = `Opens ${day}, 9:30 a.m.`;
+    const fr = getAppLang() === "fr";
+    const day = new Date(`${next}T12:00:00Z`).toLocaleDateString(fr ? "fr-CA" : "en-CA", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" });
+    line = fr ? `Ouverture ${day}, 9 h 30` : `Opens ${day}, 9:30 a.m.`;
   }
   const detail = TSX_HOLIDAYS[ymd]
     ? `Closed today: ${TSX_HOLIDAYS[ymd]}`
@@ -111,6 +112,7 @@ export function getTsxStatus(now = new Date()) {
 }
 
 export function TsxMarketStatus() {
+  useAppLang(); // re-render when A / F changes
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 30_000);
@@ -545,6 +547,7 @@ const BASELINE_KEY = "papabinz_hhic_baseline_v1";
 
 /** Small HHIC box: monthly amount per unit, and a warning only when it changes. */
 export function DistributionWatchBox(_props: { owned: PersonalPortfolioItem[] }) {
+  const lang = useAppLang();
   const ticker = "HHIC";
   const hist = useQuery<{ history: { exDate: string; amount: number }[] }>({
     queryKey: [`/api/distribution-history/${ticker}`],
@@ -593,7 +596,7 @@ export function DistributionWatchBox(_props: { owned: PersonalPortfolioItem[] })
     <div className={`rounded-xl border px-3 py-2 ${tone}`} data-testid="distribution-watch">
       <div className="flex items-center justify-between gap-2">
         <span className="text-[11px] font-extrabold tracking-wider text-amber-500" translate="no">
-          HHIC <span className="text-muted-foreground font-bold">/ Month</span>
+          HHIC <span className="text-muted-foreground font-bold">{lang === "fr" ? "/ mois" : "/ Month"}</span>
         </span>
         <span className="text-base font-extrabold num text-amber-400" data-testid="text-per-unit">
           {current ? `$${current.toFixed(2)}` : "…"}

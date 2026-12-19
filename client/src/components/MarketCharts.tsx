@@ -67,7 +67,7 @@ function fmtNum(v: number | null | undefined, fr: boolean, dec = 2) {
 function fmtPct(v: number | null | undefined, fr: boolean) {
   if (v === null || v === undefined || !Number.isFinite(v)) return "—";
   const s = `${v > 0 ? "+" : v < 0 ? "-" : ""}${fmtNum(Math.abs(v), fr, 2)}`;
-  return fr ? `${s} %` : `${s}%`;
+  return fr ? `${s}\u00a0%` : `${s}%`;
 }
 function fmtTime(t: number, range: string, fr: boolean, long = false) {
   const d = new Date(t);
@@ -307,11 +307,11 @@ function MiniCard({ m, onOpen, fr }: { m: (typeof MARKETS)[number]; onOpen: () =
         <span className="text-[13px] sm:text-sm font-extrabold tracking-wide text-foreground">{m.label}</span>
         <span className="text-[10px] text-muted-foreground truncate">{m.sub[fr ? "fr" : "en"]}</span>
       </div>
-      <div className="mt-0.5 flex items-baseline justify-between gap-1">
-        <span className="font-mono text-[13px] sm:text-[15px] font-bold text-foreground tabular-nums truncate" data-testid={`mini-chart-${m.key}-price`}>
+      <div className={`mt-0.5 flex items-baseline justify-between gap-x-1 ${fr ? "flex-wrap lg:flex-col lg:items-stretch" : ""}`}>
+        <span className="font-mono text-[13px] sm:text-[15px] font-bold text-foreground tabular-nums whitespace-nowrap" data-testid={`mini-chart-${m.key}-price`}>
           {fmtNum(price, fr, m.key === "btc" ? 0 : 2)}
         </span>
-        <span className="font-mono text-[12px] sm:text-[13px] font-extrabold tabular-nums" style={{ color: pc }} data-testid={`mini-chart-${m.key}-pct`}>
+        <span className="font-mono text-[12px] sm:text-[13px] font-extrabold tabular-nums whitespace-nowrap ml-auto" style={{ color: pc }} data-testid={`mini-chart-${m.key}-pct`}>
           {q.isLoading && !has ? "..." : fmtPct(pct, fr)}
         </span>
       </div>

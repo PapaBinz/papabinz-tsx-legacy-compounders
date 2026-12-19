@@ -15,10 +15,12 @@ const LANG_KEY = "papabinz_app_lang_v1";
 const LEARNED_KEY = "papabinz_fr_learned_v1";
 const EVENT = "papabinz-lang-changed";
 
-const dict: Record<string, string> = { ...(baseDict as Record<string, string>) };
+const dict: Record<string, string> = {};
 try {
   Object.assign(dict, JSON.parse(localStorage.getItem(LEARNED_KEY) || "{}"));
 } catch { /* ignore */ }
+// Hand-checked translations always win over anything learned earlier.
+Object.assign(dict, baseDict as Record<string, string>);
 
 /* ---------------- language state ---------------- */
 
@@ -226,7 +228,8 @@ function scan(root: Node) {
   while ((n = walker.nextNode())) translateTextNode(n as Text);
   if (root instanceof Element || root instanceof Document) {
     const els = (root as Element).querySelectorAll?.("[title],[placeholder],[aria-label]");
-    els?.forEach((el) => !skipEl(el) && translateAttrs(el));
+    // Inputs keep their typed value, but their placeholder / tooltip text is still translated.
+    els?.forEach((el) => !el.closest('[translate="no"], .notranslate') && translateAttrs(el));
   }
   if (document.title && !document.title.startsWith("PapaBinZ ·")) {
     const t = lookup(document.title);
