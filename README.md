@@ -8,6 +8,36 @@ A free web app for Canadian investors who like dividend-growth companies and lon
 
 Live app: https://papabinz-tsx.pplx.app
 
+## Screenshots
+
+### Home page (PC)
+
+Market mood, news tape, search, live mini-charts, monthly income goal and upcoming paydays.
+
+![PapaBinZ home page on PC](docs/screenshots/pc-home.png)
+
+### PapaBinZ #1 Single-Stock Pick Today (TSX)
+
+The daily pick with its quality and value score, plus the #2 and #3 contenders.
+
+![PapaBinZ #1 Single-Stock Pick Today](docs/screenshots/pc-top-pick.png)
+
+### 7th-of-month entries and dividend payout calendar
+
+![Best 6 for the 7th of the month and 12-month payout calendar](docs/screenshots/pc-calendar.png)
+
+### 25-year monthly simulator
+
+![25-year monthly simulator](docs/screenshots/pc-simulator.png)
+
+### On a phone
+
+<p align="center">
+  <img src="docs/screenshots/phone-home.png" alt="PapaBinZ on a phone" width="320">
+</p>
+
+Screenshots use a sample portfolio (Enbridge, Fortis, RBC, CN, TD) for illustration only. They are not recommendations.
+
 ## What it does
 
 - **Market dashboard:** live mini-charts for TSX, Bitcoin, Nasdaq and S&P 500, with a detail window (1D to 5Y, line or candles).
