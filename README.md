@@ -8,6 +8,12 @@ A free web app for Canadian investors who like dividend-growth companies and lon
 
 Live app: https://papabinz-tsx.pplx.app
 
+## Demo
+
+A 25-second tour of the live app: home page, chart details, today's #1 pick, the dividend calendar and the 25-year simulator.
+
+![PapaBinZ demo](docs/demo-en.gif)
+
 ## Screenshots
 
 ### Home page (PC)
@@ -44,6 +50,12 @@ Screenshots use a sample portfolio (Enbridge, Fortis, RBC, CN, TD) for illustrat
 <br>
 
 L'application est offerte en anglais et en français : utilisez les boutons A / F en haut de la page.
+
+### Démo animée
+
+Un tour de 25 secondes : page d'accueil, détails d'un graphique, choix #1 du jour, calendrier des dividendes et simulateur sur 25 ans.
+
+![Démo PapaBinZ en français](docs/demo-fr.gif)
 
 ### Page d'accueil (PC)
 
