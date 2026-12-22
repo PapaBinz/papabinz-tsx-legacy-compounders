@@ -10,7 +10,7 @@ Live app: https://papabinz-tsx.pplx.app
 
 ## Demo
 
-A 25-second tour of the live app: home page, chart details, today's #1 pick, the dividend calendar and the 25-year simulator.
+A 25-second tour of the live app: home page, chart details, today's #1 pick, the dividend calendar and the Portfolio Simulator.
 
 ![PapaBinZ demo](docs/demo-en.gif)
 
@@ -32,9 +32,9 @@ The daily pick with its quality and value score, plus the #2 and #3 contenders.
 
 ![Best 6 for the 7th of the month and 12-month payout calendar](docs/screenshots/pc-calendar.png)
 
-### 25-year monthly simulator
+### Portfolio Simulator
 
-![25-year monthly simulator](docs/screenshots/pc-simulator.png)
+![Portfolio Simulator](docs/screenshots/pc-simulator.png)
 
 ### On a phone
 
@@ -53,7 +53,7 @@ L'application est offerte en anglais et en français : utilisez les boutons A / 
 
 ### Démo animée
 
-Un tour de 25 secondes : page d'accueil, détails d'un graphique, choix #1 du jour, calendrier des dividendes et simulateur sur 25 ans.
+Un tour de 25 secondes : page d'accueil, détails d'un graphique, choix #1 du jour, calendrier des dividendes et Simulateur de Portfolio.
 
 ![Démo PapaBinZ en français](docs/demo-fr.gif)
 
@@ -73,9 +73,9 @@ Le choix du jour avec son pointage qualité et valeur, ainsi que les concurrents
 
 ![Meilleures 6 actions pour le 7 du mois et calendrier de paiement sur 12 mois](docs/screenshots/fr/pc-calendar.png)
 
-### Simulateur mensuel sur 25 ans
+### Simulateur de Portfolio
 
-![Simulateur mensuel sur 25 ans](docs/screenshots/fr/pc-simulator.png)
+![Simulateur de Portfolio](docs/screenshots/fr/pc-simulator.png)
 
 ### Sur un téléphone
 
@@ -93,7 +93,7 @@ Les captures utilisent un portefeuille d'exemple (Enbridge, Fortis, RBC, CN, TD)
 - **News tape:** world and market headlines (CBC News in English, Radio-Canada in French), with an in-app PapaBinZ AI explanation.
 - **Search:** look up any ticker, ETF, company name or crypto, and see the price, yield, payment frequency and next payment date.
 - **Personal portfolio:** track your holdings, upcoming paydays and monthly income goal. Data stays private in your own browser (localStorage).
-- **20-year simulator, backtests and screeners** focused on Canadian dividend-growth leaders.
+- **Portfolio Simulator, backtests and screeners** focused on Canadian dividend-growth leaders.
 - **English and French:** use the A / F buttons.
 
 ## Run it yourself
