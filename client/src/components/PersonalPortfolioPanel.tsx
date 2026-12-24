@@ -62,6 +62,7 @@ export interface PersonalPortfolioItem {
 }
 
 const STORAGE_KEY = "papabinz_personal_portfolio_v1";
+const BACKUP_KEY = "papabinz_personal_portfolio_backup_v1";
 const CHANGE_EVENT = "papabinz-personal-portfolio-changed";
 
 export function loadPersonalPortfolio(): PersonalPortfolioItem[] {
@@ -69,10 +70,34 @@ export function loadPersonalPortfolio(): PersonalPortfolioItem[] {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+    const usable = parsed.map(repairHolding).filter((it): it is PersonalPortfolioItem => it !== null);
+    if (usable.length !== parsed.length) {
+      // Keep the original aside so nothing the visitor entered is lost.
+      try {
+        if (!window.localStorage.getItem(BACKUP_KEY)) window.localStorage.setItem(BACKUP_KEY, raw);
+      } catch { /* storage full */ }
+    }
+    return usable;
   } catch {
     return [];
   }
+}
+
+/** One damaged saved holding must never stop the whole app from opening. */
+function repairHolding(it: any, i: number): PersonalPortfolioItem | null {
+  if (!it || typeof it !== "object") return null;
+  const ticker = [it.shortTicker, it.symbol].find((v) => typeof v === "string" && v.trim());
+  if (!ticker) return null;
+  const text = (v: unknown, fallback: string) => (typeof v === "string" && v ? v : fallback);
+  return {
+    ...it,
+    id: text(it.id, `${ticker}-${i}`),
+    symbol: text(it.symbol, ticker),
+    shortTicker: text(it.shortTicker, ticker.replace(/\.TO$/i, "")),
+    name: text(it.name, ticker),
+    note: typeof it.note === "string" ? it.note : "",
+  };
 }
 
 function savePersonalPortfolio(items: PersonalPortfolioItem[]): void {

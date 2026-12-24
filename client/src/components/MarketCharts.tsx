@@ -96,6 +96,8 @@ function useQuote(endpoint: string) {
   return useQuery<Quote>({ queryKey: [endpoint], staleTime: 60_000, refetchInterval: 60_000, refetchOnWindowFocus: false });
 }
 
+const NO_POINTS: ChartData["points"] = [];
+
 /* ---------- the chart itself (SVG, responsive, touch to read a value) ---------- */
 function PriceChart({
   data,
@@ -124,7 +126,7 @@ function PriceChart({
     return () => ro.disconnect();
   }, []);
 
-  const pts = data.points;
+  const pts = Array.isArray(data?.points) ? data.points : NO_POINTS;
   const axes = interactive;
   const padR = axes ? 62 : 2;
   const padB = axes ? 22 : 2;
@@ -357,7 +359,7 @@ function DetailDialog({ open, onClose, start, fr }: { open: boolean; onClose: ()
   const price = q.data?.price ?? d?.price ?? null;
   const pc = pct === null ? undefined : pct > 0 ? "#34d399" : pct < 0 ? "#f87171" : undefined;
   const hiLo = useMemo(() => {
-    if (!d?.points.length) return null;
+    if (!d?.points?.length) return null;
     return { hi: Math.max(...d.points.map((p) => p.h)), lo: Math.min(...d.points.map((p) => p.l)) };
   }, [d]);
   const dec = key === "btc" ? 0 : 2;

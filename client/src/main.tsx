@@ -1,5 +1,6 @@
 import { createRoot } from "react-dom/client";
 import App from "./App";
+import { AppErrorBoundary } from "./components/AppErrorBoundary";
 import "./index.css";
 import { captureImportFromHash } from "./lib/deviceTransfer";
 import { startWordingGuard } from "./lib/wordingGuard";
@@ -12,7 +13,11 @@ if (!window.location.hash) {
   window.location.hash = "#/";
 }
 
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+  <AppErrorBoundary>
+    <App />
+  </AppErrorBoundary>,
+);
 startWordingGuard();
 startI18n();
 startHouseholdSync();

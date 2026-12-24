@@ -22,16 +22,41 @@
     <link
       href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600,700&display=swap"
       rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
       rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
     />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div id="boot" style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px;text-align:center;background:#0b1018;color:#f4f7fb;font:600 18px/1.4 -apple-system,system-ui,sans-serif">
+        <img src="/apple-touch-icon.png" alt="" width="84" height="84" style="border-radius:20px" />
+        <div id="boot-msg">Loading PapaBinZ</div>
+        <button id="boot-btn" type="button" onclick="location.reload()" style="display:none;background:#10b981;color:#04140e;border:0;border-radius:12px;padding:14px 28px;font:700 17px -apple-system,system-ui,sans-serif">Reload</button>
+      </div>
+    </div>
+    <script>
+      (function () {
+        var fr = false;
+        try { fr = localStorage.getItem("papabinz_app_lang_v1") === "fr"; } catch (e) {}
+        var m = document.getElementById("boot-msg"), b = document.getElementById("boot-btn");
+        if (fr) { m.textContent = "Chargement de PapaBinZ"; b.textContent = "Recharger"; }
+        function slow() {
+          if (!document.getElementById("boot")) return;
+          m.textContent = fr ? "Le chargement est plus long que prévu. Vérifiez votre connexion, puis rechargez." : "This is taking longer than usual. Check your connection, then reload.";
+          b.style.display = "block";
+        }
+        setTimeout(slow, 10000);
+        window.addEventListener("error", function (e) { if (e.target && e.target.tagName === "SCRIPT") slow(); }, true);
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
