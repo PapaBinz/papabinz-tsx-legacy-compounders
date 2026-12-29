@@ -8,7 +8,7 @@ import { parseWealthsimpleHoldings, isCanadianExchange, type WsReport } from "@/
 export type Owner = "Pierre" | "Flora" | "";
 export interface CsvImportGroup {
   owner: Owner;
-  rows: { ticker: string; name: string; amountCad: number; canadian: boolean }[];
+  rows: { ticker: string; name: string; amountCad: number; canadian: boolean; shares: number | null }[];
 }
 
 interface Props {
@@ -89,7 +89,7 @@ export function WealthsimpleCsvDialog({ open, onOpenChange, onConfirm, countMiss
 
   const buildGroups = (): CsvImportGroup[] => {
     if (!report) return [];
-    const map = new Map<Owner, Map<string, { ticker: string; name: string; amountCad: number; canadian: boolean }>>();
+    const map = new Map<Owner, Map<string, { ticker: string; name: string; amountCad: number; canadian: boolean; shares: number | null }>>();
     for (const a of report.accounts) {
       const owner = owners[a.key] ?? "";
       if (!map.has(owner)) map.set(owner, new Map());
@@ -100,8 +100,13 @@ export function WealthsimpleCsvDialog({ open, onOpenChange, onConfirm, countMiss
         if (!isFinite(cad)) continue;
         const ticker = h.symbol.replace(/\.(TO|V|NE|CN)$/i, "");
         const cur = g.get(ticker);
-        if (cur) cur.amountCad += cad;
-        else g.set(ticker, { ticker, name: h.name, amountCad: cad, canadian: isCanadianExchange(h.exchange) });
+        // Only Canadian listings in Canadian dollars can follow the live CAD price.
+        const canadian = isCanadianExchange(h.exchange);
+        const shares = canadian && h.currency === "CAD" ? h.quantity : null;
+        if (cur) {
+          cur.amountCad += cad;
+          cur.shares = cur.shares !== null && shares !== null ? cur.shares + shares : null;
+        } else g.set(ticker, { ticker, name: h.name, amountCad: cad, canadian, shares });
       }
     }
     return Array.from(map.entries()).map(([owner, g]) => ({
@@ -168,7 +173,7 @@ export function WealthsimpleCsvDialog({ open, onOpenChange, onConfirm, countMiss
             <FileSpreadsheet className="w-5 h-5 text-lime-500" /> Import Wealthsimple Report
           </DialogTitle>
           <DialogDescription>
-            Exact amounts from your Wealthsimple holdings report. The file is read only on this device.
+            Share counts and amounts from your Wealthsimple holdings report. The file is read only on this device.
           </DialogDescription>
         </DialogHeader>
 

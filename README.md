@@ -92,7 +92,7 @@ Les captures utilisent un portefeuille d'exemple (Enbridge, Fortis, RBC, CN, TD)
 - **Market dashboard:** live mini-charts for TSX, Bitcoin, Nasdaq and S&P 500, with a detail window (1D to 5Y, line or candles).
 - **News tape:** world and market headlines (CBC News in English, Radio-Canada in French), with an in-app PapaBinZ AI explanation.
 - **Search:** look up any ticker, ETF, company name or crypto, and see the price, yield, payment frequency and next payment date.
-- **Personal portfolio:** track your holdings, upcoming paydays and monthly income goal. Data stays private in your own browser (localStorage).
+- **Personal portfolio:** track your holdings, enter your number of shares (or import your Wealthsimple holdings report) so values follow the market, upcoming paydays and monthly income goal. Data stays private in your own browser (localStorage).
 - **Portfolio Simulator, backtests and screeners** focused on Canadian dividend-growth leaders.
 - **English and French:** use the A / F buttons.
 
