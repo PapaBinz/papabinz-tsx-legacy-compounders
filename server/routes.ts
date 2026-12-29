@@ -1295,14 +1295,6 @@ export async function registerRoutes(
         }
       }
 
-      const portfolioContext =
-        typeof req.body?.portfolioContext === "string"
-          ? req.body.portfolioContext.trim().slice(0, 1200)
-          : "";
-      if (portfolioContext) {
-        contextLines.push(`Visitor's Private Browser Portfolio Snapshot:\n${portfolioContext}`);
-      }
-
       const systemPrompt = [
         "You are PapaBinZ AI, a friendly, sharp Canadian investing and general-knowledge assistant built into the PapaBinZ TSX Legacy Compounders app (similar to Beevis on Blossom).",
         "Rules:",
