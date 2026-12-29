@@ -297,7 +297,12 @@ interface ChatMessage {
   role: "assistant" | "user";
   text: string;
   webQuery?: string;
+  /** About the visitor's portfolio: stays on this device, never sent to the AI or to the translator. */
+  isPrivate?: boolean;
 }
+
+const PORTFOLIO_QUESTION =
+  /\b(my portfolio|portfolio|portefeuille|pierre|flora|my dividend|my holdings|how much do i|my total)\b/i;
 
 const QUICK_PROMPTS = [
   "How is the stock market today?",
@@ -512,10 +517,12 @@ export function PapaBinzAiChatModal({
     const q = rawQ.trim();
     if (!q) return;
 
+    const isPrivate = PORTFOLIO_QUESTION.test(q);
     const userMsg: ChatMessage = {
       id: `u_${Date.now()}`,
       role: "user",
       text: q,
+      isPrivate,
     };
     setMessages((prev) => [...prev, userMsg]);
     setInput("");
@@ -527,11 +534,7 @@ export function PapaBinzAiChatModal({
       let answeredByLiveAi = false;
 
       // 1) Private Portfolio Questions (kept strictly in browser localStorage)
-      if (
-        /\b(my portfolio|portfolio|portefeuille|pierre|flora|my dividend|my holdings|how much do i|my total)\b/i.test(
-          q
-        )
-      ) {
+      if (isPrivate) {
         const saved = loadPersonalPortfolio();
         if (saved.length === 0) {
           reply = lang === "fr"
@@ -596,14 +599,14 @@ export function PapaBinzAiChatModal({
       }
 
       // 1A) Full Conversational AI via Groq backend (with live TSX market context)
-      if (!reply) {
+      if (!reply && !isPrivate) {
         try {
           const aiRes = await fetch(`${API_BASE}/api/ai-chat`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               question: q,
-              history: messages.slice(-6).map((m) => ({ role: m.role, text: m.text })),
+              history: messages.filter((m) => !m.isPrivate).slice(-6).map((m) => ({ role: m.role, text: m.text })),
             }),
           });
           if (aiRes.ok) {
@@ -825,7 +828,7 @@ export function PapaBinzAiChatModal({
           id: `a_${Date.now()}`,
           role: "assistant",
           text: reply,
-          
+          isPrivate,
         },
       ]);
     } finally {
@@ -838,6 +841,7 @@ export function PapaBinzAiChatModal({
       {messages.map((m) => (
         <div key={m.id} className={`flex flex-col ${m.role === "user" ? "items-end" : "items-start"}`}>
           <div
+            translate={m.isPrivate ? "no" : undefined}
             className={`max-w-[92%] rounded-xl px-3 py-2 whitespace-pre-line leading-relaxed break-words ${
               m.role === "user" ? "bg-red-600 text-white font-medium" : "bg-muted/70 text-foreground border"
             }`}
