@@ -40,7 +40,7 @@ import { HouseholdSyncButton } from "@/components/HouseholdSyncButton";
 import { WealthsimpleCsvDialog, type CsvImportGroup } from "@/components/WealthsimpleCsvDialog";
 import { FileSpreadsheet } from "lucide-react";
 import { SYNC_EVENT } from "@/lib/householdSync";
-import { LIVE_PRICES_EVENT, holdingValue, isCadListing, isPriceWindow, rememberPrices, withLiveValue } from "@/lib/livePortfolio";
+import { LIVE_PRICES_EVENT, holdingValue, isCadListing, isPriceWindow, parseShares, rememberPrices, withLiveValue } from "@/lib/livePortfolio";
 
 export type PortfolioItemStatus = "future" | "owned";
 
@@ -1934,10 +1934,14 @@ function SharesRow({
   const saved = item.shares ? String(item.shares) : "";
   const [draft, setDraft] = useState(saved);
   useEffect(() => setDraft(saved), [saved]);
+  const [unclear, setUnclear] = useState(false);
   const commit = () => {
-    // Accept 12.5 and 12,5
-    const v = parseFloat(draft.replace(",", "."));
-    const next = Number.isFinite(v) && v > 0 ? v : null;
+    const next = parseShares(draft);
+    if (Number.isNaN(next)) {
+      setUnclear(true); // nothing is saved until the number is clear
+      return;
+    }
+    setUnclear(false);
     if (next !== (item.shares ?? null)) onSave(next);
     else setDraft(saved);
   };
@@ -1955,7 +1959,10 @@ function SharesRow({
           type="text"
           inputMode="decimal"
           value={draft}
-          onChange={(e) => setDraft(e.target.value.replace(/[^0-9.,]/g, ""))}
+          onChange={(e) => {
+            setUnclear(false);
+            setDraft(e.target.value.replace(/[^0-9.,]/g, ""));
+          }}
           onBlur={commit}
           onKeyDown={(e) => {
             if (e.key === "Enter") e.currentTarget.blur();
@@ -1967,11 +1974,11 @@ function SharesRow({
       </label>
       <span
         className={`text-[11px] font-semibold ${
-          state === "live" ? "text-emerald-600 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400"
+          state === "live" && !unclear ? "text-emerald-600 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400"
         }`}
         data-testid={`follow-state-${item.shortTicker}`}
       >
-        {text}
+        {unclear ? "Not saved. Type the number without a comma, for example 1000 or 1.5" : text}
       </span>
     </div>
   );

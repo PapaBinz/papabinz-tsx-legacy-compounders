@@ -1224,6 +1224,7 @@
 "Live TSX prices from TMX Money; provider MERs, inception dates, AUM, distributions, and total returns from Road To A Million ETF data ({0}% Canadian-equity TSX ETFs).": "Cours en direct du TSX provenant de TMX Money ; MER du fournisseur, dates de lancement, AUM, distributions et rendements totaux provenant des données Road To A Million FNB ({0}% FNB actions canadiennes TSX).",
 "{0} of {1} owned holdings follow the market": "{0} titres sur {1} suivent le marché",
 "Not Canadian listings, so they keep a fixed amount:": "Titres non canadiens, donc à montant fixe :",
+"Not saved. Type the number without a comma, for example 1000 or 1.5": "Non enregistré. Entrez le nombre sans virgule, par exemple 1000 ou 1.5",
 "These keep a fixed amount until their number of shares is saved:": "Ces titres gardent un montant fixe tant que leur nombre d'actions n'est pas enregistré :",
 "Add my shares from Wealthsimple": "Ajouter mes actions depuis Wealthsimple",
 "Shares": "Actions",

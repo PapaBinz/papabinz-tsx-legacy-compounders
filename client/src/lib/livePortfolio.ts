@@ -52,6 +52,19 @@ export function rememberPrices(fresh: Record<string, { quote?: { price?: number 
   if (moved) window.dispatchEvent(new Event(LIVE_PRICES_EVENT));
 }
 
+/**
+ * Typed share count. null: cleared. NaN: unreadable, or "1,000", which is a thousand in English and one in French.
+ */
+export function parseShares(text: string): number | null {
+  const t = text.trim();
+  if (!t) return null;
+  if (/^\d+(\.\d*)?$|^\.\d+$/.test(t)) return Number(t) || null;
+  if (/^\d{1,3}(,\d{3})+\.\d+$|^\d{1,3}(,\d{3}){2,}$/.test(t)) return Number(t.replace(/,/g, ""));
+  if (/^[1-9]\d{0,2},\d{3}$/.test(t)) return NaN;
+  if (/^\d*,\d+$/.test(t)) return Number(t.replace(",", ".")) || null;
+  return NaN;
+}
+
 /** Only Canadian listings are quoted in CAD. A US price must never be read as Canadian dollars. */
 export function isCadListing(symbol: string): boolean {
   return /\.(TO|V|NE|CN)$/i.test(symbol.trim());
