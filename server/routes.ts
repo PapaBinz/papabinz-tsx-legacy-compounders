@@ -775,7 +775,7 @@ export async function registerRoutes(
   app.post("/api/portfolio-prices", async (req, res) => {
     try {
       const symbols = Array.isArray(req.body?.symbols) ? req.body.symbols : [];
-      res.json(await getPortfolioPriceHistory(symbols));
+      res.json(await getPortfolioPriceHistory(symbols, req.body?.quotesOnly === true));
     } catch (err: any) {
       console.error("Error fetching /api/portfolio-prices:", err);
       res.status(500).json({ message: "Failed to fetch portfolio prices", detail: err?.message || String(err) });

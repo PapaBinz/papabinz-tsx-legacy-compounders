@@ -1221,5 +1221,18 @@
 "Ranked from {0} years of real TMX Money daily closes: evaluates each stock's entry price on the first trading day on or after the {1}th of every month against its monthly average, rest-of-month rebound, and {2}-day forward return. Historical pattern for informational research only — not a guarantee of future returns.": "Classé à partir de {0} ans de clôtures quotidiennes réelles TMX Money : évalue le prix d’entrée de chaque action le premier jour de bourse après le {1}e jour de chaque mois, comparé à sa moyenne mensuelle, au rebond du reste du mois et au rendement à {2} jours. Modèle historique à titre informatif seulement — aucune garantie de rendements futurs.",
 "How the PapaBinZ {0}/{1} Quality & Value Score Selects Today's #{2} Pick:": "Comment le PapaBinZ {0}/{1} Score Qualité & Valeur sélectionne le choix du jour #{2} :",
 "Compounding Score ({0}–{1}) weights {2}Y return proxy ({3}%), {4}Y dividend growth ({5}%), yield & payout safety ({6}%), and {7}+ year corporate longevity & raise streak ({8}%).": "Score d'intérêts composés ({0}–{1}) pondère le proxy de rendement sur {2} A ({3} %), la croissance du dividende sur {4} A ({5} %), la sécurité du rendement et du ratio de distribution ({6} %), et la longévité d'entreprise de plus de {7} ans ainsi que la série d'augmentations ({8} %).",
-"Live TSX prices from TMX Money; provider MERs, inception dates, AUM, distributions, and total returns from Road To A Million ETF data ({0}% Canadian-equity TSX ETFs).": "Cours en direct du TSX provenant de TMX Money ; MER du fournisseur, dates de lancement, AUM, distributions et rendements totaux provenant des données Road To A Million FNB ({0}% FNB actions canadiennes TSX)."
+"Live TSX prices from TMX Money; provider MERs, inception dates, AUM, distributions, and total returns from Road To A Million ETF data ({0}% Canadian-equity TSX ETFs).": "Cours en direct du TSX provenant de TMX Money ; MER du fournisseur, dates de lancement, AUM, distributions et rendements totaux provenant des données Road To A Million FNB ({0}% FNB actions canadiennes TSX).",
+"{0} of {1} owned holdings follow the market": "{0} titres sur {1} suivent le marché",
+"Not Canadian listings, so they keep a fixed amount:": "Titres non canadiens, donc à montant fixe :",
+"Not saved. Type the number without a comma, for example 1000 or 1.5": "Non enregistré. Entrez le nombre sans virgule, par exemple 1000 ou 1.5",
+"These keep a fixed amount until their number of shares is saved:": "Ces titres gardent un montant fixe tant que leur nombre d'actions n'est pas enregistré :",
+"Add my shares from Wealthsimple": "Ajouter mes actions depuis Wealthsimple",
+"Shares": "Actions",
+"Follows the market": "Suit le marché",
+"Waiting for a live price": "En attente d'un prix en direct",
+"Price does not match. Check your number of shares": "Le prix ne correspond pas. Vérifiez votre nombre d'actions",
+"Fixed amount. Enter your shares to follow the market": "Montant fixe. Entrez vos actions pour suivre le marché",
+"Holdings with a share count follow the market. Private to this browser.": "Les titres avec un nombre d'actions suivent le marché. Privé à ce navigateur.",
+"Share counts and amounts from your Wealthsimple holdings report. The file is read only on this device.": "Nombres d'actions et montants de votre rapport Wealthsimple. Le fichier est lu seulement sur cet appareil.",
+"Click any share count, dollar amount, target price, status, or note below to update.": "Cliquez sur un nombre d'actions, un montant, un prix cible, un statut ou une note pour le modifier."
 }

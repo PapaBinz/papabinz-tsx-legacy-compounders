@@ -40,6 +40,7 @@ import { HouseholdSyncButton } from "@/components/HouseholdSyncButton";
 import { WealthsimpleCsvDialog, type CsvImportGroup } from "@/components/WealthsimpleCsvDialog";
 import { FileSpreadsheet } from "lucide-react";
 import { SYNC_EVENT } from "@/lib/householdSync";
+import { LIVE_PRICES_EVENT, holdingValue, isCadListing, isPriceWindow, parseShares, rememberPrices, withLiveValue } from "@/lib/livePortfolio";
 
 export type PortfolioItemStatus = "future" | "owned";
 
@@ -53,6 +54,9 @@ export interface PersonalPortfolioItem {
   targetPrice: number | null;
   note: string;
   addedAt: string;
+  // Share count: when set on an owned holding, its value follows the live price
+  shares?: number | null;
+  sharePriceRef?: number | null;
   // Snapshot of live metrics for custom tickers not in the default universe
   lastPrice?: number | null;
   dividendYieldTTM?: number | null;
@@ -65,7 +69,12 @@ const STORAGE_KEY = "papabinz_personal_portfolio_v1";
 const BACKUP_KEY = "papabinz_personal_portfolio_backup_v1";
 const CHANGE_EVENT = "papabinz-personal-portfolio-changed";
 
+/** Saved holdings with their current market value (shares x live price) when a share count is known. */
 export function loadPersonalPortfolio(): PersonalPortfolioItem[] {
+  return loadSavedPortfolio().map(withLiveValue);
+}
+
+function loadSavedPortfolio(): PersonalPortfolioItem[] {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
@@ -97,6 +106,8 @@ function repairHolding(it: any, i: number): PersonalPortfolioItem | null {
     shortTicker: text(it.shortTicker, ticker.replace(/\.TO$/i, "")),
     name: text(it.name, ticker),
     note: typeof it.note === "string" ? it.note : "",
+    shares: Number(it.shares) > 0 ? Number(it.shares) : null,
+    sharePriceRef: Number(it.sharePriceRef) > 0 ? Number(it.sharePriceRef) : null,
   };
 }
 
@@ -146,11 +157,19 @@ export function PersonalPortfolioPanel({
   externalRefreshNonce = 0,
 }: PersonalPortfolioPanelProps) {
   const { toast } = useToast();
-  const [items, setItems] = useState<PersonalPortfolioItem[]>(() => loadPersonalPortfolio());
+  const [savedItems, setItems] = useState<PersonalPortfolioItem[]>(() => loadSavedPortfolio());
+  const [priceTick, setPriceTick] = useState(0);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const items = useMemo(() => savedItems.map(withLiveValue), [savedItems, priceTick]);
+  useEffect(() => {
+    const h = () => setPriceTick((n) => n + 1);
+    window.addEventListener(LIVE_PRICES_EVENT, h);
+    return () => window.removeEventListener(LIVE_PRICES_EVENT, h);
+  }, []);
   const [filter, setFilter] = useState<"all" | "future" | "owned">("all");
   // Reload when the other phone's changes arrive through household sync
   useEffect(() => {
-    const h = () => setItems(loadPersonalPortfolio());
+    const h = () => setItems(loadSavedPortfolio());
     window.addEventListener(SYNC_EVENT, h);
     return () => window.removeEventListener(SYNC_EVENT, h);
   }, []);
@@ -286,18 +305,26 @@ export function PersonalPortfolioPanel({
     const interval = window.setInterval(() => {
       const open = checkMarketOpen();
       setMarketOpenNow(open);
-      if (open && document.visibilityState === "visible" && items.length > 0) {
+      if (isPriceWindow() && document.visibilityState === "visible" && items.length > 0) {
         setRefreshNonce((n) => n + 1);
       }
     }, 60_000);
 
-    return () => window.clearInterval(interval);
+    // Phones pause timers in the background: refresh as soon as the app is back on screen.
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && items.length > 0) setRefreshNonce((n) => n + 1);
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [items.length]);
 
   const holdingsSignature = useMemo(
     () =>
       items
-        .map((it) => `${it.symbol}:${it.amountCad}:${it.status}:${(it.note || "").trim().toLowerCase()}`)
+        .map((it) => `${it.symbol}:${it.shares ? `${it.shares}sh${it.sharePriceRef ?? ""}` : it.amountCad}:${it.status}:${(it.note || "").trim().toLowerCase()}`)
         .sort()
         .join("|"),
     [items]
@@ -318,8 +345,13 @@ export function PersonalPortfolioPanel({
       // Only ticker symbols go to the server (public prices). Dollar amounts stay on this device.
       const prices = await fetchPortfolioPrices(list.map((it) => it.symbol));
       if (!prices) return null;
+      rememberPrices(prices);
       return computePortfolioAnalytics(
-        list.map((it) => ({ symbol: it.symbol, amountCad: it.amountCad, status: it.status })),
+        list.map((it) => ({
+          symbol: it.symbol,
+          amountCad: holdingValue(it, prices[it.symbol.trim().toUpperCase()]?.quote?.price).value,
+          status: it.status,
+        })),
         prices
       );
     };
@@ -394,11 +426,23 @@ export function PersonalPortfolioPanel({
     let next = [...items];
     let added = 0;
     let updated = 0;
+    let unlinked = 0;
     for (const { ticker, amountCad } of rows) {
       const clean = ticker.replace(/\.(TO|V|NE|CN)$/i, "");
       const idx = next.findIndex((it) => it.shortTicker.toUpperCase() === clean);
       if (idx >= 0) {
-        next[idx] = { ...next[idx], status: "owned", amountCad, note: note || next[idx].note };
+        // Same value as shares x price (within 2%): keep following. Otherwise the share count is out of date.
+        const old = next[idx];
+        const same = !!old.shares && amountCad > 0 && Math.abs(old.amountCad / amountCad - 1) <= 0.02;
+        if (old.shares && !same) unlinked++;
+        next[idx] = {
+          ...old,
+          status: "owned",
+          amountCad,
+          note: note || old.note,
+          shares: same ? old.shares : null,
+          sharePriceRef: same ? old.sharePriceRef : null,
+        };
         updated++;
         continue;
       }
@@ -441,7 +485,9 @@ export function PersonalPortfolioPanel({
     persist(next);
     toast({
       title: "Screenshot import saved",
-      description: `${added} added, ${updated} updated in your Owned holdings (saved privately in this browser).`,
+      description: `${added} added, ${updated} updated in your Owned holdings (saved privately in this browser).${
+        unlinked ? ` ${unlinked} changed by more than 2%: enter the new number of shares to follow the market again.` : ""
+      }`,
     });
   };
 
@@ -483,7 +529,13 @@ export function PersonalPortfolioPanel({
         const clean = row.ticker.toUpperCase();
         const idx = next.findIndex((it) => it.shortTicker.toUpperCase() === clean && ownerOf(it) === g.owner);
         if (idx >= 0) {
-          next[idx] = { ...next[idx], status: "owned", amountCad: row.amountCad };
+          next[idx] = {
+            ...next[idx],
+            status: "owned",
+            amountCad: row.amountCad,
+            shares: row.shares,
+            sharePriceRef: row.shares ? row.amountCad / row.shares : null,
+          };
           updated++;
           continue;
         }
@@ -510,6 +562,8 @@ export function PersonalPortfolioPanel({
             name: matched?.name ?? (row.name || clean),
             status: "owned",
             amountCad: row.amountCad,
+            shares: row.shares,
+            sharePriceRef: row.shares ? row.amountCad / row.shares : null,
             targetPrice: null,
             note: g.owner,
             addedAt: new Date().toISOString(),
@@ -714,6 +768,8 @@ export function PersonalPortfolioPanel({
               : `${shortTicker} (TSX)`,
           status: raw.status === "owned" ? "owned" : "future",
           amountCad: Math.max(0, Number(raw.amountCad) || 0),
+          shares: Number(raw.shares) > 0 ? Number(raw.shares) : null,
+          sharePriceRef: Number(raw.sharePriceRef) > 0 ? Number(raw.sharePriceRef) : null,
           targetPrice:
             raw.targetPrice !== null &&
             raw.targetPrice !== undefined &&
@@ -888,7 +944,7 @@ export function PersonalPortfolioPanel({
             onClick={() => setCsvOpen(true)}
             className="h-7 px-2.5 text-xs gap-1 bg-lime-600 hover:bg-lime-700 text-white font-semibold"
             data-testid="btn-portfolio-ws-csv"
-            title="Exact amounts from a Wealthsimple holdings report (CSV), read on this device"
+            title="Share counts and amounts from a Wealthsimple holdings report (CSV), read on this device"
           >
             <FileSpreadsheet className="w-3.5 h-3.5" />
             <span>Import Wealthsimple CSV</span>
@@ -956,6 +1012,7 @@ export function PersonalPortfolioPanel({
       </CardHeader>
 
       <CardContent className="pt-4 space-y-4">
+        <FollowStatus items={items} onImport={() => setCsvOpen(true)} />
         {/* Live Personal Portfolio Overview & Interactive Charts (Split Pierre & Flora when both present) */}
         {items.length > 0 &&
           (isSplitMode ? (
@@ -1489,7 +1546,7 @@ export function PersonalPortfolioPanel({
             </button>
           </div>
           <span className="text-[11px] text-muted-foreground">
-            Click any dollar amount, target price, status, or note below to update instantly.
+            Click any share count, dollar amount, target price, status, or note below to update.
           </span>
         </div>
 
@@ -1514,6 +1571,7 @@ export function PersonalPortfolioPanel({
               const exDiv = live?.exDividendDate ?? it.exDividendDate ?? null;
               const payoutMonths = live?.payoutMonths ?? it.payoutMonths ?? null;
               const inBasket = basketSet.has(it.symbol);
+              const follow = holdingValue(it).state;
               const estAnnual =
                 yld && it.amountCad > 0 ? (it.amountCad * yld) / 100 : null;
 
@@ -1631,6 +1689,20 @@ export function PersonalPortfolioPanel({
                     )}
                   </div>
 
+                  {it.status === "owned" && isCadListing(it.symbol) && (
+                    <SharesRow
+                      item={it}
+                      state={follow}
+                      onSave={(shares) =>
+                        updateItem(it.id, {
+                          shares,
+                          sharePriceRef: shares ? price : null,
+                          amountCad: shares && price ? Math.round(shares * price * 100) / 100 : it.amountCad,
+                        })
+                      }
+                    />
+                  )}
+
                   {/* Inline Editable Amount, Target Price & Note */}
                   <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-1">
                     <div className="sm:col-span-3 flex items-center gap-1.5">
@@ -1641,6 +1713,9 @@ export function PersonalPortfolioPanel({
                         type="text"
                         inputMode="decimal"
                         value={it.amountCad ? String(it.amountCad) : ""}
+                        readOnly={follow === "live"}
+                        title={follow === "live" ? "Calculated: shares x live price. Change the number of shares instead." : undefined}
+                        data-testid={`input-amount-${it.shortTicker}`}
                         onChange={(e) => {
                           const v = parseFloat(e.target.value.replace(/[^0-9.]/g, ""));
                           updateItem(it.id, {
@@ -1648,7 +1723,7 @@ export function PersonalPortfolioPanel({
                           });
                         }}
                         placeholder="0"
-                        className="h-7 text-xs num text-right"
+                        className={`h-7 text-xs num text-right ${follow === "live" ? "opacity-70" : ""}`}
                       />
                     </div>
                     <div className="sm:col-span-3 flex items-center gap-1.5">
@@ -1792,5 +1867,119 @@ export function PersonalPortfolioPanel({
         )}
       </CardContent>
     </Card>
+  );
+}
+
+/** One line that says which holdings follow the market, with a way to fix the others. */
+function FollowStatus({ items, onImport }: { items: PersonalPortfolioItem[]; onImport: () => void }) {
+  const owned = items.filter((it) => it.status === "owned");
+  if (!owned.length) return null;
+  const notLive = owned.filter((it) => {
+    const s = holdingValue(it).state;
+    return isCadListing(it.symbol) && (s === "fixed" || s === "check");
+  });
+  const foreign = owned.filter((it) => !isCadListing(it.symbol));
+  const live = owned.length - notLive.length - foreign.length;
+  const allLive = notLive.length === 0;
+  return (
+    <div
+      className={`rounded-lg border px-3 py-2 text-xs space-y-1.5 ${
+        allLive ? "border-emerald-500/40 bg-emerald-500/10" : "border-amber-500/50 bg-amber-500/10"
+      }`}
+      data-testid="follow-status"
+    >
+      <div className={`font-bold ${allLive ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400"}`}>
+        {`${live} of ${owned.length} owned holdings follow the market`}
+      </div>
+      {foreign.length > 0 && (
+        <div className="text-muted-foreground">
+          <span>Not Canadian listings, so they keep a fixed amount:</span>{" "}
+          <span translate="no" className="notranslate font-semibold text-foreground">
+            {Array.from(new Set(foreign.map((it) => it.shortTicker))).join(", ")}
+          </span>
+        </div>
+      )}
+      {!allLive && (
+        <>
+          <div className="text-muted-foreground">
+            <span>These keep a fixed amount until their number of shares is saved:</span>{" "}
+            <span translate="no" className="notranslate font-semibold text-foreground">
+              {Array.from(new Set(notLive.map((it) => it.shortTicker))).join(", ")}
+            </span>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            onClick={onImport}
+            className="h-8 px-3 text-xs gap-1 bg-lime-600 hover:bg-lime-700 text-white font-semibold"
+            data-testid="btn-follow-import"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5" /> <span>Add my shares from Wealthsimple</span>
+          </Button>
+        </>
+      )}
+    </div>
+  );
+}
+
+function SharesRow({
+  item,
+  state,
+  onSave,
+}: {
+  item: PersonalPortfolioItem;
+  state: ReturnType<typeof holdingValue>["state"];
+  onSave: (shares: number | null) => void;
+}) {
+  const saved = item.shares ? String(item.shares) : "";
+  const [draft, setDraft] = useState(saved);
+  useEffect(() => setDraft(saved), [saved]);
+  const [unclear, setUnclear] = useState(false);
+  const commit = () => {
+    const next = parseShares(draft);
+    if (Number.isNaN(next)) {
+      setUnclear(true); // nothing is saved until the number is clear
+      return;
+    }
+    setUnclear(false);
+    if (next !== (item.shares ?? null)) onSave(next);
+    else setDraft(saved);
+  };
+  const text = {
+    live: "Follows the market",
+    waiting: "Waiting for a live price",
+    check: "Price does not match. Check your number of shares",
+    fixed: "Fixed amount. Enter your shares to follow the market",
+  }[state];
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-1">
+      <label className="flex items-center gap-1.5">
+        <span className="text-[11px] font-semibold text-muted-foreground shrink-0">Shares</span>
+        <Input
+          type="text"
+          inputMode="decimal"
+          value={draft}
+          onChange={(e) => {
+            setUnclear(false);
+            setDraft(e.target.value.replace(/[^0-9.,]/g, ""));
+          }}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+          }}
+          placeholder="0"
+          className="h-7 w-28 text-xs num text-right"
+          data-testid={`input-shares-${item.shortTicker}`}
+        />
+      </label>
+      <span
+        className={`text-[11px] font-semibold ${
+          state === "live" && !unclear ? "text-emerald-600 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400"
+        }`}
+        data-testid={`follow-state-${item.shortTicker}`}
+      >
+        {unclear ? "Not saved. Type the number without a comma, for example 1000 or 1.5" : text}
+      </span>
+    </div>
   );
 }

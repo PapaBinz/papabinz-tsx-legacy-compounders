@@ -1,3 +1,4 @@
+import { LIVE_PRICES_EVENT } from "@/lib/livePortfolio";
 import { useEffect, useMemo, useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { DividendTelemetry } from "@/components/DividendTelemetry";
@@ -243,7 +244,9 @@ export function useOwnedHoldings(): PersonalPortfolioItem[] {
     const h = () => setItems(loadPersonalPortfolio());
     window.addEventListener(PORTFOLIO_CHANGE_EVENT, h);
     window.addEventListener("storage", h);
+    window.addEventListener(LIVE_PRICES_EVENT, h);
     return () => {
+      window.removeEventListener(LIVE_PRICES_EVENT, h);
       window.removeEventListener(PORTFOLIO_CHANGE_EVENT, h);
       window.removeEventListener("storage", h);
     };
@@ -496,7 +499,7 @@ export function IncomeSidePanel() {
             </div>
           );
         })()}
-        <div className="mt-1 text-[10px] text-muted-foreground">Amounts you entered for owned holdings. Private to this browser.</div>
+        <div className="mt-1 text-[10px] text-muted-foreground">Holdings with a share count follow the market. Private to this browser.</div>
         <div className="mt-1.5 flex items-center justify-end gap-0.5 text-[11px] font-bold text-violet-400" data-testid="link-open-portfolio">
           Open my portfolio <ChevronRight className="w-3.5 h-3.5" />
         </div>
@@ -755,7 +758,7 @@ export function PortfolioPieBox() {
             : `${top.label} is ${top.pct.toFixed(0)}% of the total. A large single position moves the whole portfolio.`}
         </div>
       )}
-      <div className="mt-1 text-[10px] text-muted-foreground">Amounts you entered. Private to this browser.</div>
+      <div className="mt-1 text-[10px] text-muted-foreground">Holdings with a share count follow the market. Private to this browser.</div>
     </div>
   );
 }

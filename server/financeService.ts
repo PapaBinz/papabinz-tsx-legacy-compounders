@@ -1845,7 +1845,7 @@ async function fetchSingleTickerHistory(rawSymbol: string): Promise<TickerHistor
  * Public price data only: quote + 5Y daily closes + today's 5-minute closes for each symbol.
  * The browser combines these with the visitor's private dollar amounts, so amounts never reach the server.
  */
-export async function getPortfolioPriceHistory(rawSymbols: unknown[]): Promise<{
+export async function getPortfolioPriceHistory(rawSymbols: unknown[], quotesOnly = false): Promise<{
   prices: Record<string, { quote: PortfolioTickerLiveQuote; daily: [string, number][]; intraday: [string, number][] }>;
   fetchedAt: string;
 }> {
@@ -1862,7 +1862,9 @@ export async function getPortfolioPriceHistory(rawSymbols: unknown[]): Promise<{
     const results = await Promise.all(batch.map((sym) => fetchSingleTickerHistory(sym)));
     batch.forEach((sym, idx) => {
       const r = results[idx];
-      prices[sym] = { quote: r.quote, daily: Array.from(r.dailyMap.entries()), intraday: Array.from(r.intradayMap.entries()) };
+      prices[sym] = quotesOnly
+        ? { quote: r.quote, daily: [], intraday: [] }
+        : { quote: r.quote, daily: Array.from(r.dailyMap.entries()), intraday: Array.from(r.intradayMap.entries()) };
     });
   }
   return { prices, fetchedAt: new Date().toISOString() };

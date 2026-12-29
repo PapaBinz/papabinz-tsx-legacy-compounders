@@ -6,6 +6,7 @@ import { captureImportFromHash } from "./lib/deviceTransfer";
 import { startWordingGuard } from "./lib/wordingGuard";
 import { startI18n } from "./lib/i18n";
 import { startHouseholdSync } from "./lib/householdSync";
+import { startLivePortfolio } from "./lib/livePortfolio";
 
 captureImportFromHash();
 
@@ -21,3 +22,4 @@ createRoot(document.getElementById("root")!).render(
 startWordingGuard();
 startI18n();
 startHouseholdSync();
+startLivePortfolio();
