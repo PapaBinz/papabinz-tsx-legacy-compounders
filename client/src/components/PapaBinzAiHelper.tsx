@@ -5,6 +5,7 @@ import { computeStockRisk } from "@/components/RiskBadge";
 import { fetchCustomCanadianStock } from "@/lib/customTicker";
 import { API_BASE } from "@/lib/presence";
 import { loadPersonalPortfolio } from "@/components/PersonalPortfolioPanel";
+import { isPortfolioQuestion } from "@/lib/privateQuestion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -301,9 +302,6 @@ interface ChatMessage {
   isPrivate?: boolean;
 }
 
-const PORTFOLIO_QUESTION =
-  /\b(my portfolio|portfolio|portefeuille|pierre|flora|my dividend|my holdings|how much do i|my total)\b/i;
-
 const QUICK_PROMPTS = [
   "How is the stock market today?",
   "My portfolio total & dividends",
@@ -517,7 +515,7 @@ export function PapaBinzAiChatModal({
     const q = rawQ.trim();
     if (!q) return;
 
-    const isPrivate = PORTFOLIO_QUESTION.test(q);
+    const isPrivate = isPortfolioQuestion(q);
     const userMsg: ChatMessage = {
       id: `u_${Date.now()}`,
       role: "user",
